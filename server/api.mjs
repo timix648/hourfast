@@ -49,7 +49,7 @@ const routes = [
     s.state = 'IN_PROGRESS'; s.clockedInAt = Date.now(); s.firstDueAt = s.clockedInAt + s.blockMs; say(s, 'clocked_in', 'Worker clocked in.'); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/cancel$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'SET_ASIDE');
     const late = s.state === 'SET_ASIDE' && Date.parse(s.startsAt) - Date.now() < s.cutoffMinutes * 60000; s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; if (late) s.firstDueAt = Date.now();
-    say(s, 'cancelled', late ? 'Firm cancelled late. Trip pay is owed.' : 'Firm cancelled in time.', { late }); engine.one(s.id); return { shift: view(s) }; }],
+    say(s, 'cancelled', late ? 'Firm cancelled late.' : 'Firm cancelled in time.', { late }); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'IN_PROGRESS'); s.endedEarlyAt ??= Date.now(); say(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.'); engine.one(s.id); return { shift: view(s) }; }],
   ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const a = q.all.all().map(r => JSON.parse(r.body)).filter(s => s.firm.id === f); return { firmId: f, shifts: a.length, setAside: a.filter(s => s.setAsideAt).length, cancelledLate: a.filter(s => s.state === 'CANCELLED_LATE').length, cellTxHash: null }; }],
   ['GET', /^\/api\/proof$/, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) })],

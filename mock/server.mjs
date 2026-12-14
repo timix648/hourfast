@@ -55,7 +55,7 @@ const routes = [
     s.state = 'IN_PROGRESS'; s.trip.state = 'RETURNED'; log(s, 'clocked_in', 'Worker clocked in.'); run(s, 0); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/cancel$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED', 'ACCEPTED', 'SET_ASIDE');
     const late = s.state === 'SET_ASIDE' && (b.demoLate ?? (Date.parse(s.startsAt) - Date.now() < s.cutoffMinutes * 60000));
-    s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; log(s, 'cancelled', late ? 'Firm cancelled late. Trip pay is owed.' : 'Firm cancelled in time.', { late });
+    s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; log(s, 'cancelled', late ? 'Firm cancelled late.' : 'Firm cancelled in time.', { late });
     [...s.blocks, s.trip].forEach(x => { if (late && x.trip) x.state = 'DUE'; else if (x.state === 'SET_ASIDE') x.state = 'RETURNED'; }); if (late) pay(s, s.trip); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i]) => { const s = get(i); need(s, 'IN_PROGRESS'); s.endedEarly = true; log(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.');
     s.blocks.forEach(b => { if (b.state === 'SET_ASIDE') b.state = 'RETURNED'; }); finish(s); return { shift: view(s) }; }],

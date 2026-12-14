@@ -37,6 +37,12 @@ Chrome, sized as a Pixel 7, over the public web address. It ran on our server, s
 - Browser closed during block one, reopened 15 seconds after the pay was sent: both blocks paid.
 - Late cancel: trip pay arrived and the shift pay went back.
 
+## First real phone, Android on 5G
+
+- **First try failed.** The page loaded and the wallet registered, then the phone's network dropped a 40-second silent request while test funds were being sent. The funds did arrive.
+- **Fix:** the server now answers at once and funds in the background, and the wallet repeats any request that fails. The download is about 42% smaller.
+- **Checked since** in Chrome on a slowed connection that went offline for 5 seconds, several times, while joining: the wallet opened, the browser was closed mid-shift, and $2 arrived after reopening. A repeat on the real phone is next.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

@@ -7,18 +7,20 @@ export class Onboard {
   register(p) { const s = ['root_signer_pubkey', 'request_id', 'signed_at', 'signature']; if (!s.every(k => typeof p[k] === 'string' && p[k].length < 300)) throw new this.Bad(400, 'bad_input', 'That wallet request is not complete.');
     return debugRegisterTenant({ rpcUrl: 'http://127.0.0.1:18227', token: readFileSync(DIR + '/secrets/operator.token', 'utf8').trim(), params: Object.fromEntries(s.map(k => [k, p[k]])) }); }
   sponsor({ args }, ip) { if (!/^0x[0-9a-f]{40}$/.test(args || '')) throw new this.Bad(400, 'bad_input', 'That wallet address is not valid.');
-    return this.queue = this.queue.catch(() => {}).then(async () => { // one at a time, so two wallets never spend the same coins
-      if (this.db.prepare('SELECT tx FROM wallets WHERE args=?').get(args)?.tx) return { ok: true };
-      const day = new Date().toISOString().slice(0, 10), n = this.db.prepare('SELECT count(*) c, coalesce(sum(ip=?),0) i FROM wallets WHERE day=?').get(ip, day);
-      if (n.c >= DAILY || n.i >= PER_IP) throw new this.Bad(429, 'limit', 'No more test wallets today. Please try again tomorrow.');
-      const tx = await this.send(args); this.db.prepare('INSERT OR REPLACE INTO wallets VALUES(?,?,?,?)').run(args, ip, day, tx); return { ok: true }; }); }
-  async send(args) {
+    if (this.db.prepare('SELECT 1 FROM wallets WHERE args=?').get(args)) return { ok: true };
+    const day = new Date().toISOString().slice(0, 10), n = this.db.prepare('SELECT count(*) c, coalesce(sum(ip=?),0) i FROM wallets WHERE day=?').get(ip, day);
+    if (n.c >= DAILY || n.i >= PER_IP) throw new this.Bad(429, 'limit', 'No more test wallets today. Please try again tomorrow.');
+    this.db.prepare('INSERT INTO wallets VALUES(?,?,?,NULL)').run(args, ip, day);
+    // Answer now and fund in the background: phones drop long silent requests. One at a time, so two wallets never spend the same coins.
+    this.queue = this.queue.then(() => this.send(args, tx => this.db.prepare('UPDATE wallets SET tx=? WHERE args=?').run(tx, args))).catch(e => { console.error('sponsor', e.message); this.db.prepare('DELETE FROM wallets WHERE args=? AND tx IS NULL').run(args); });
+    return { ok: true }; }
+  async send(args, sent) {
     const s = await wallet('sponsor'), type = ccc.Script.from({ codeHash: UDT.code_hash, hashType: UDT.hash_type, args: UDT.args }), mk = a => ccc.Script.from({ codeHash: s.lock.code_hash, hashType: s.lock.hash_type, args: a }), to = mk(args), me = mk(s.lock.args);
     const tx = ccc.Transaction.from({ outputs: [{ lock: to, type }, { lock: to, capacity: ccc.fixedPointFrom(600) }], outputsData: [ccc.numLeToBytes(ONE, 16), '0x'] });
     for (const d of [network.fundingCellDeps[2], network.fundingCellDeps[3]]) tx.cellDeps.push(ccc.CellDep.from({ outPoint: { txHash: d.out_point.tx_hash, index: d.out_point.index }, depType: d.dep_type === 'dep_group' ? 'depGroup' : 'code' }));
     let have = 0n; for await (const c of s.client.findCellsByLock(me, type, true)) { tx.addInput({ previousOutput: c.outPoint }); have += ccc.numLeFromBytes(ccc.bytesFrom(c.outputData).slice(0, 16)); if (have >= ONE) break; }
     if (have < ONE) throw Error('sponsor has no test dollars'); if (have > ONE) tx.addOutput({ lock: me, type }, ccc.numLeToBytes(have - ONE, 16));
-    await tx.completeInputsByCapacity(s.signer); await tx.completeFeeBy(s.signer, 1500); const h = await s.signer.sendTransaction(tx);
+    await tx.completeInputsByCapacity(s.signer); await tx.completeFeeBy(s.signer, 1500); const h = await s.signer.sendTransaction(tx); sent(h);
     for (let i = 0; i < 40; i++) { if ((await s.client.getTransaction(h))?.status === 'committed') break; await new Promise(r => setTimeout(r, 2000)); } return h;
   }
   async accept() { // our side of each new wallet's channel: receiving room in test dollars
