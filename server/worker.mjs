@@ -3,7 +3,7 @@
 import { MemoryStorage, fiberlsp, FiberLspEvent, debugRegisterTenant } from 'fiber-lsp-sdk';
 import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'; import { createHash, randomBytes } from 'node:crypto'; import v8 from 'node:v8';
-import { wallet } from './wallet-key.mjs';
+import { wallet } from './wallet-key.mjs'; import { step, finished } from '../wallet/core.mjs';
 const [name, cmd, ...a] = process.argv.slice(2), S = '/root/hourfast-nodes/secrets/', FILE = S + name + '.phone', CKB = 'https://testnet.ckb.dev/rpc', LSP = 'http://127.0.0.1:18227';
 const UDT = JSON.parse(readFileSync('/root/hourfast-nodes/susd.json')), hex = n => '0x' + BigInt(n).toString(16), log = (...x) => console.log(new Date().toISOString().slice(11, 23), ...x);
 class PhoneStorage extends MemoryStorage {
@@ -46,11 +46,11 @@ if (cmd === 'open') {
 } else if (cmd === 'on') { log('phone on'); const end = Date.now() + (a[0] ?? 60) * 1000; while (Date.now() < end) { const p = (await c.listPayments()).filter(p => !p.complete); if (!p.length && a[1] !== 'stay') break; await sleep(300); } log('phone off, open items', (await c.listPayments()).filter(p => !p.complete).length);
 } else if (cmd === 'work') { // what the phone does while the shift page is open: node worker.mjs ada work <shift> <api> <workerKey> <seconds>
   const [sid, api, key, secs] = a, end = Date.now() + secs * 1000; log('phone on');
-  while (Date.now() < end) { const { shift } = await (await fetch(`${api}/api/shifts/${sid}`)).json(), open = (await c.listPayments()).filter(p => !p.complete);
-    const b = shift.blocks.find(b => ['SET_ASIDE', 'STARTED', 'DUE'].includes(b.state) && !b.hasInvoice), over = ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW'].includes(shift.state);
-    if (!open.length && b && !(over && b.state !== 'DUE')) { const P = storage.app[sid][b.i], x = await ch(), r = await c.createInvoice({ channelId: x.channelId, amount: BigInt(b.payCents) * 1000000n, expirySeconds: 100800, finalTlcExpiryDeltaMs: 43200000, hashAlgorithm: 'sha256', preimage: Buffer.from(P, 'hex') });
-      const q = await fetch(`${api}/api/shifts/${sid}/blocks/${b.i}/invoice`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ invoice: r.invoice }) }); log('sent invoice', b.i, q.status, q.ok ? '' : await q.text()); }
-    if (over && !open.length && !shift.blocks.some(b => ['DUE', 'PAYING'].includes(b.state))) break; await sleep(700); }
+  const send = async (i, invoice) => { const q = await fetch(`${api}/api/shifts/${sid}/blocks/${i}/invoice`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ invoice }) }); if (!q.ok) throw Error(await q.text()); };
+  while (Date.now() < end) {
+    try { const { shift } = await (await fetch(`${api}/api/shifts/${sid}`)).json(); await step({ client: c, shift, secret: i => Buffer.from(storage.app[sid][i], 'hex'), send, log });
+      if (finished(shift) && !(await c.listPayments()).some(p => !p.complete)) break; } catch (e) { log('retry:', e.message); }
+    await sleep(700); }
   log('phone off');
 } else if (cmd === 'balance') { const x = await ch(); console.log(JSON.stringify({ own: usd(x.localBalance), room: usd(x.remoteBalance) })); }
 await lsp.cleanup(t.tenantId); process.exit(0);
