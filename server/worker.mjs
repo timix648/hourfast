@@ -1,0 +1,48 @@
+// A worker's phone, as a separate process. Keys and secrets live only in its own file.
+// node worker.mjs <name> open | hashes <shift> <n> | invoice <shift> <i> <dollars> | on [seconds] | balance
+import { MemoryStorage, fiberlsp, FiberLspEvent, debugRegisterTenant } from 'fiber-lsp-sdk';
+import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
+import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'; import { createHash, randomBytes } from 'node:crypto'; import v8 from 'node:v8'; import WebSocket from 'ws';
+import { wallet } from './wallet-key.mjs';
+const [name, cmd, ...a] = process.argv.slice(2), S = '/root/hourfast-nodes/secrets/', FILE = S + name + '.phone', CKB = 'https://testnet.ckb.dev/rpc', LSP = 'http://127.0.0.1:18227';
+const UDT = JSON.parse(readFileSync('/root/hourfast-nodes/susd.json')), hex = n => '0x' + BigInt(n).toString(16), log = (...x) => console.log(new Date().toISOString().slice(11, 23), ...x);
+class PhoneStorage extends MemoryStorage {
+  constructor() { super(); this.app = {}; if (existsSync(FILE)) { const d = v8.deserialize(readFileSync(FILE)); this.records = d.records; this.roots = d.roots; this.app = d.app; } }
+  flush() { writeFileSync(FILE + '.tmp', v8.serialize({ records: this.records, roots: this.roots, app: this.app }), { mode: 0o600 }); renameSync(FILE + '.tmp', FILE); }
+  async commit(c, r) { await super.commit(c, r); this.flush(); }
+}
+const ckb = async (method, params) => { const r = await (await fetch(CKB, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 1, jsonrpc: '2.0', method, params }), signal: AbortSignal.timeout(20000) })).json(); if (r.error) throw Error(method + ': ' + r.error.message); return r.result; };
+const getTransaction = async h => { const r = await ckb('get_transaction', [h]); if (r?.tx_status.status !== 'committed') return null; const { hash, ...t } = r.transaction; return t; };
+const chain = { getTransaction, getMedianTime: async () => (await ckb('get_blockchain_info', [])).median_time,
+  getCell: async p => { const t = await getTransaction(p.tx_hash), i = Number(BigInt(p.index)); return t?.outputs[i] ? { output: t.outputs[i], data: t.outputs_data[i] } : null; },
+  getLiveCell: async p => { const r = await ckb('get_live_cell', [p, true]); return r.status === 'live' ? { output: r.cell.output, data: r.cell.data.content } : null; } };
+const net = JSON.parse(readFileSync('/root/hourfast-nodes/network.json'));
+const network = { ...net, minimumShutdownFee: BigInt(net.minimumShutdownFee) };
+const storage = new PhoneStorage();
+const lsp = new fiberlsp({ storage, chain, onConfirm: () => true, webSocketFactory: (u, x) => new WebSocket(u, x.protocols, { headers: x.headers }) });
+const fiberLsp = { rpcUrl: LSP, wsUrl: 'ws://127.0.0.1:18237', nodePublicKey: net.lsp, network };
+const id = (await lsp.listTenants())[0]?.tenantId;
+const t = await lsp.setup({ tenantId: id, fiberLsp, registration: { register: params => debugRegisterTenant({ rpcUrl: LSP, token: readFileSync(S + 'operator.token', 'utf8').trim(), params }) } });
+const c = lsp.createClient(t.tenantId);
+c.on(FiberLspEvent.InvoiceChanged, p => log('invoice', p.status, p.complete ? 'complete' : '', Number(p.amount) / 1e8, p.failureReason ?? ''));
+c.on(FiberLspEvent.Error, e => log('ERROR', e.code ?? '', e.message));
+const usd = n => Number(n) / 1e8, ch = async () => (await c.listChannels()).find(x => x.ready && !x.closed), sleep = ms => new Promise(r => setTimeout(r, ms));
+if (cmd === 'open') {
+  const w = await wallet(name), T = net.terms, sponsorOnly = {
+    getFundingTerms: async () => ({ fundingAmount: BigInt(T.local), remoteFundingAmount: BigInt(T.remote), shutdownScript: w.lock, fundingLockScript: w.lock, fundingLockScriptCellDeps: [net.lockDep], udtTypeScript: UDT, commitmentDelayEpoch: 1099511627777n, commitmentFeeRate: 1000n, fundingFeeRate: 1000n, closeFeeRate: 1000n, maxFundingFee: 100000000n, maxWalletDebit: 70000000000n }),
+    verifyFunding: async tx => { for (const i of tx.inputs) if (!await chain.getCell(i.previous_output)) throw Error('unknown input'); return tx.inputs.map(i => i.previous_output); },
+    signFundingTransaction: async tx => { const lock = JsonRpcTransformers.scriptTo(w.lock);
+      class Only extends ccc.SignerCkbPrivateKey { async getRelatedScripts() { return [{ script: lock, cellDeps: [] }]; } }
+      const s = new Only(w.client, readFileSync(S + name + '.ckb', 'utf8').trim()), x = JsonRpcTransformers.transactionTo({ ...tx, outputs: tx.outputs.map(o => ({ ...o, type: o.type ?? undefined })) });
+      await x.prepareSighashAllWitness(lock, 65, w.client); return { ...tx, witnesses: (await s.signOnlyTransaction(x)).witnesses }; } };
+  log('tenant', t.tenantId); const t0 = Date.now(); let o = await c.openChannel({ wallet: sponsorOnly }); log('opening', o.state, o.failureReason ?? '');
+  for (let i = 0; i < 150; i++) { const x = await ch(); if (x) { log('READY', x.channelId, 'receive room $' + usd(x.remoteBalance), 'own $' + usd(x.localBalance), ((Date.now() - t0) / 1000).toFixed(0) + 's'); break; } if (i % 10 === 0) { o = (await c.listChannels())[0]; log(o?.state, o?.needsWallet ? 'needs wallet' : '', o?.failureReason ?? ''); if (o?.needsWallet) await c.openChannel({ wallet: sponsorOnly }); } await sleep(2000); }
+} else if (cmd === 'hashes') {
+  const P = storage.app[a[0]] ??= Array.from({ length: +a[1] }, () => randomBytes(32).toString('hex')); storage.flush();
+  console.log(JSON.stringify(P.map(x => '0x' + createHash('sha256').update(Buffer.from(x, 'hex')).digest('hex'))));
+} else if (cmd === 'invoice') {
+  const x = await ch(), P = storage.app[a[0]][+a[1]]; const r = await c.createInvoice({ channelId: x.channelId, amount: BigInt(Math.round(a[2] * 100)) * 1000000n, expirySeconds: 100800, finalTlcExpiryDeltaMs: 43200000, hashAlgorithm: 'sha256', preimage: Buffer.from(P, 'hex') });
+  console.log(JSON.stringify({ invoice: r.invoice, hash: r.paymentHash }));
+} else if (cmd === 'on') { log('phone on'); const end = Date.now() + (a[0] ?? 60) * 1000; while (Date.now() < end) { const p = (await c.listPayments()).filter(p => !p.complete); if (!p.length && a[1] !== 'stay') break; await sleep(300); } log('phone off, open items', (await c.listPayments()).filter(p => !p.complete).length);
+} else if (cmd === 'balance') { const x = await ch(); console.log(JSON.stringify({ own: usd(x.localBalance), room: usd(x.remoteBalance) })); }
+await lsp.cleanup(t.tenantId); process.exit(0);

@@ -1,0 +1,25 @@
+// Fake worker wallet with the same shape as the real one. Swap the import when wallet/index.ts lands.
+export interface HourfastWallet {
+  join(): Promise<{ ready: true }>;                              // opens the wallet on this phone
+  makeHashes(shiftId: string, count: number): Promise<string[]>; // secrets stay on the phone, hashes are shared
+  startReceiving(shiftId: string): Promise<void>;                // call when a shift page opens and after the phone wakes
+  stop(): void;
+  onStatus(cb: (s: 'starting' | 'online' | 'offline' | 'error', message?: string) => void): () => void;
+  balanceCents(): Promise<number>;
+}
+export function createMockWallet(): HourfastWallet {
+  const subs = new Set<(s: any, m?: string) => void>();
+  const say = (s: string) => subs.forEach(f => f(s));
+  return {
+    async join() { say('starting'); await new Promise(r => setTimeout(r, 1200)); say('online'); return { ready: true }; },
+    async makeHashes(_id, n) {
+      return Promise.all(Array.from({ length: n }, async () => {
+        const d = await crypto.subtle.digest('SHA-256', crypto.getRandomValues(new Uint8Array(32)));
+        return '0x' + [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+      }));
+    },
+    async startReceiving() { say('online'); }, stop() { say('offline'); },
+    onStatus(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
+    async balanceCents() { return 0; },
+  };
+}

@@ -1,0 +1,21 @@
+{
+  "name": "hourfast-server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "postinstall": "node patch-sdk.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@biscuit-auth/biscuit-wasm": "0.7.0",
+    "@ckb-ccc/core": "1.25.0",
+    "fiber-lsp-sdk": "0.1.1",
+    "ws": "8.23.2"
+  },
+  "type": "module",
+  "private": true
+}

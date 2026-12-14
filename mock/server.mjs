@@ -1,0 +1,72 @@
+// Hourfast mock backend. No dependencies. Run: node mock/server.mjs  (http://localhost:4600)
+// Same routes and shapes as the real backend. No real money, no Fiber. Every answer carries "mock": true.
+import http from 'node:http';
+import { randomBytes } from 'node:crypto';
+const PORT = process.env.PORT || 4600, TICK = Number(process.env.BLOCK_SECONDS || 60) * 1000;
+const shifts = new Map(), clients = new Set(), id = p => p + '_' + randomBytes(4).toString('hex');
+const now = () => new Date().toISOString();
+class Bad extends Error { constructor(code, error, message) { super(message); this.code = code; this.error = error; } }
+const log = (s, kind, text, extra = {}) => {
+  const e = { seq: s.events.length + 1, shiftId: s.id, kind, text, at: now(), ...extra };
+  s.events.push(e);
+  for (const c of clients) if (!c.shift || c.shift === s.id) c.res.write(`id: ${e.seq}\nevent: update\ndata: ${JSON.stringify(e)}\n\n`);
+};
+const view = s => {
+  const sum = f => s.blocks.filter(f).reduce((a, b) => a + b.payCents, 0);
+  const { doorCode, timers, ...pub } = s;
+  return { ...pub, mock: true, totals: {
+    setAsideCents: sum(b => ['SET_ASIDE', 'STARTED', 'DUE', 'PAYING'].includes(b.state)),
+    paidCents: sum(b => ['PAID_WORKER', 'CLAIMED'].includes(b.state)), returnedCents: sum(b => b.state === 'RETURNED') } };
+};
+const get = i => { const s = shifts.get(i); if (!s) throw new Bad(404, 'not_found', 'That shift does not exist.'); return s; };
+const need = (s, ...st) => { if (!st.includes(s.state)) throw new Bad(409, 'wrong_state', `Not possible while the shift is ${s.state}.`); };
+const finish = s => { if (s.state === 'IN_PROGRESS' && s.blocks.every(b => ['CLAIMED', 'RETURNED'].includes(b.state))) { s.state = 'DONE'; log(s, 'shift_done', 'Shift finished.'); } };
+function pay(s, b) { // the worker's phone must be on for the money to land
+  if (b.state !== 'DUE' && b.state !== 'PAYING') return;
+  if (b.state === 'DUE') { b.state = 'PAYING'; log(s, 'block_paying', `Block ${b.i + 1} pay sent. Waiting for the phone.`, { block: b.i }); }
+  if (!s.phoneOnline) return;
+  setTimeout(() => { if (b.state !== 'PAYING') return; b.state = 'PAID_WORKER'; log(s, 'block_paid', `Block ${b.i + 1} paid to the worker.`, { block: b.i });
+    setTimeout(() => { b.state = 'CLAIMED'; log(s, 'block_claimed', `Block ${b.i + 1} collected from the firm.`, { block: b.i }); finish(s); const n = s.blocks.find(x => x.state === 'DUE'); if (n) pay(s, n); }, 600); }, 1500);
+}
+function run(s, i) {
+  const b = s.blocks[i]; if (!b || s.state !== 'IN_PROGRESS') return;
+  b.state = 'STARTED'; log(s, 'block_started', `Block ${i + 1} started.`, { block: i });
+  s.timers.push(setTimeout(() => { b.state = 'DUE'; log(s, 'block_due', `Block ${i + 1} finished.`, { block: i });
+    if (!s.blocks.some(x => x.state === 'PAYING')) pay(s, b); run(s, i + 1); }, TICK));
+}
+const routes = [
+  ['POST', /^\/api\/shifts$/, (_, b) => {
+    const n = Number(b.blocks), p = Number(b.payPerBlockCents);
+    if (!b.title || !(n >= 1 && n <= 3) || !Number.isInteger(p) || p < 100 || p > 10000) throw new Bad(400, 'bad_input', 'Need a title, 1 to 3 blocks, and pay per block from $1 to $100.');
+    const s = { id: id('sh'), firm: { id: 'firm_demo', name: b.firmName || 'Demo Catering' }, title: b.title, place: b.place || '', startsAt: b.startsAt || now(),
+      blockMinutes: Number(b.blockMinutes) || 90, cutoffMinutes: Number(b.cutoffMinutes) || 120, payPerBlockCents: p, feeCents: Math.round(n * p * 0.03),
+      worker: null, state: 'PROPOSED', phoneOnline: true, doorCode: String(1000 + Math.floor(Math.random() * 9000)),
+      blocks: Array.from({ length: n }, (_, i) => ({ i, payCents: p, hash: null, state: 'PROPOSED' })), events: [], timers: [], createdAt: now() };
+    shifts.set(s.id, s); log(s, 'shift_posted', 'Shift posted.'); return { shift: view(s), doorCode: s.doorCode, inviteUrl: `/s/${s.id}` }; }],
+  ['GET', /^\/api\/shifts\/(\w+)$/, ([i]) => ({ shift: view(get(i)) })],
+  ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');
+    if (!b.workerName || !Array.isArray(b.hashes) || b.hashes.length !== s.blocks.length || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name and one different hash per block.');
+    s.worker = { name: b.workerName }; s.blocks.forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; log(s, 'shift_accepted', `${b.workerName} accepted.`); return { shift: view(s) }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i]) => { const s = get(i); need(s, 'ACCEPTED'); s.state = 'SETTING_ASIDE'; log(s, 'setting_aside', 'Setting the pay aside.');
+    setTimeout(() => { s.blocks.forEach(b => b.state = 'SET_ASIDE'); s.state = 'SET_ASIDE'; log(s, 'set_aside', 'Pay set aside.'); }, 2500); return { shift: view(s) }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/clock-in$/, ([i], b) => { const s = get(i); need(s, 'SET_ASIDE'); if (String(b.doorCode) !== s.doorCode) throw new Bad(403, 'wrong_code', 'That door code is not right.');
+    s.state = 'IN_PROGRESS'; log(s, 'clocked_in', 'Worker clocked in.'); run(s, 0); return { shift: view(s) }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/cancel$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED', 'ACCEPTED', 'SET_ASIDE');
+    const late = s.state === 'SET_ASIDE' && (b.demoLate ?? (Date.parse(s.startsAt) - Date.now() < s.cutoffMinutes * 60000));
+    s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; log(s, 'cancelled', late ? 'Firm cancelled late. First block is owed.' : 'Firm cancelled in time.', { late });
+    s.blocks.forEach((x, k) => { if (late && k === 0) x.state = 'DUE'; else if (x.state === 'SET_ASIDE') x.state = 'RETURNED'; }); if (late) pay(s, s.blocks[0]); return { shift: view(s) }; }],
+  ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const a = [...shifts.values()].filter(s => s.firm.id === f); return { mock: true, firmId: f, shifts: a.length, setAside: a.filter(s => s.events.some(e => e.kind === 'set_aside')).length, cancelledLate: a.filter(s => s.state === 'CANCELLED_LATE').length, cellTxHash: null }; }],
+  ['GET', /^\/api\/proof$/, () => ({ mock: true, shifts: [...shifts.values()].map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, events: s.events })) })],
+  ['POST', /^\/api\/demo\/(\w+)\/phone$/, ([i], b) => { const s = get(i); s.phoneOnline = !!b.online; log(s, b.online ? 'phone_on' : 'phone_off', b.online ? 'Phone is back on.' : 'Phone is off.'); if (b.online) s.blocks.filter(x => x.state === 'PAYING').forEach(x => pay(s, x)); return { shift: view(s) }; }],
+];
+http.createServer(async (q, r) => {
+  const u = new URL(q.url, 'http://x'); r.setHeader('Access-Control-Allow-Origin', '*'); r.setHeader('Access-Control-Allow-Headers', 'content-type,authorization'); r.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  if (q.method === 'OPTIONS') return r.writeHead(204).end();
+  if (u.pathname === '/api/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); r.write(': ok\n\n'); const c = { res: r, shift: u.searchParams.get('shift') }; clients.add(c); q.on('close', () => clients.delete(c)); return; }
+  const send = (c, o) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
+  try { let raw = ''; for await (const d of q) { raw += d; if (raw.length > 1e5) throw new Bad(413, 'too_big', 'Too much data.'); }
+    let body = {}; if (raw) try { body = JSON.parse(raw); } catch { throw new Bad(400, 'bad_json', 'That is not valid JSON.'); }
+    for (const [m, re, f] of routes) { const x = u.pathname.match(re); if (x && m === q.method) return send(200, f(x.slice(1), body)); }
+    throw new Bad(404, 'not_found', 'No such route.');
+  } catch (e) { send(e.code && e.error ? e.code : 500, { error: e.error || 'server', message: e.message }); }
+}).listen(PORT, process.env.HOST || '127.0.0.1', () => console.log('Hourfast mock on', PORT));
