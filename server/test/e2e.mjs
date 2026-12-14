@@ -2,7 +2,7 @@
 import { spawn, execFileSync } from 'node:child_process'; import { rpc } from '../nodes.mjs'; import { rmSync } from 'node:fs';
 const W = process.argv[2] || 'ben', PORT = 4621, B = `http://127.0.0.1:${PORT}`, DB = '/tmp/hourfast-e2e.db', dir = new URL('..', import.meta.url).pathname, wait = ms => new Promise(r => setTimeout(r, ms));
 for (const x of ['', '-wal', '-shm']) rmSync(DB + x, { force: true });
-let api; const up = async () => { api = spawn(process.execPath, ['api.mjs'], { cwd: dir, env: { ...process.env, PORT, HOURFAST_DB: DB }, stdio: ['ignore', 'ignore', 'inherit'] }); for (let i = 0; i < 40; i++) { try { await fetch(B + '/api/proof'); return; } catch { await wait(250); } } throw Error('api down'); };
+let api; process.on('exit', () => api?.kill('SIGKILL')); const up = async () => { api = spawn(process.execPath, ['api.mjs'], { cwd: dir, env: { ...process.env, PORT, HOURFAST_DB: DB }, stdio: ['ignore', 'ignore', 'inherit'] }); for (let i = 0; i < 40; i++) { try { await fetch(B + '/api/proof'); return; } catch { await wait(250); } } throw Error('api down'); };
 const c = async (m, p, b, k) => { const r = await fetch(B + '/api' + p, { method: m, headers: { 'content-type': 'application/json', ...(k ? { authorization: 'Bearer ' + k } : {}) }, body: b && JSON.stringify(b) }); return { status: r.status, ...await r.json() }; };
 const phone = (...a) => execFileSync(process.execPath, ['worker.mjs', W, ...a.map(String)], { cwd: dir, encoding: 'utf8' }), last = o => JSON.parse(o.split('\n').filter(l => /^[\[{]/.test(l)).at(-1));
 const on = (id, key, s = 90) => { const p = spawn(process.execPath, ['worker.mjs', W, 'work', id, B, key, s], { cwd: dir, stdio: 'ignore' }); p.gone = new Promise(r => p.on('exit', r)); return p; };

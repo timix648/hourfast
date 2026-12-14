@@ -43,6 +43,19 @@ Chrome, sized as a Pixel 7, over the public web address. It ran on our server, s
 - **Fix:** the server now answers at once and funds in the background, and the wallet repeats any request that fails. The download is about 42% smaller.
 - **Checked since** in Chrome on a slowed connection that went offline for 5 seconds, several times, while joining: the wallet opened, the browser was closed mid-shift, and $2 arrived after reopening. A repeat on the real phone is next.
 
+## Real phone, second try
+
+After the fixes, the phone ran two one-minute shifts on 5G. Each time the page was closed while block one was paid out. The pay waited 151 seconds and 96 seconds for the phone, then arrived.
+
+## Running it like a service (Monday night)
+
+- Everything Hourfast runs now has its own locked-down account. It cannot read the server's other projects, keys or web certificates, and cannot change its own code or web pages. All seven shift tests passed again under it.
+- Every part restarts by itself, also after a reboot.
+- `POST /api/demo/break` kills the desk node or the backend for real. The desk came back in about 5 seconds and the link keeper reconnected it.
+- Payments only go from firm to worker, so test dollars pile up at the LSP. A refill sends them back round to the firm every minute. It stands in for a firm's bank top-up, and is listed as mocked.
+- Cash out: a worker sent $20 back in 23 seconds, the first payment made *by* a hosted wallet, and gained $20 of room.
+- A wallet keeps the settings it was created with. An early version broke an existing wallet when we changed a setting.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.
@@ -50,6 +63,5 @@ Chrome, sized as a Pixel 7, over the public web address. It ran on our server, s
 - While the firm is offline the desk cannot finish collecting. It collects when the firm returns, and there is a time limit for that.
 
 ## Not tested yet
-- A real phone on a mobile network.
 - The 12-hour window. Ten minutes is the longest we have waited.
 - Many workers at once, and the time rule close to its limit.

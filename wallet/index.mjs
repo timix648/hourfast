@@ -21,7 +21,8 @@ export function createWallet({ api = '' } = {}) {
     if (client) return; conf = await call('/wallet/config'); const at = new URL(api || location.origin, location.href), ws = new URL('/lsp/ws', at); ws.protocol = ws.protocol.replace('http', 'ws');
     const lsp = new fiberlsp({ storage: new BrowserStorage({ name: 'hourfast', onUnlock: () => keep('unlock') }), chain, onConfirm: () => true });
     const fiberLsp = { rpcUrl: new URL('/lsp/rpc', at).href, wsUrl: ws.href, nodePublicKey: conf.lsp, network: { ...conf.network, minimumShutdownFee: BigInt(conf.network.minimumShutdownFee) } };
-    const t = await lsp.setup({ tenantId: (await lsp.listTenants())[0]?.tenantId, fiberLsp, registration: { register: p => call('/wallet/register', p) } });
+    const old = (await lsp.listTenants())[0]; // an existing wallet keeps the settings it was made with, so our updates cannot lock anyone out
+    const t = await lsp.setup({ tenantId: old?.tenantId, fiberLsp: old?.fiberLsp ?? fiberLsp, registration: { register: p => call('/wallet/register', p) } });
     client = lsp.createClient(t.tenantId); client.on(FiberLspEvent.Error, e => console.warn('wallet', e.code || '', e.message));
   }
   async function open() {
@@ -44,6 +45,10 @@ export function createWallet({ api = '' } = {}) {
       return Promise.all(s.map(async x => '0x' + hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(x)))))); },
     async startReceiving(shiftId, workerKey) { await this.join(); const my = ++loop, secrets = JSON.parse(localStorage.getItem(K + 'secrets.' + shiftId) || '[]');
       (async () => { while (my === loop) { try { const { shift } = await call('/shifts/' + shiftId); await step({ client, shift, secret: i => bytes(secrets[i]), send: (i, invoice) => call(`/shifts/${shiftId}/blocks/${i}/invoice`, { invoice }, workerKey) }); if (status !== 'online') say('online'); if (finished(shift) && !(await client.listPayments()).some(p => !p.complete)) break; } catch (e) { if (my === loop) say('offline', e.message); } await sleep(1000); } })(); },
+    async roomCents() { await connect(); const c = await ready(); return c ? Number(c.remoteBalance / 1000000n) : 0; },
+    async cashOut(cents) { await this.join(); if ((await client.listPayments()).some(p => !p.complete)) throw Error('Wait until your pay has arrived, then try again.'); // test money only: it goes back to us, standing in for a bank
+      const { invoice } = await call('/wallet/cashout', { cents }), c = await ready(), p = await client.payInvoice({ channelId: c.channelId, invoice, maxFee: 1000000n });
+      for (let i = 0; i < 60; i++) { const x = await client.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (x?.complete) { if (x.status !== 'Success') throw Error('Cash out did not go through. Nothing was taken.'); return true; } await sleep(1000); } throw Error('Cash out is taking long. Check again later.'); },
     stop() { loop++; }, onStatus(cb) { subs.add(cb); cb(status); return () => subs.delete(cb); },
     async balanceCents() { await connect(); for (let i = 0; i < 10; i++) { const c = await ready().catch(() => null); if (c) { const v = Number(c.localBalance / 1000000n); localStorage.setItem(K + 'balance', v); return v; } await sleep(700); } return Number(localStorage.getItem(K + 'balance') || 0); } // busy signing: show the last known balance, never a false zero,
   };

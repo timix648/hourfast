@@ -1,6 +1,6 @@
 from rpc import *
 import subprocess
-lock=json.loads(subprocess.check_output(['/root/hourfast-nodes/node24/bin/node','/root/projects/hourfast/server/wallet-key.mjs','sponsor'],stderr=subprocess.DEVNULL).decode().split(' ',1)[1])
+lock=json.loads(subprocess.check_output(['/var/lib/hourfast/node24/bin/node','/opt/hourfast/server/wallet-key.mjs','sponsor'],stderr=subprocess.DEVNULL).decode().split(' ',1)[1])
 p=pk('D'); old={c['channel_id'] for c in chans('E',p)}
 rpc('E','open_channel',{'pubkey':p,'funding_amount':S(100),'public':False,'funding_udt_type_script':U})
 new,_=wait(lambda:[c for c in chans('E',p) if c['channel_id'] not in old and c['state']['state_name']=='ChannelReady'],240,5); print('open',_)

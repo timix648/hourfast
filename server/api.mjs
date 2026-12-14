@@ -1,7 +1,7 @@
 // Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
-import http from 'node:http'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
+import http from 'node:http'; import { execFileSync } from 'node:child_process'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
 import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { rpc, units, UDT } from './nodes.mjs';
-const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/root/hourfast-nodes/hourfast.db';
+const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/var/lib/hourfast/hourfast.db';
 const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT)');
 const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200') };
 const live = new Map(); // one object per shift, so the API and the engine never overwrite each other
@@ -20,6 +20,23 @@ const need = (s, ...st) => { if (!st.includes(s.state)) throw new Bad(409, 'wron
 const who = (s, role, key) => { const want = s[role + 'Key'], got = Buffer.from(sha(key || '')); if (!want || !timingSafeEqual(Buffer.from(want), got)) throw new Bad(403, 'not_yours', `Only the ${role} can do that.`); };
 const text = (v, n) => String(v ?? '').trim().slice(0, n), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const onboard = new Onboard(db, Bad);
+let lastBreak = 0; // judges may stop our own services on purpose, at most once a minute
+function breakIt(what) {
+  if (!['desk', 'backend'].includes(what)) throw new Bad(400, 'bad_input', 'You can stop the desk or the backend.');
+  if (Date.now() - lastBreak < 60000) throw new Bad(429, 'wait', 'Something was just stopped. Try again in a minute.'); lastBreak = Date.now();
+  if (what === 'backend') { setTimeout(() => process.kill(process.pid, 'SIGKILL'), 300); return { ok: true, stopped: 'backend', note: 'The backend stops now and restarts in about 3 seconds.' }; }
+  const pid = execFileSync('pgrep', ['-u', 'hourfast', '-f', '-x', '/opt/hourfast/bin/fnn -c /var/lib/hourfast/D/config.yml -d /var/lib/hourfast/D'], { encoding: 'utf8' }).trim().split('\n')[0];
+  process.kill(Number(pid), 'SIGKILL'); return { ok: true, stopped: 'desk', note: 'The desk node was killed. It restarts in about 5 seconds.' };
+}
+const median = a => { a = a.filter(x => x >= 0).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+function summary() {
+  const all = q.all.all().map(r => JSON.parse(r.body)), at = (s, k, i) => { const e = s.events.find(e => e.kind === k && (i === undefined || e.block === i)); return e ? Date.parse(e.at) : null; };
+  const blocks = all.flatMap(s => [...s.blocks, s.trip].filter(Boolean).map(b => ({ s, b }))), paid = blocks.filter(x => ['PAID_WORKER', 'CLAIMED'].includes(x.b.state));
+  const gap = (x, y) => (x && y && x >= y ? x - y : null), wait = paid.map(({ s, b }) => b.trip ? gap(at(s, 'trip_paid_worker'), at(s, 'trip_paying')) : gap(at(s, 'block_paid_worker', b.i), at(s, 'block_paying', b.i))).filter(x => x !== null);
+  const aside = all.map(s => gap(at(s, 'set_aside'), at(s, 'setting_aside'))).filter(x => x !== null);
+  return { shifts: all.length, byState: all.reduce((o, s) => (o[s.state] = (o[s.state] || 0) + 1, o), {}), blocksPaid: paid.length, paidCents: paid.reduce((a, x) => a + x.b.payCents, 0),
+    returned: blocks.filter(x => x.b.state === 'RETURNED').length, review: blocks.filter(x => x.b.state === 'REVIEW').length,
+    secondsToSetAsideMedian: median(aside) === null ? null : median(aside) / 1000, secondsPayWaitedMedian: median(wait) === null ? null : median(wait) / 1000, secondsPayWaitedLongest: wait.length ? Math.max(...wait) / 1000 : null, since: all.at(-1)?.createdAt ?? null }; }
 const routes = [
   ['GET', /^\/api\/wallet\/config$/, () => walletConfig],
   ['POST', /^\/api\/wallet\/register$/, (_, b) => onboard.register(b)],
@@ -52,6 +69,10 @@ const routes = [
     say(s, 'cancelled', late ? 'Firm cancelled late.' : 'Firm cancelled in time.', { late }); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'IN_PROGRESS'); s.endedEarlyAt ??= Date.now(); say(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.'); engine.one(s.id); return { shift: view(s) }; }],
   ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const a = q.all.all().map(r => JSON.parse(r.body)).filter(s => s.firm.id === f); return { firmId: f, shifts: a.length, setAside: a.filter(s => s.setAsideAt).length, cancelledLate: a.filter(s => s.state === 'CANCELLED_LATE').length, cellTxHash: null }; }],
+  ['GET', /^\/api\/proof\/summary$/, () => summary()],
+  ['POST', /^\/api\/wallet\/cashout$/, async (_, b) => { if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
+    const { invoice_address } = await rpc('T', 'new_invoice', { amount: units(b.cents), currency: 'Fibt', payment_preimage: '0x' + randomBytes(32).toString('hex'), hash_algorithm: 'sha256', udt_type_script: UDT, expiry: '0x258', description: 'Hourfast test cash out' }); return { invoice: invoice_address }; }],
+  ['POST', /^\/api\/demo\/break$/, (_, b) => breakIt(b.what)],
   ['GET', /^\/api\/proof$/, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) })],
 ];
 const server = http.createServer(async (rq, r) => {

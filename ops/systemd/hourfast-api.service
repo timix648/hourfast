@@ -1,0 +1,36 @@
+[Unit]
+Description=Hourfast backend (testnet)
+After=network-online.target hourfast-T.service hourfast-D.service hourfast-E.service
+StartLimitIntervalSec=0
+[Service]
+User=hourfast
+Group=hourfast
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/hourfast
+InaccessiblePaths=-/opt/umbra -/opt/opportunity-hunter -/opt/vps-guard -/var/run/docker.sock -/run/docker.sock
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077
+CPUWeight=10
+IOWeight=10
+Nice=15
+OOMScoreAdjust=1000
+Environment=ACCEPT_WALLETS=1 WEB_ORIGIN=https://hourfast.144-91-116-230.sslip.io NODE_NO_WARNINGS=1
+WorkingDirectory=/opt/hourfast/server
+ExecStart=/opt/hourfast/node24/bin/node api.mjs
+Restart=always
+RestartSec=3
+MemoryMax=300M
+CPUQuota=50%
+[Install]
+WantedBy=multi-user.target

@@ -60,6 +60,8 @@ const routes = [
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i]) => { const s = get(i); need(s, 'IN_PROGRESS'); s.endedEarly = true; log(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.');
     s.blocks.forEach(b => { if (b.state === 'SET_ASIDE') b.state = 'RETURNED'; }); finish(s); return { shift: view(s) }; }],
   ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const a = [...shifts.values()].filter(s => s.firm.id === f); return { mock: true, firmId: f, shifts: a.length, setAside: a.filter(s => s.events.some(e => e.kind === 'set_aside')).length, cancelledLate: a.filter(s => s.state === 'CANCELLED_LATE').length, cellTxHash: null }; }],
+  ['GET', /^\/api\/proof\/summary$/, () => ({ mock: true, shifts: shifts.size, byState: {}, blocksPaid: 0, paidCents: 0, returned: 0, review: 0, secondsToSetAsideMedian: 2.5, secondsPayWaitedMedian: 8, secondsPayWaitedLongest: 150, since: null })],
+  ['POST', /^\/api\/demo\/break$/, (_, b) => { if (!['desk', 'backend'].includes(b.what)) throw new Bad(400, 'bad_input', 'You can stop the desk or the backend.'); return { mock: true, ok: true, stopped: b.what, note: 'Mock: nothing was stopped.' }; }],
   ['GET', /^\/api\/proof$/, () => ({ mock: true, shifts: [...shifts.values()].map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, events: s.events })) })],
   ['POST', /^\/api\/demo\/(\w+)\/phone$/, ([i], b) => { const s = get(i); s.phoneOnline = !!b.online; log(s, b.online ? 'phone_on' : 'phone_off', b.online ? 'Phone is back on.' : 'Phone is off.'); if (b.online) [...s.blocks, s.trip].filter(x => x.state === 'PAYING').forEach(x => pay(s, x)); return { shift: view(s) }; }],
 ];

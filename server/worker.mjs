@@ -4,8 +4,8 @@ import { MemoryStorage, fiberlsp, FiberLspEvent, debugRegisterTenant } from 'fib
 import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'; import { createHash, randomBytes } from 'node:crypto'; import v8 from 'node:v8';
 import { wallet } from './wallet-key.mjs'; import { step, finished } from '../wallet/core.mjs';
-const [name, cmd, ...a] = process.argv.slice(2), S = '/root/hourfast-nodes/secrets/', FILE = S + name + '.phone', CKB = 'https://testnet.ckb.dev/rpc', LSP = 'http://127.0.0.1:18227';
-const UDT = JSON.parse(readFileSync('/root/hourfast-nodes/susd.json')), hex = n => '0x' + BigInt(n).toString(16), log = (...x) => console.log(new Date().toISOString().slice(11, 23), ...x);
+const [name, cmd, ...a] = process.argv.slice(2), S = '/var/lib/hourfast/secrets/', FILE = S + name + '.phone', CKB = 'https://testnet.ckb.dev/rpc', LSP = 'http://127.0.0.1:18227';
+const UDT = JSON.parse(readFileSync('/var/lib/hourfast/susd.json')), hex = n => '0x' + BigInt(n).toString(16), log = (...x) => console.log(new Date().toISOString().slice(11, 23), ...x);
 class PhoneStorage extends MemoryStorage {
   constructor() { super(); this.app = {}; if (existsSync(FILE)) { const d = v8.deserialize(readFileSync(FILE)); this.records = d.records; this.roots = d.roots; this.app = d.app; } }
   flush() { writeFileSync(FILE + '.tmp', v8.serialize({ records: this.records, roots: this.roots, app: this.app }), { mode: 0o600 }); renameSync(FILE + '.tmp', FILE); }
@@ -16,13 +16,13 @@ const getTransaction = async h => { const r = await ckb('get_transaction', [h]);
 const chain = { getTransaction, getMedianTime: async () => (await ckb('get_blockchain_info', [])).median_time,
   getCell: async p => { const t = await getTransaction(p.tx_hash), i = Number(BigInt(p.index)); return t?.outputs[i] ? { output: t.outputs[i], data: t.outputs_data[i] } : null; },
   getLiveCell: async p => { const r = await ckb('get_live_cell', [p, true]); return r.status === 'live' ? { output: r.cell.output, data: r.cell.data.content } : null; } };
-const net = JSON.parse(readFileSync('/root/hourfast-nodes/network.json'));
-const network = { ...net, minimumShutdownFee: BigInt(net.minimumShutdownFee) };
+const net = JSON.parse(readFileSync('/var/lib/hourfast/network.json'));
+const { lsp: _l, lockDep: _d, terms: _t, ...clean } = net, network = { ...clean, minimumShutdownFee: BigInt(net.minimumShutdownFee) };
 const storage = new PhoneStorage();
 const lsp = new fiberlsp({ storage, chain, onConfirm: () => true });
 const fiberLsp = { rpcUrl: LSP, wsUrl: 'ws://127.0.0.1:18237', nodePublicKey: net.lsp, network };
-const id = (await lsp.listTenants())[0]?.tenantId;
-const t = await lsp.setup({ tenantId: id, fiberLsp, registration: { register: params => debugRegisterTenant({ rpcUrl: LSP, token: readFileSync(S + 'operator.token', 'utf8').trim(), params }) } });
+const old = (await lsp.listTenants())[0], id = old?.tenantId; // an existing wallet keeps the settings it was made with
+const t = await lsp.setup({ tenantId: id, fiberLsp: old?.fiberLsp ?? fiberLsp, registration: { register: params => debugRegisterTenant({ rpcUrl: LSP, token: readFileSync(S + 'operator.token', 'utf8').trim(), params }) } });
 const c = lsp.createClient(t.tenantId);
 c.on(FiberLspEvent.InvoiceChanged, p => log('invoice', p.status, p.complete ? 'complete' : '', Number(p.amount) / 1e8, p.failureReason ?? ''));
 c.on(FiberLspEvent.Error, e => log('ERROR', e.code ?? '', e.message));
@@ -52,5 +52,7 @@ if (cmd === 'open') {
       if (finished(shift) && !(await c.listPayments()).some(p => !p.complete)) break; } catch (e) { log('retry:', e.message); }
     await sleep(700); }
   log('phone off');
+} else if (cmd === 'cashout') { const x = await ch(), { invoice } = await (await fetch(a[1] + '/api/wallet/cashout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cents: +a[0] }) })).json(), t = Date.now();
+  const p = await c.payInvoice({ channelId: x.channelId, invoice, maxFee: 1000000n }); for (let i = 0; i < 60; i++) { const y = await c.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (y?.complete) { log('cash out', y.status, ((Date.now() - t) / 1000).toFixed(1) + 's'); break; } await sleep(1000); }
 } else if (cmd === 'balance') { const x = await ch(); console.log(JSON.stringify({ own: usd(x.localBalance), room: usd(x.remoteBalance) })); }
 await lsp.cleanup(t.tenantId); process.exit(0);

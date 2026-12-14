@@ -1,0 +1,36 @@
+[Unit]
+Description=Hourfast Fiber test node T (testnet)
+After=network-online.target
+StartLimitIntervalSec=0
+[Service]
+User=hourfast
+Group=hourfast
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/hourfast
+InaccessiblePaths=-/opt/umbra -/opt/opportunity-hunter -/opt/vps-guard -/var/run/docker.sock -/run/docker.sock
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077
+CPUWeight=10
+IOWeight=10
+Nice=15
+OOMScoreAdjust=1000
+EnvironmentFile=/var/lib/hourfast/node.env
+WorkingDirectory=/var/lib/hourfast/T
+ExecStart=/opt/hourfast/bin/fnn -c /var/lib/hourfast/T/config.yml -d /var/lib/hourfast/T
+Restart=always
+RestartSec=5
+MemoryMax=400M
+CPUQuota=50%
+[Install]
+WantedBy=multi-user.target

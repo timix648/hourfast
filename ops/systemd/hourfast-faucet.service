@@ -1,0 +1,26 @@
+[Unit]
+Description=Hourfast claims test dollars
+[Service]
+Type=oneshot
+User=hourfast
+Group=hourfast
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/hourfast
+InaccessiblePaths=-/opt/umbra -/opt/opportunity-hunter -/opt/vps-guard -/var/run/docker.sock -/run/docker.sock
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077
+CPUWeight=10
+IOWeight=10
+Nice=15
+ExecStart=/usr/bin/python3 -B /opt/hourfast/ops/faucet.py

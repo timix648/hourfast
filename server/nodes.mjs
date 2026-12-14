@@ -1,6 +1,6 @@
 // Calls to our own Fiber nodes. E = firm, D = desk, T = LSP. Nothing here decides anything.
 import { readFileSync } from 'node:fs';
-const DIR = process.env.HOURFAST_NODES || '/root/hourfast-nodes', PORT = { T: 18227, D: 18228, E: 18229 };
+const DIR = process.env.HOURFAST_NODES || '/var/lib/hourfast', PORT = { T: 18227, D: 18228, E: 18229 };
 const token = readFileSync(DIR + '/secrets/operator.token', 'utf8').trim();
 export const UDT = JSON.parse(readFileSync(DIR + '/susd.json', 'utf8'));
 export class NodeError extends Error {}

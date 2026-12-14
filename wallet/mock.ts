@@ -6,6 +6,8 @@ export interface HourfastWallet {
   stop(): void;
   onStatus(cb: (s: 'starting' | 'online' | 'offline' | 'error', message?: string) => void): () => void;
   balanceCents(): Promise<number>;
+  roomCents(): Promise<number>;                                  // how much more this wallet can receive
+  cashOut(cents: number): Promise<true>;                          // test money goes back to us, frees room
 }
 export function createMockWallet(): HourfastWallet {
   const subs = new Set<(s: any, m?: string) => void>();
@@ -20,6 +22,6 @@ export function createMockWallet(): HourfastWallet {
     },
     async startReceiving() { say('online'); }, stop() { say('offline'); },
     onStatus(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
-    async balanceCents() { return 0; },
+    async balanceCents() { return 0; }, async roomCents() { return 3000; }, async cashOut() { return true as const; },
   };
 }

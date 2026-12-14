@@ -204,6 +204,8 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 | GET /api/events?shift=:id | nothing | live updates |
 | GET /api/firms/:id/record | nothing | the firm's shift counts |
 | GET /api/proof | nothing | every run |
+| GET /api/proof/summary | nothing | counts and timings for the proof page |
+| POST /api/demo/break | what: desk or backend | stops that part for real. Once a minute at most |
 | POST /api/demo/:id/phone | online true or false | shift. **Mock only** |
 
 **A shift looks like this:**
@@ -250,6 +252,8 @@ The worker's keys stay on the phone, so part of the payment code runs inside da-
 | startReceiving(shiftId, workerKey) | After join, when the shift page opens, and when the phone wakes |
 | onStatus(callback) | To show starting, online, offline or error |
 | balanceCents() | To show the total paid |
+| roomCents() | To warn when the wallet is nearly full. A new wallet can receive $30 in total |
+| cashOut(cents) | A "Cash out (test)" button. It sends the money back to us and frees room |
 | stop() | When leaving the page |
 
 Load the real one with: import { createWallet } from 'https://hourfast.144-91-116-230.sslip.io/wallet/wallet.js'.
@@ -347,8 +351,8 @@ One cell per firm holds the latest hash of its signed shift log. The worker's ap
 | Tue afternoon | Add the "use my own secret" option to the SDK | The app's secret settles a payment |
 | Tue night | Desk engine with the time rule | Three blocks lock and pay in order from a script |
 | Wed morning | **Done early (Monday night).** Real API with the same routes as the mock | da-b0s changes one address and it works |
-| Wed afternoon | Real wallet import, early and late cancel | A phone accepts and is paid |
-| Wed night | Crash recovery | Desk is stopped after paying, restarts, and collects |
+| Wed afternoon | **Done early.** Real wallet import, early and late cancel | A phone accepts and is paid |
+| Wed night | **Done early.** Crash recovery | Desk is stopped after paying, restarts, and collects |
 | Thu morning | 50 scripted blocks with faults, proof data | Real numbers on the proof page |
 | Thu afternoon | CKB record, if on time | The cell is visible in the explorer |
 | Fri | Fixes only. Test the README from a fresh copy | A stranger can run it |

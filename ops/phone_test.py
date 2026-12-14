@@ -1,7 +1,7 @@
 """Firm E -> desk D -> LSP T -> Ada's hosted wallet. Ada's phone is a separate process; when it is not running, the phone is off."""
 from rpc import *
 import subprocess,sys
-N='/root/hourfast-nodes/node24/bin/node'; DIR='/root/projects/hourfast/server'; h_=lambda h:int(h*3600000)
+N='/var/lib/hourfast/node24/bin/node'; DIR='/opt/hourfast/server'; h_=lambda h:int(h*3600000)
 def phone(*a,t=120):
     r=subprocess.run([N,'worker.mjs','ada',*map(str,a)],cwd=DIR,capture_output=True,text=True,timeout=t)
     if r.returncode: raise RuntimeError(r.stderr[-400:]+r.stdout[-300:])

@@ -1,5 +1,5 @@
 import { writeFileSync, readFileSync } from 'node:fs';
-const D = '/root/hourfast-nodes/', rpc = async (m, p) => { const r = await (await fetch('https://testnet.ckb.dev/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 1, jsonrpc: '2.0', method: m, params: p }) })).json(); if (r.error) throw Error(r.error.message); return r.result; };
+const D = '/var/lib/hourfast/', rpc = async (m, p) => { const r = await (await fetch('https://testnet.ckb.dev/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 1, jsonrpc: '2.0', method: m, params: p }) })).json(); if (r.error) throw Error(r.error.message); return r.result; };
 const TID = '0x00000000000000000000000000000000000000000000000000545950455f4944';
 const byType = async args => { const o = (await rpc('get_cells', [{ script: { code_hash: TID, hash_type: 'type', args }, script_type: 'type' }, 'asc', '0x2'])).objects; if (o.length !== 1) throw Error('cell for ' + args); return { out_point: o[0].out_point, dep_type: 'code' }; };
 const auth = { out_point: { tx_hash: '0x12c569a258dd9c5bd99f632bb8314b1263b90921ba31496467580d6b79dd14a7', index: '0x0' }, dep_type: 'code' };

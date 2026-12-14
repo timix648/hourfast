@@ -1,0 +1,34 @@
+[Unit]
+Description=Hourfast keeps its test nodes connected
+After=hourfast-T.service hourfast-D.service hourfast-E.service
+[Service]
+User=hourfast
+Group=hourfast
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/hourfast
+InaccessiblePaths=-/opt/umbra -/opt/opportunity-hunter -/opt/vps-guard -/var/run/docker.sock -/run/docker.sock
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077
+CPUWeight=10
+IOWeight=10
+Nice=15
+OOMScoreAdjust=1000
+WorkingDirectory=/opt/hourfast/ops
+ExecStart=/usr/bin/python3 -B links.py --loop
+Restart=always
+RestartSec=5
+MemoryMax=80M
+CPUQuota=10%
+[Install]
+WantedBy=multi-user.target

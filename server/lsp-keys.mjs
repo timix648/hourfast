@@ -2,7 +2,7 @@
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { generateKeyPairSync, createPrivateKey, createPublicKey } from 'node:crypto';
 import { PrivateKey, Biscuit } from '@biscuit-auth/biscuit-wasm';
-const d = '/root/hourfast-nodes/secrets/';
+const d = '/var/lib/hourfast/secrets/';
 if (!existsSync(d + 'biscuit.key')) {
   const { privateKey } = generateKeyPairSync('ed25519');
   writeFileSync(d + 'biscuit.key', 'ed25519-private/' + Buffer.from(privateKey.export({ format: 'jwk' }).d, 'base64url').toString('hex'), { mode: 0o600 });
