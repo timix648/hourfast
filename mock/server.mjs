@@ -29,7 +29,7 @@ function pay(s, b) { // the worker's phone must be on for the money to land
     setTimeout(() => { b.state = 'CLAIMED'; log(s, 'block_claimed', `Block ${b.i + 1} collected from the firm.`, { block: b.i }); finish(s); const n = s.blocks.find(x => x.state === 'DUE'); if (n) pay(s, n); }, 600); }, 1500);
 }
 function run(s, i) {
-  const b = s.blocks[i]; if (!b || s.state !== 'IN_PROGRESS') return;
+  const b = s.blocks[i]; if (!b || s.state !== 'IN_PROGRESS' || s.endedEarly) return;
   b.state = 'STARTED'; log(s, 'block_started', `Block ${i + 1} started.`, { block: i });
   s.timers.push(setTimeout(() => { b.state = 'DUE'; log(s, 'block_due', `Block ${i + 1} finished.`, { block: i });
     if (!s.blocks.some(x => x.state === 'PAYING')) pay(s, b); run(s, i + 1); }, TICK));
@@ -48,13 +48,16 @@ const routes = [
     if (!b.workerName || !Array.isArray(b.hashes) || b.hashes.length !== s.blocks.length || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name and one different hash per block.');
     s.worker = { name: b.workerName }; s.blocks.forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; log(s, 'shift_accepted', `${b.workerName} accepted.`); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i]) => { const s = get(i); need(s, 'ACCEPTED'); s.state = 'SETTING_ASIDE'; log(s, 'setting_aside', 'Setting the pay aside.');
-    setTimeout(() => { s.blocks.forEach(b => b.state = 'SET_ASIDE'); s.state = 'SET_ASIDE'; log(s, 'set_aside', 'Pay set aside.'); }, 2500); return { shift: view(s) }; }],
+    setTimeout(() => { s.blocks.forEach(b => b.state = 'SET_ASIDE'); s.state = 'SET_ASIDE'; log(s, 'set_aside', 'Pay set aside.');
+      s.timers.push(setTimeout(() => { if (s.state !== 'SET_ASIDE') return; s.state = 'NO_SHOW'; s.blocks.forEach(b => b.state = 'RETURNED'); log(s, 'no_show', 'Nobody clocked in. Everything went back to the firm.'); }, Math.max(0, Date.parse(s.startsAt) - Date.now()) + TICK)); }, 2500); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/clock-in$/, ([i], b) => { const s = get(i); need(s, 'SET_ASIDE'); if (String(b.doorCode) !== s.doorCode) throw new Bad(403, 'wrong_code', 'That door code is not right.');
     s.state = 'IN_PROGRESS'; log(s, 'clocked_in', 'Worker clocked in.'); run(s, 0); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/cancel$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED', 'ACCEPTED', 'SET_ASIDE');
     const late = s.state === 'SET_ASIDE' && (b.demoLate ?? (Date.parse(s.startsAt) - Date.now() < s.cutoffMinutes * 60000));
     s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; log(s, 'cancelled', late ? 'Firm cancelled late. First block is owed.' : 'Firm cancelled in time.', { late });
     s.blocks.forEach((x, k) => { if (late && k === 0) x.state = 'DUE'; else if (x.state === 'SET_ASIDE') x.state = 'RETURNED'; }); if (late) pay(s, s.blocks[0]); return { shift: view(s) }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i]) => { const s = get(i); need(s, 'IN_PROGRESS'); s.endedEarly = true; log(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.');
+    s.blocks.forEach(b => { if (b.state === 'SET_ASIDE') b.state = 'RETURNED'; }); finish(s); return { shift: view(s) }; }],
   ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const a = [...shifts.values()].filter(s => s.firm.id === f); return { mock: true, firmId: f, shifts: a.length, setAside: a.filter(s => s.events.some(e => e.kind === 'set_aside')).length, cancelledLate: a.filter(s => s.state === 'CANCELLED_LATE').length, cellTxHash: null }; }],
   ['GET', /^\/api\/proof$/, () => ({ mock: true, shifts: [...shifts.values()].map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, events: s.events })) })],
   ['POST', /^\/api\/demo\/(\w+)\/phone$/, ([i], b) => { const s = get(i); s.phoneOnline = !!b.online; log(s, b.online ? 'phone_on' : 'phone_off', b.online ? 'Phone is back on.' : 'Phone is off.'); if (b.online) s.blocks.filter(x => x.state === 'PAYING').forEach(x => pay(s, x)); return { shift: view(s) }; }],

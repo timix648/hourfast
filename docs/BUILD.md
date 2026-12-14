@@ -75,7 +75,7 @@ Two UK surveys give different answers on compensation. We say so before a judge 
 
 | Gap | Why | Who closes it |
 |---|---|---|
-| "Firms will set pay aside early" | No source at all. This is our biggest market risk | da-b0s, two manager interviews |
+| "Firms will set pay aside early" | Two people asked: one no, one yes with conditions. See docs/INTERVIEWS.md | Samuel has done two. More would help |
 | "It fills shifts faster" | Nobody has measured it | Nobody this week. Do not claim it |
 | A no-show rate for event staff | Only staffing companies' own blogs | Ask managers. Quote them, not the blogs |
 | Figures for Africa, Asia or Latin America | Two searches found none on cancelled casual shifts | da-b0s, interviews. Say plainly that the survey data is UK and US |
@@ -138,6 +138,8 @@ Seven short talks on Tuesday. da-b0s leads, Samuel helps find people.
 - One to three blocks. Pay per block is $1 to $100.
 - The firm pays a 3% fee on top. The worker pays nothing. For a $72 shift the firm sets aside $74.16.
 - A block that has started is paid when it ends.
+- If nobody clocks in before the first block would end, everything goes back to the firm.
+- The firm can end a shift early. The current block is paid and later blocks go back.
 - The worker must open the app within **12 hours of the first block ending**. The screen shows that exact time.
 - In the demo each block lasts 60 seconds. The screen says so.
 
@@ -168,6 +170,7 @@ Use these words. They were chosen to be true.
 | CANCELLED_LATE | They cancelled. $24, for the trip. | Cancelled late. $24 goes to Ada, the rest comes back |
 | CANCELLED_EARLY | They cancelled in time. Nothing is owed. | Cancelled in time. Everything comes back |
 | DONE | Finished. $72 paid. | Finished. Receipt ready |
+| NO_SHOW | You did not clock in. The pay went back to the firm. | Nobody clocked in. Everything came back to you |
 | NOT_FUNDED | Your pay could not be set aside. Don't travel. | We could not set the pay aside. Nothing was taken |
 
 **Block states** in the API: PROPOSED, SET_ASIDE, STARTED, DUE, PAYING, PAID_WORKER, CLAIMED, RETURNED, REVIEW. Show the worker only: waiting, working, on its way, paid, returned. REVIEW shows as "We are checking this payment".
@@ -196,6 +199,7 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 | POST /api/shifts/:id/set-aside | nothing | shift, then updates |
 | POST /api/shifts/:id/clock-in | doorCode | shift |
 | POST /api/shifts/:id/cancel | nothing | shift |
+| POST /api/shifts/:id/end-early | nothing | shift. The current block is paid, later ones return |
 | GET /api/events?shift=:id | nothing | live updates |
 | GET /api/firms/:id/record | nothing | the firm's shift counts |
 | GET /api/proof | nothing | every run |
