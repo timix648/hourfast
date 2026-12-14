@@ -15,6 +15,20 @@ Run on Monday 14 December 2026 on CKB testnet with Fiber v0.11.0-rc2 and SUSD, a
 | LSP killed while the pay waited for the phone | Paid 8.4 s after the phone came on |
 | Phone off for 10 minutes | Paid 12.6 s after the phone came on |
 
+## Whole shifts through the real backend
+
+Run Monday night with `server/test/e2e.mjs`: $1 blocks of 12 seconds. The firm's and worker's balances were compared to the cent. The firm's side includes the 3% fee.
+
+| Case | Firm | Worker |
+|---|---|---|
+| Full shift of three blocks | -$3.09 | +$3.00 |
+| Late cancel | -$1.03 | +$1.00 |
+| Early cancel | $0 | $0 |
+| Cancel while the pay is being set aside | $0 | $0 |
+| Nobody clocks in | $0 | $0 |
+| Firm ends the shift early in block one | -$1.03 | +$1.00 |
+| Phone off, and our backend killed while the pay waits | -$2.06 | +$2.00 |
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

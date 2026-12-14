@@ -44,5 +44,13 @@ if (cmd === 'open') {
   const x = await ch(), P = storage.app[a[0]][+a[1]]; const r = await c.createInvoice({ channelId: x.channelId, amount: BigInt(Math.round(a[2] * 100)) * 1000000n, expirySeconds: 100800, finalTlcExpiryDeltaMs: 43200000, hashAlgorithm: 'sha256', preimage: Buffer.from(P, 'hex') });
   console.log(JSON.stringify({ invoice: r.invoice, hash: r.paymentHash }));
 } else if (cmd === 'on') { log('phone on'); const end = Date.now() + (a[0] ?? 60) * 1000; while (Date.now() < end) { const p = (await c.listPayments()).filter(p => !p.complete); if (!p.length && a[1] !== 'stay') break; await sleep(300); } log('phone off, open items', (await c.listPayments()).filter(p => !p.complete).length);
+} else if (cmd === 'work') { // what the phone does while the shift page is open: node worker.mjs ada work <shift> <api> <workerKey> <seconds>
+  const [sid, api, key, secs] = a, end = Date.now() + secs * 1000; log('phone on');
+  while (Date.now() < end) { const { shift } = await (await fetch(`${api}/api/shifts/${sid}`)).json(), open = (await c.listPayments()).filter(p => !p.complete);
+    const b = shift.blocks.find(b => ['SET_ASIDE', 'STARTED', 'DUE'].includes(b.state) && !b.hasInvoice), over = ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW'].includes(shift.state);
+    if (!open.length && b && !(over && b.state !== 'DUE')) { const P = storage.app[sid][b.i], x = await ch(), r = await c.createInvoice({ channelId: x.channelId, amount: BigInt(b.payCents) * 1000000n, expirySeconds: 100800, finalTlcExpiryDeltaMs: 43200000, hashAlgorithm: 'sha256', preimage: Buffer.from(P, 'hex') });
+      const q = await fetch(`${api}/api/shifts/${sid}/blocks/${b.i}/invoice`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ invoice: r.invoice }) }); log('sent invoice', b.i, q.status, q.ok ? '' : await q.text()); }
+    if (over && !open.length && !shift.blocks.some(b => ['DUE', 'PAYING'].includes(b.state))) break; await sleep(700); }
+  log('phone off');
 } else if (cmd === 'balance') { const x = await ch(); console.log(JSON.stringify({ own: usd(x.localBalance), room: usd(x.remoteBalance) })); }
 await lsp.cleanup(t.tenantId); process.exit(0);

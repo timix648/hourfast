@@ -1,0 +1,63 @@
+// Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
+import http from 'node:http'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
+import { Engine } from './engine.mjs'; import { rpc, units, UDT } from './nodes.mjs';
+const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/root/hourfast-nodes/hourfast.db';
+const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT)');
+const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200') };
+const live = new Map(); // one object per shift, so the API and the engine never overwrite each other
+const store = { get(id) { if (!live.has(id)) { const r = q.get.get(id); if (!r) return null; live.set(id, JSON.parse(r.body)); } return live.get(id); }, save(s) { q.put.run(s.id, s.closed ? 1 : 0, JSON.stringify(s)); live.set(s.id, s); }, active: () => q.act.all().map(r => r.id) };
+const clients = new Set(), sha = x => createHash('sha256').update(x).digest('hex');
+const say = (s, kind, text, extra = {}) => { const e = { seq: s.events.length + 1, shiftId: s.id, kind, text, at: new Date().toISOString(), ...extra }; s.events.push(e); store.save(s); for (const c of clients) if (!c.shift || c.shift === s.id) c.res.write(`id: ${e.seq}\nevent: update\ndata: ${JSON.stringify(e)}\n\n`); };
+const engine = new Engine(store, say);
+class Bad extends Error { constructor(code, error, message) { super(message); this.code = code; this.error = error; } }
+const view = s => { const sum = f => s.blocks.filter(f).reduce((a, b) => a + b.payCents, 0);
+  return { id: s.id, firm: s.firm, title: s.title, place: s.place, startsAt: s.startsAt, blockMinutes: s.blockMinutes, cutoffMinutes: s.cutoffMinutes, payPerBlockCents: s.payPerBlockCents, feeCents: s.feeCents, worker: s.worker, state: s.state, demoBlockSeconds: s.demoBlockSeconds,
+    openBy: s.firstDueAt ? new Date(s.firstDueAt + 12 * 3600000).toISOString() : null, blocks: s.blocks.map(b => ({ i: b.i, payCents: b.payCents, hash: b.hash, state: b.state, hasInvoice: !!b.workerInvoice })), events: s.events, createdAt: s.createdAt,
+    totals: { setAsideCents: sum(b => ['SET_ASIDE', 'STARTED', 'DUE', 'PAYING'].includes(b.state)), paidCents: sum(b => ['PAID_WORKER', 'CLAIMED'].includes(b.state)), returnedCents: sum(b => b.state === 'RETURNED') } }; };
+const get = i => store.get(i) ?? (() => { throw new Bad(404, 'not_found', 'That shift does not exist.'); })();
+const need = (s, ...st) => { if (!st.includes(s.state)) throw new Bad(409, 'wrong_state', `Not possible while the shift is ${s.state}.`); };
+const who = (s, role, key) => { const want = s[role + 'Key'], got = Buffer.from(sha(key || '')); if (!want || !timingSafeEqual(Buffer.from(want), got)) throw new Bad(403, 'not_yours', `Only the ${role} can do that.`); };
+const text = (v, n) => String(v ?? '').trim().slice(0, n), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const routes = [
+  ['POST', /^\/api\/shifts$/, (_, b) => {
+    const starts = b.startsAt ? Date.parse(b.startsAt) : Date.now(), mins = b.blockMinutes ?? 90, cut = b.cutoffMinutes ?? 120, demo = b.demoBlockSeconds ?? null;
+    if (!text(b.title, 80) || !int(b.blocks, 1, 3) || !int(b.payPerBlockCents, 100, 10000)) throw new Bad(400, 'bad_input', 'Need a title, 1 to 3 blocks, and pay per block from $1 to $100.');
+    if (!Number.isFinite(starts) || !int(mins, 15, 480) || mins * b.blocks > 480 || !int(cut, 0, 1440) || (demo !== null && !int(demo, 5, 600))) throw new Bad(400, 'bad_input', 'Check the start time, block length (a shift is at most 8 hours) and cut-off.');
+    const key = randomBytes(24).toString('base64url'), fee = Math.ceil(b.payPerBlockCents * 0.03);
+    const s = { id: 'sh_' + randomBytes(4).toString('hex'), firm: { id: 'firm_demo', name: text(b.firmName, 60) || 'Demo Catering' }, title: text(b.title, 80), place: text(b.place, 80), startsAt: new Date(starts).toISOString(), blockMinutes: mins, cutoffMinutes: cut, demoBlockSeconds: demo, blockMs: demo ? demo * 1000 : mins * 60000, payPerBlockCents: b.payPerBlockCents, feeCents: fee * b.blocks, worker: null, state: 'PROPOSED', doorCode: String(1000 + randomBytes(2).readUInt16BE() % 9000), doorTries: 0, firmKey: sha(key), blocks: Array.from({ length: b.blocks }, (_, i) => ({ i, payCents: b.payPerBlockCents, feeCents: fee, hash: null, state: 'PROPOSED' })), events: [], createdAt: new Date().toISOString() };
+    say(s, 'shift_posted', 'Shift posted.'); return { shift: view(s), doorCode: s.doorCode, firmKey: key, inviteUrl: '/s/' + s.id }; }],
+  ['GET', /^\/api\/shifts\/(\w+)$/, ([i]) => ({ shift: view(get(i)) })],
+  ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');
+    if (!text(b.workerName, 40) || !Array.isArray(b.hashes) || b.hashes.length !== s.blocks.length || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name and one different hash per block.');
+    const key = randomBytes(24).toString('base64url'); s.worker = { name: text(b.workerName, 40) }; s.workerKey = sha(key); s.blocks.forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; say(s, 'shift_accepted', `${s.worker.name} accepted.`); return { shift: view(s), workerKey: key }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'ACCEPTED');
+    if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 6 hours of the start.');
+    s.state = 'SETTING_ASIDE'; s.askedAt = Date.now(); say(s, 'setting_aside', 'Setting the pay aside.'); engine.one(s.id); return { shift: view(s) }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/blocks\/(\d)\/invoice$/, async ([i, n], b, k) => { const s = get(i), x = s.blocks[n]; who(s, 'worker', k); if (!x) throw new Bad(404, 'not_found', 'No such block.');
+    if (x.workerInvoice === b.invoice) return { shift: view(s) }; if (!['SET_ASIDE', 'STARTED', 'DUE'].includes(x.state)) throw new Bad(409, 'wrong_state', 'This block does not need an invoice now.');
+    const { invoice: v } = await rpc('D', 'parse_invoice', { invoice: text(b.invoice, 4000) }).catch(() => { throw new Bad(400, 'bad_invoice', 'That is not a valid invoice.'); }), at = t => v.data.attrs.map(o => o[t]).find(y => y !== undefined);
+    if (v.data.payment_hash !== x.hash || BigInt(v.amount ?? 0) !== BigInt(units(x.payCents)) || v.currency !== 'Fibt' || !at('udt_script')?.includes(UDT.args.slice(2))) throw new Bad(400, 'bad_invoice', 'That invoice does not match this block.');
+    x.workerInvoice = b.invoice; store.save(s); engine.one(s.id); return { shift: view(s) }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/clock-in$/, ([i], b, k) => { const s = get(i); who(s, 'worker', k); need(s, 'SET_ASIDE'); if (s.doorTries >= 10) throw new Bad(429, 'locked', 'Too many wrong codes. Ask the firm.');
+    if (String(b.doorCode) !== s.doorCode) { s.doorTries++; store.save(s); throw new Bad(403, 'wrong_code', 'That door code is not right.'); }
+    s.state = 'IN_PROGRESS'; s.clockedInAt = Date.now(); s.firstDueAt = s.clockedInAt + s.blockMs; say(s, 'clocked_in', 'Worker clocked in.'); engine.one(s.id); return { shift: view(s) }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/cancel$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'SET_ASIDE');
+    const late = s.state === 'SET_ASIDE' && Date.parse(s.startsAt) - Date.now() < s.cutoffMinutes * 60000; s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; if (late) s.firstDueAt = Date.now();
+    say(s, 'cancelled', late ? 'Firm cancelled late. First block is owed.' : 'Firm cancelled in time.', { late }); engine.one(s.id); return { shift: view(s) }; }],
+  ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'IN_PROGRESS'); s.endedEarlyAt ??= Date.now(); say(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.'); engine.one(s.id); return { shift: view(s) }; }],
+  ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const a = q.all.all().map(r => JSON.parse(r.body)).filter(s => s.firm.id === f); return { firmId: f, shifts: a.length, setAside: a.filter(s => s.setAsideAt).length, cancelledLate: a.filter(s => s.state === 'CANCELLED_LATE').length, cellTxHash: null }; }],
+  ['GET', /^\/api\/proof$/, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, events: s.events.map(({ text: _, ...e }) => e) })) })],
+];
+http.createServer(async (rq, r) => {
+  const u = new URL(rq.url, 'http://x'); r.setHeader('Access-Control-Allow-Origin', process.env.WEB_ORIGIN || '*'); r.setHeader('Access-Control-Allow-Headers', 'content-type,authorization'); r.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  if (rq.method === 'OPTIONS') return r.writeHead(204).end();
+  if (u.pathname === '/api/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); r.write(': ok\n\n'); const c = { res: r, shift: u.searchParams.get('shift') }; clients.add(c); rq.on('close', () => clients.delete(c)); return; }
+  const send = (c, o) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
+  try { let raw = ''; for await (const d of rq) { raw += d; if (raw.length > 2e4) throw new Bad(413, 'too_big', 'Too much data.'); }
+    let body = {}; if (raw) try { body = JSON.parse(raw) ?? {}; } catch { throw new Bad(400, 'bad_json', 'That is not valid JSON.'); }
+    const key = /^Bearer (\S+)$/.exec(rq.headers.authorization || '')?.[1];
+    for (const [m, re, f] of routes) { const x = u.pathname.match(re); if (x && m === rq.method) return send(200, await f(x.slice(1), body, key)); }
+    throw new Bad(404, 'not_found', 'No such route.');
+  } catch (e) { if (!e.error) console.error(e.message); send(e.error ? e.code : 500, { error: e.error || 'server', message: e.error ? e.message : 'Something went wrong. Please try again.' }); }
+}).listen(PORT, '127.0.0.1', () => console.log('Hourfast API on', PORT));
+setInterval(() => engine.tick(), 1000);

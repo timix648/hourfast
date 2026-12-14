@@ -229,7 +229,11 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 - On a live update, fetch the shift again. Do not work out the new state in the browser.
 - If live updates drop, fetch every 3 seconds.
 - If "mock" is true, show a "Demo data" label. The real backend never sends it.
-- The real backend will add a private link key for the firm and one for the worker, sent in the Authorization header. Keep all calls in one file so this is a small change.
+- **Keys.** The real backend returns firmKey when a shift is posted and workerKey when it is accepted. Keep each one on that device. Send it as "Authorization: Bearer KEY" on set-aside, cancel and end-early (firm) and on clock-in (worker). The mock ignores keys, so sending them now is safe.
+- Set demoBlockSeconds (5 to 600) when posting to make short blocks on the real backend. Show that on screen.
+- openBy is the latest time the worker must open the app. It is empty until the first block's clock is known.
+- The pay can be set aside only within 6 hours of the start.
+- The wallet import sends its own invoices. Screens never handle them.
 
 ## The wallet piece
 
@@ -332,7 +336,7 @@ One cell per firm holds the latest hash of its signed shift log. The worker's ap
 | Tue to 13:00 | Finish the payment test | Pass or fail is written down, with payment hashes |
 | Tue afternoon | Add the "use my own secret" option to the SDK | The app's secret settles a payment |
 | Tue night | Desk engine with the time rule | Three blocks lock and pay in order from a script |
-| Wed morning | Real API with the same routes as the mock | da-b0s changes one address and it works |
+| Wed morning | **Done early (Monday night).** Real API with the same routes as the mock | da-b0s changes one address and it works |
 | Wed afternoon | Real wallet import, early and late cancel | A phone accepts and is paid |
 | Wed night | Crash recovery | Desk is stopped after paying, restarts, and collects |
 | Thu morning | 50 scripted blocks with faults, proof data | Real numbers on the proof page |
