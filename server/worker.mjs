@@ -2,7 +2,7 @@
 // node worker.mjs <name> open | hashes <shift> <n> | invoice <shift> <i> <dollars> | on [seconds] | balance
 import { MemoryStorage, fiberlsp, FiberLspEvent, debugRegisterTenant } from 'fiber-lsp-sdk';
 import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
-import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'; import { createHash, randomBytes } from 'node:crypto'; import v8 from 'node:v8'; import WebSocket from 'ws';
+import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'; import { createHash, randomBytes } from 'node:crypto'; import v8 from 'node:v8';
 import { wallet } from './wallet-key.mjs';
 const [name, cmd, ...a] = process.argv.slice(2), S = '/root/hourfast-nodes/secrets/', FILE = S + name + '.phone', CKB = 'https://testnet.ckb.dev/rpc', LSP = 'http://127.0.0.1:18227';
 const UDT = JSON.parse(readFileSync('/root/hourfast-nodes/susd.json')), hex = n => '0x' + BigInt(n).toString(16), log = (...x) => console.log(new Date().toISOString().slice(11, 23), ...x);
@@ -19,7 +19,7 @@ const chain = { getTransaction, getMedianTime: async () => (await ckb('get_block
 const net = JSON.parse(readFileSync('/root/hourfast-nodes/network.json'));
 const network = { ...net, minimumShutdownFee: BigInt(net.minimumShutdownFee) };
 const storage = new PhoneStorage();
-const lsp = new fiberlsp({ storage, chain, onConfirm: () => true, webSocketFactory: (u, x) => new WebSocket(u, x.protocols, { headers: x.headers }) });
+const lsp = new fiberlsp({ storage, chain, onConfirm: () => true });
 const fiberLsp = { rpcUrl: LSP, wsUrl: 'ws://127.0.0.1:18237', nodePublicKey: net.lsp, network };
 const id = (await lsp.listTenants())[0]?.tenantId;
 const t = await lsp.setup({ tenantId: id, fiberLsp, registration: { register: params => debugRegisterTenant({ rpcUrl: LSP, token: readFileSync(S + 'operator.token', 'utf8').trim(), params }) } });

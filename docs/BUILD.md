@@ -29,9 +29,9 @@ Hourfast is confirmed only if the payment test passes by **Tuesday 15 Dec, 13:00
 | Works in CKB but not in test dollars | Build in CKB, show the dollar value beside it, and say so |
 | The desk payment itself fails | Stop. Switch to Gavelroom, the fallback in the first dossier |
 
-**Progress, Monday 20:00.** Half of this test has passed on testnet, in test dollars: the desk held $24, paid it on with the same secret and collected it, 5 out of 5 times. Cancelling returned the money 5 out of 5 times. A fake secret was refused. The worker was a normal node in this test. Still to prove: the worker's phone wallet, the phone switched off, and a desk crash.
+**Result: passed on Monday night.** We are building Hourfast. The worker was paid after the phone was off for up to 10 minutes, after the desk crashed, after the LSP crashed, and while the firm was offline. Still to test: a real phone browser on a mobile network, and the full 12-hour window. Numbers are in docs/PAYMENT-TEST.md.
 
-Until then, da-b0s does work that survives any result: interviews, the screen drafts and the app shell.
+da-b0s can now build the screens in full. Nothing is waiting on this test.
 
 # The evidence
 
@@ -286,7 +286,7 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 |---|---|---|
 | Earliest set-aside before the shift | 6 h | Keeps the sum below true |
 | Longest shift | 8 h | Same |
-| Phone may stay off after D pays | 13 h 19 m guaranteed, promise 12 h | Derived from source, not yet measured |
+| Phone may stay off after D pays | 13 h 19 m guaranteed, promise 12 h | Derived from source. Longest measured so far is 10 minutes |
 | Firm's hold really expires | 63 h after it is made | 59 h plus a 4 h step |
 | Time left on the firm's hold before D may pay | at least 36 h 21 m | Below this D could pay and fail to collect |
 
@@ -307,6 +307,8 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 ## Engine rules
 
 - Save what we are about to do **before** every call. On restart, ask the nodes what is true and carry on.
+- A worker can receive only up to the room in the wallet. It starts at $100. Watch it and add room before it runs out.
+- Run the link supervisor, because our nodes do not reconnect by themselves after a crash.
 - Never pay a block twice. If a result is unknown, the block goes to REVIEW and waits.
 - Only one part of the code may move money.
 - Keep a separate process that keeps trying to collect paid blocks and raises an alert.
@@ -438,6 +440,7 @@ If the phone-off test fails, remove that part and give the time to the late canc
 # The business
 
 - **Price:** 3% of wages, paid by the firm. A $72 shift earns us $2.16.
+- **Routing cost:** one $24 payment cost $0.12 through our LSP in testing. The fee on it is $0.72, so $0.60 is left.
 - **The real cost is tied-up money.** A $72 shift locks $72 from the firm and needs up to $72 ready at the desk and again at the LSP.
 - **Example, our own assumptions:** 1,000 workers doing two $72 shifts a week is about $7.5 million in wages and $225,000 in fees a year, before staff and support.
 - **First customers:** 25 event and catering firms with about 40 casual staff each gives 1,000 workers. Their job post gains one line: "Pay set aside before you travel."
@@ -477,4 +480,4 @@ Read in the original:
 - Cair: https://github.com/topmember-build/cair
 - Oru: https://github.com/Obiajulu-gif/oru
 
-The payment design comes from reading the Fiber v0.11.0-rc2 source and its tests. The desk payment and cancel have now been run by us on testnet between our own nodes. The phone wallet part has not. The full technical detail is in the first dossier.
+The payment design comes from reading the Fiber v0.11.0-rc2 source and its tests. It has now been run by us on testnet with a hosted worker wallet. See docs/PAYMENT-TEST.md. The full technical detail is in the first dossier.
