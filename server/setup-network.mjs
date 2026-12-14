@@ -7,7 +7,7 @@ const fund = await byType('0x3cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97
 const g = await rpc('get_block_by_number', ['0x0']), lockDep = { out_point: { tx_hash: g.transactions[1].hash, index: '0x0' }, dep_type: 'dep_group' };
 const net = { currency: 'Fibt', fundingLock: { code_hash: '0x6c67887fe201ee0c7853f1682c0b77c0e6214044c156c7558269390a8afa6d7c', hash_type: 'type', args: '0x' }, commitmentLock: { code_hash: '0x740dee83f87c6f309824d8fd3fbdd3c8380ee6fc9acc90b1a748438afcdf81d8', hash_type: 'type', args: '0x' },
   commitmentCellDeps: 3, epochDurationMs: 14400000, minimumShutdownFee: '100000000', fundingCellDeps: [fund, auth, susd, lockDep], minTlcExpiryDeltaMs: 9600000,
-  lockDep, lsp: process.argv[2], terms: { local: '100000000', remote: '10000000000' } };
+  lockDep, lsp: process.argv[2], terms: { local: '100000000', remote: '3000000000' } };
 writeFileSync(D + 'network.json', JSON.stringify(net, null, 1));
 writeFileSync(D + 'susd.json', JSON.stringify({ code_hash: '0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb', hash_type: 'type', args: '0x6ff0537e5c2510e58ecf8c82766d42e8ff281c993a90189b85178ba6ee19cdc000000000' }));
 console.log('funding', fund.out_point.tx_hash.slice(0, 12), 'susd', susd.out_point.tx_hash.slice(0, 12));

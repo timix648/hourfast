@@ -1,6 +1,6 @@
 # Start here
 
-**Hourfast shows casual workers that the pay for a shift is already set aside before they leave home. If the firm cancels late, the first block is still paid.**
+**Hourfast shows casual workers that the pay for a shift is already set aside before they leave home. If the firm cancels late, the worker still gets trip pay.**
 
 The line for judges: earned-wage apps pay you faster for work you did. Hourfast shows the money is committed before you go.
 
@@ -44,7 +44,7 @@ Every figure in the first table was read in the original report, not in a search
 | **44% of UK hospitality workers in insecure work had hours or shifts cancelled with seven days' notice or less.** The average across all insecure work is 33%. | Ipsos for the UK government, May 2026, p. 9 | Lead statistic. It is our exact first market |
 | **59% typically get no compensation** when a shift is cancelled. On zero hours contracts it is **71%**. | Same report, p. 6 and 8 | The core of the problem |
 | 60% of those cancelled on get two days' notice or less. | Same report, p. 6 | Shows how late it happens |
-| 25% of insecure workers who faced cancellations get less than one day's notice. | UK government options assessment, 2026, p. 31 and 32 | Why a late-cancel block matters |
+| 25% of insecure workers who faced cancellations get less than one day's notice. | UK government options assessment, 2026, p. 31 and 32 | Why trip pay matters |
 | 64% of agency workers surveyed get under 24 hours' notice of cancellations and changes. 36% get under 12 hours. | Association of Labour Providers survey, 2025, cited in the options assessment, p. 17 and 19 | Agency crews are our second market |
 | 46% of insecure workers with changed or cancelled shifts say it affected their travel cost. | Options assessment, p. 6 | Supports "for the trip" |
 | 15% of US service workers had a shift entirely cancelled in the past month. | Harvard Shift Project factsheet, July 2026, p. 2 | Shows it is not only a UK problem |
@@ -121,22 +121,23 @@ Seven short talks on Tuesday. da-b0s leads, Samuel helps find people.
 
 ## One shift, start to finish
 
-1. The firm posts a shift: 18:00 to 22:30, three blocks of 90 minutes, $24 each.
+1. The firm posts a shift: 18:00 to 22:30, three blocks of 90 minutes, $24 each. It chooses the trip pay for a late cancel: $10.
 2. It shares one link in its usual chat group.
 3. The worker opens the link and taps **Accept**. No seed phrase, no coins needed.
-4. The firm taps **Set aside $72**.
-5. The worker sees: **"$72 set aside. The first $24 is yours even if they cancel late."**
+4. The firm taps **Set aside**. The shift pay and the trip pay are both locked.
+5. The worker sees: **"$72 set aside. If they cancel late, $10 is yours for the trip."**
 6. At the door, the worker types the four-digit code the firm shows. The first block starts.
 7. Each finished block is paid. If the phone is off, the pay waits for it.
 8. The shift ends. Both sides see a plain receipt.
 
-**If the firm cancels early:** everything goes back to the firm. **If it cancels late:** block one is paid and the rest goes back.
+**If the firm cancels early:** everything goes back to the firm. **If it cancels late:** the trip pay is paid and the shift pay goes back. If the worker clocks in, the trip pay goes back to the firm, because the shift pay takes over.
 
 ## Rules that never change
 
 - One worker per shift in this version.
 - One to three blocks. Pay per block is $1 to $100.
-- The firm pays a 3% fee on top. The worker pays nothing. For a $72 shift the firm sets aside $74.16.
+- The firm chooses the trip pay: from $1 up to the pay for one block. We suggest a quarter of a block. Both people we interviewed already pay something small for a same-day cancel.
+- The firm pays a 3% fee on top. The worker pays nothing. A $72 shift with $10 trip pay locks $84.46. If the shift goes ahead, the trip pay and its fee go back.
 - A block that has started is paid when it ends.
 - If nobody clocks in before the first block would end, everything goes back to the firm.
 - The firm can end a shift early. The current block is paid and later blocks go back.
@@ -163,11 +164,11 @@ Use these words. They were chosen to be true.
 | State | Worker sees | Firm sees |
 |---|---|---|
 | PROPOSED | $72 for this shift. Nothing is set aside yet. | Waiting for someone to accept |
-| ACCEPTED | Accepted. Waiting for the firm to set your pay aside. Don't travel yet. | Ada accepted. Set aside $74.16 |
+| ACCEPTED | Accepted. Waiting for the firm to set your pay aside. Don't travel yet. | Ada accepted. Set aside $84.46 |
 | SETTING_ASIDE | Setting your pay aside | Setting the pay aside |
-| SET_ASIDE | $72 set aside. The first $24 is yours even if they cancel late. | Pay set aside. Door code 4821 |
+| SET_ASIDE | $72 set aside. If they cancel late, $10 is yours for the trip. | Pay set aside. Door code 4821 |
 | IN_PROGRESS | Block 2 of 3. $24 paid so far. | Ada is here. Block 2 of 3 |
-| CANCELLED_LATE | They cancelled. $24, for the trip. | Cancelled late. $24 goes to Ada, the rest comes back |
+| CANCELLED_LATE | They cancelled. $10, for the trip. | Cancelled late. $10 goes to Ada, the rest comes back |
 | CANCELLED_EARLY | They cancelled in time. Nothing is owed. | Cancelled in time. Everything comes back |
 | DONE | Finished. $72 paid. | Finished. Receipt ready |
 | NO_SHOW | You did not clock in. The pay went back to the firm. | Nobody clocked in. Everything came back to you |
@@ -193,9 +194,9 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 
 | Call | Send | Get back |
 |---|---|---|
-| POST /api/shifts | firmName, title, place, startsAt, blocks, blockMinutes, payPerBlockCents, cutoffMinutes | shift, doorCode, inviteUrl |
+| POST /api/shifts | firmName, title, place, startsAt, blocks, blockMinutes, payPerBlockCents, tripPayCents, cutoffMinutes | shift, doorCode, inviteUrl |
 | GET /api/shifts/:id | nothing | shift |
-| POST /api/shifts/:id/accept | workerName, hashes (one per block) | shift |
+| POST /api/shifts/:id/accept | workerName, hashes (one per block, plus one last for trip pay) | shift |
 | POST /api/shifts/:id/set-aside | nothing | shift, then updates |
 | POST /api/shifts/:id/clock-in | doorCode | shift |
 | POST /api/shifts/:id/cancel | nothing | shift |
@@ -213,7 +214,8 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
   "firm": { "id": "firm_demo", "name": "Demo Catering" },
   "title": "Waiter", "place": "", "startsAt": "2026-12-17T18:00:00Z",
   "blockMinutes": 90, "cutoffMinutes": 120,
-  "payPerBlockCents": 2400, "feeCents": 216,
+  "payPerBlockCents": 2400, "feeCents": 216, "lockCents": 8446,
+  "trip": { "i": 3, "payCents": 1000, "hash": "0x...", "state": "SET_ASIDE" },
   "worker": { "name": "Ada" },
   "state": "SET_ASIDE",
   "blocks": [ { "i": 0, "payCents": 2400, "hash": "0x...", "state": "SET_ASIDE" } ],
@@ -222,6 +224,8 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
   "mock": true
 }
 ```
+
+**The real backend is live:** https://hourfast.144-91-116-230.sslip.io. Use it as the API address. Your built app will be served from the same address.
 
 **Rules for both sides**
 - Money is always whole cents. Never use decimals.
@@ -241,12 +245,16 @@ The worker's keys stay on the phone, so part of the payment code runs inside da-
 
 | Function | When the screen calls it |
 |---|---|
-| join() | After the worker taps Accept |
-| makeHashes(shiftId, count) | Straight after join. Send the result to accept |
-| startReceiving(shiftId) | When the shift page opens, and when the phone wakes |
+| makeHashes(shiftId, count) | When the worker taps Accept. It is immediate. Count is the number of blocks plus one. Send the result to accept |
+| join() | Straight after accept, in the background. **The first time takes about two minutes**, so never make the worker wait on it |
+| startReceiving(shiftId, workerKey) | After join, when the shift page opens, and when the phone wakes |
 | onStatus(callback) | To show starting, online, offline or error |
 | balanceCents() | To show the total paid |
 | stop() | When leaving the page |
+
+Load the real one with: import { createWallet } from 'https://hourfast.144-91-116-230.sslip.io/wallet/wallet.js'.
+
+**When is it safe to put the phone away?** After clocking in, wait until the current block has hasInvoice true, usually under 15 seconds. Show "Getting your pay ready, keep this open", then "You can put your phone away". Before the shift, do the same with trip.hasInvoice. After the first paid block, the next one is prepared the next time the phone is open.
 
 **Two warnings.** Never log what the wallet returns. Never clear the browser's storage for our site, because the worker's keys live there.
 
@@ -274,6 +282,8 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 
 ## Steps
 
+**Note:** trip pay is one more hold, made and locked the same way as a block, with its own secret.
+
 **Before the shift**
 1. W opens one channel with 1 sponsored test dollar and about 450 sponsored CKB. T adds 100 test dollars on its side with accept_channel. Remove SUSD's auto_accept_amount: 0 line first.
 2. W makes P0, P1 and P2, saves them encrypted, and shares H0, H1 and H2.
@@ -282,7 +292,7 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 5. W creates its own invoice for block 0: $24, secret P0, expirySeconds 100800, finalTlcExpiryDeltaMs 12 h.
 
 **During the shift**
-1. Block 0 ends, or the firm cancels late. D pays W's invoice with trampoline_hops [T] and limit 31 h 40 m.
+1. Block 0 ends, or the firm cancels late and the trip pay is owed. D pays W's invoice with trampoline_hops [T] and limit 31 h 40 m.
 2. If the phone is off, the payment waits. When the app opens, the wallet signs and settles.
 3. D reads the secret from get_payment and calls settle_invoice on the firm's hold. Treat "already paid" as success.
 4. W creates the invoice for block 1. Repeat.
@@ -303,7 +313,7 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 | Problem | Result | Who can lose |
 |---|---|---|
 | Firm cancels early | Everything returned | Nobody |
-| Firm cancels late | Block 0 paid, rest returned | Firm: $24 plus fee, as agreed |
+| Firm cancels late | Trip pay paid, rest returned | Firm: $10 plus fee, as agreed |
 | Firm goes offline mid-shift | Blocks still pay | Nobody |
 | Worker never arrives | All returned | Firm: an empty shift |
 | Firm refuses to give the door code | Nothing starts. We do not solve this | Worker |
@@ -315,7 +325,7 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 ## Engine rules
 
 - Save what we are about to do **before** every call. On restart, ask the nodes what is true and carry on.
-- A worker can receive only up to the room in the wallet. It starts at $100. Watch it and add room before it runs out.
+- A worker can receive only up to the room in the wallet. It starts at $30 for new test wallets. Watch it and add room before it runs out.
 - Run the link supervisor, because our nodes do not reconnect by themselves after a crash.
 - Never pay a block twice. If a result is unknown, the block goes to REVIEW and waits.
 - Only one part of the code may move money.
@@ -437,7 +447,7 @@ Three minutes. Film on new channels. Send Samuel a rough cut first.
 | 0:00 to 0:20 | Someone on a bus gets "Sorry, cancelled" | The trip was unpaid |
 | 0:20 to 0:30 | 44% and 59%, with the source on screen | It is common and measured |
 | 0:30 to 1:00 | Accept a shift. Firm sets aside $72 | The promise is visible before travel |
-| 1:00 to 1:25 | Firm cancels late. Phone shows "$24, for the trip" | **The main moment** |
+| 1:00 to 1:25 | Firm cancels late. Phone shows "$10, for the trip" | **The main moment** |
 | 1:25 to 2:00 | Normal shift. Phone switched off, block ends, phone on, paid | What other wage apps do not show |
 | 2:00 to 2:20 | Our service is stopped and restarted. Every dollar is accounted for | It survives failure |
 | 2:20 to 2:40 | Pilot and interview results | Real people |

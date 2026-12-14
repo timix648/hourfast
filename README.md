@@ -6,3 +6,5 @@
 4. Put the app in `web/`.
 
 `BLOCK_SECONDS=5 node mock/server.mjs` makes shift blocks shorter while you design.
+
+Live test site: https://hourfast.144-91-116-230.sslip.io (test money only). The real backend is in `server/`, the worker wallet in `wallet/`, and results in `docs/PAYMENT-TEST.md`.

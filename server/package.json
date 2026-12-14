@@ -17,5 +17,8 @@
     "ws": "8.23.2"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

@@ -2,7 +2,7 @@
 export interface HourfastWallet {
   join(): Promise<{ ready: true }>;                              // opens the wallet on this phone
   makeHashes(shiftId: string, count: number): Promise<string[]>; // secrets stay on the phone, hashes are shared
-  startReceiving(shiftId: string): Promise<void>;                // call when a shift page opens and after the phone wakes
+  startReceiving(shiftId: string, workerKey: string): Promise<void>; // after join, when a shift page opens, and after the phone wakes
   stop(): void;
   onStatus(cb: (s: 'starting' | 'online' | 'offline' | 'error', message?: string) => void): () => void;
   balanceCents(): Promise<number>;

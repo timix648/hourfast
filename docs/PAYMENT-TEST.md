@@ -17,17 +17,25 @@ Run on Monday 14 December 2026 on CKB testnet with Fiber v0.11.0-rc2 and SUSD, a
 
 ## Whole shifts through the real backend
 
-Run Monday night with `server/test/e2e.mjs`: $1 blocks of 12 seconds. The firm's and worker's balances were compared to the cent. The firm's side includes the 3% fee.
+Run Monday night with `server/test/e2e.mjs`: $2 blocks of 12 seconds and $1 trip pay. The firm's and worker's balances were compared to the cent. The firm's side includes the 3% fee.
 
 | Case | Firm | Worker |
 |---|---|---|
-| Full shift of three blocks | -$3.09 | +$3.00 |
-| Late cancel | -$1.03 | +$1.00 |
+| Full shift of three blocks | -$6.18 | +$6.00 |
+| Late cancel, trip pay only | -$1.03 | +$1.00 |
 | Early cancel | $0 | $0 |
 | Cancel while the pay is being set aside | $0 | $0 |
 | Nobody clocks in | $0 | $0 |
-| Firm ends the shift early in block one | -$1.03 | +$1.00 |
-| Phone off, and our backend killed while the pay waits | -$2.06 | +$2.00 |
+| Firm ends the shift early in block one | -$2.06 | +$2.00 |
+| Phone killed during block one, and our backend killed while the pay waits | -$4.12 | +$4.00 |
+
+## A browser as the phone
+
+Chrome, sized as a Pixel 7, over the public web address. It ran on our server, so this is not yet a real phone on a mobile network.
+
+- First-time wallet: 125 seconds (40 for test funds, 85 to open the channel).
+- Browser closed during block one, reopened 15 seconds after the pay was sent: both blocks paid.
+- Late cancel: trip pay arrived and the shift pay went back.
 
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
@@ -36,6 +44,6 @@ Run Monday night with `server/test/e2e.mjs`: $1 blocks of 12 seconds. The firm's
 - While the firm is offline the desk cannot finish collecting. It collects when the firm returns, and there is a time limit for that.
 
 ## Not tested yet
-- A real phone in a browser over a mobile network.
+- A real phone on a mobile network.
 - The 12-hour window. Ten minutes is the longest we have waited.
 - Many workers at once, and the time rule close to its limit.

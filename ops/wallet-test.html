@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Wallet test</title><pre id=o style="white-space:pre-wrap;font:15px monospace"></pre><script type=module>
+import { createWallet } from '/wallet/wallet.js'; const o=document.getElementById('o'), p=(...a)=>{o.textContent+=((performance.now()/1000).toFixed(1)+'s '+a.join(' ')+'\n')};
+const w=window.w=createWallet(); w.onStatus((s,m)=>p('wallet:',s,m||'')); const q=new URLSearchParams(location.hash.slice(1)); 
+try{ await w.join(); p('joined, balance $'+(await w.balanceCents())/100); window.joined=true;
+ if(q.get('shift')) { w.startReceiving(q.get('shift'),q.get('key')); setInterval(async()=>{try{const b=await w.balanceCents(); if(b!==window.bal){window.bal=b;p('balance $'+b/100)}}catch{}},3000);} }catch(e){p('FAILED',e.message)}
+</script>

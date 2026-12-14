@@ -1,6 +1,6 @@
 // Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
 import http from 'node:http'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
-import { Engine, items } from './engine.mjs'; import { rpc, units, UDT } from './nodes.mjs';
+import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { rpc, units, UDT } from './nodes.mjs';
 const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/root/hourfast-nodes/hourfast.db';
 const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT)');
 const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200') };
@@ -19,7 +19,11 @@ const get = i => store.get(i) ?? (() => { throw new Bad(404, 'not_found', 'That 
 const need = (s, ...st) => { if (!st.includes(s.state)) throw new Bad(409, 'wrong_state', `Not possible while the shift is ${s.state}.`); };
 const who = (s, role, key) => { const want = s[role + 'Key'], got = Buffer.from(sha(key || '')); if (!want || !timingSafeEqual(Buffer.from(want), got)) throw new Bad(403, 'not_yours', `Only the ${role} can do that.`); };
 const text = (v, n) => String(v ?? '').trim().slice(0, n), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const onboard = new Onboard(db, Bad);
 const routes = [
+  ['GET', /^\/api\/wallet\/config$/, () => walletConfig],
+  ['POST', /^\/api\/wallet\/register$/, (_, b) => onboard.register(b)],
+  ['POST', /^\/api\/wallet\/sponsor$/, (_, b, _k, ip) => onboard.sponsor(b, ip)],
   ['POST', /^\/api\/shifts$/, (_, b) => {
     const starts = b.startsAt ? Date.parse(b.startsAt) : Date.now(), mins = b.blockMinutes ?? 90, cut = b.cutoffMinutes ?? 120, demo = b.demoBlockSeconds ?? null, trip = b.tripPayCents ?? Math.max(100, Math.round(b.payPerBlockCents / 400) * 100);
     if (!text(b.title, 80) || !int(b.blocks, 1, 3) || !int(b.payPerBlockCents, 100, 10000)) throw new Bad(400, 'bad_input', 'Need a title, 1 to 3 blocks, and pay per block from $1 to $100.');
@@ -58,10 +62,11 @@ const server = http.createServer(async (rq, r) => {
   try { let raw = ''; for await (const d of rq) { raw += d; if (raw.length > 2e4) throw new Bad(413, 'too_big', 'Too much data.'); }
     let body = {}; if (raw) try { body = JSON.parse(raw) ?? {}; } catch { throw new Bad(400, 'bad_json', 'That is not valid JSON.'); }
     const key = /^Bearer (\S+)$/.exec(rq.headers.authorization || '')?.[1];
-    for (const [m, re, f] of routes) { const x = u.pathname.match(re); if (x && m === rq.method) return send(200, await f(x.slice(1), body, key)); }
+    for (const [m, re, f] of routes) { const x = u.pathname.match(re); if (x && m === rq.method) return send(200, await f(x.slice(1), body, key, rq.headers['x-real-ip'] || 'local')); }
     throw new Bad(404, 'not_found', 'No such route.');
   } catch (e) { if (!e.error) console.error(e.message); send(e.error ? e.code : 500, { error: e.error || 'server', message: e.error ? e.message : 'Something went wrong. Please try again.' }); }
 });
 server.keepAliveTimeout = 75000; server.headersTimeout = 80000; // longer than the web server in front of us
 server.listen(PORT, '127.0.0.1', () => console.log('Hourfast API on', PORT));
 setInterval(() => engine.tick(), 1000);
+if (process.env.ACCEPT_WALLETS) { let on = false; setInterval(async () => { if (on) return; on = true; await onboard.accept().catch(e => console.error('accept', e.message)); on = false; }, 1500); }
