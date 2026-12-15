@@ -69,6 +69,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 | Two workers at once while 30 simulated readers loaded the site | 8 of 8 shifts correct; 16,067 web requests (not payments), median 4 ms, 95% under 72 ms, no errors |
 | Worker's own record | Published from the worker's own key (4 shifts); a firm's check confirmed our signature and the history |
 | Evidence check | 62 of 62 receipts valid; 72 paid blocks proven, $84.00; firm record matches CKB |
+| Outside Fiber nodes | Our hub opened a $2 SUSD channel with a public 0.11 node it does not run and paid it in 1.26 s; 0.10 nodes refuse |
 | Tampering with the evidence | Changing an amount, faking a secret, hiding or renaming a late cancel: all caught |
 
 **A finding we fixed.** The long failure test found that after the desk was killed, a payment could fail before its links were back, and the worker's wallet then cancelled the invoice it thought was no longer needed. Failed payments are now retried safely, and the wallet only clears an invoice whose pay was already made or went back. The second run passed 20 of 20.

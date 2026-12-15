@@ -122,6 +122,20 @@ On 15 December our own test runs started a second copy of the backend that share
 
 Payments to our oldest test wallet slowed from 2 to 10 seconds to about 35 seconds after more than 100 payments, which matches Fiber issue #1834 (hosted signing slows as a channel's history grows). Judges get fresh wallets. A measured curve is still to do.
 
+## Outside Fiber nodes (15 December)
+
+Our hub node T joined the public testnet network. Its map showed 73 nodes: 27 on 0.11 like ours and 37 on 0.10.1, including both bootnodes.
+
+| Outside node | Version | Result |
+|---|---|---|
+| fibernuts-susd | 0.11.0-rc2 | 500 CKB channel ready; 1 CKB payment in 1.17 s (hash 0x566448d3...3731) |
+| 03a5d9005650... (accepts SUSD from $1) | 0.11.0-rc2 | $2 SUSD channel ready in 120 s; $0.01 SUSD payment in 1.26 s (hash 0xd93ac8d0...49ab) |
+| fiber-testnet-bootnode-sgp | 0.10.1 | Open request dropped by the node |
+| susd-pudge-hub | 0.11.0-rc2 | Did not answer the open request in 4 minutes; we cancelled it |
+| fibernuts-susd, SUSD | 0.11.0-rc2 | Did not accept; it has no SUSD auto-accept amount |
+
+So Hourfast's hub can pay any 0.11 node it has a channel with, in SUSD. Older 0.10 nodes cannot open channels with it.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.
