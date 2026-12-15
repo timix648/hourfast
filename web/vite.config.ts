@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 // In development, everything the browser asks for under /api, /wallet and /lsp goes to the live backend,
 // so the app talks to it from its own address, exactly as it will once it is served from there.
-const LIVE = process.env.HOURFAST_API || 'https://hourfast.144-91-116-230.sslip.io';
+const LIVE = process.env.HOURFAST_API || 'https://hourfast.tech';
 const to = { target: LIVE, changeOrigin: true, secure: true };
 
 export default defineConfig({

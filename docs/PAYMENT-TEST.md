@@ -194,6 +194,12 @@ The time rule now reads each hold's real expiry from the desk's channel instead 
 - **The one item in review was settled** with `ops/review.mjs` as returned: the desk's hold was cancelled and the firm's payment had failed, so the firm already had the money; the worker was not paid. `verify-evidence` afterwards: 91 of 91 receipts, 12 of 12 record versions match.
 - **Counted plainly:** 86 payments proven are 65 shift blocks and 21 trip payments. Of 25 late cancels, 21 paid the trip, 3 were not collected because the test phone never came back in time, and 1 is the settled item.
 
+## New address and the login timeouts (15 December)
+
+- **The site now answers at https://hourfast.tech** (HTTPS, `www` redirects to it). The old address stays as a backup for wallets made there. A full shift on the new address: $4 paid, no errors.
+- **Why wallets were sometimes "rejected": our own setting.** The hub T ran at the lowest CPU priority (nice 15, CPU weight 10), chosen to stay out of the way of other work on the server. Its check of each wallet's login runs under a short time limit inside fnn, so when the server was busy the check overran and came back as "credential rejected". T now runs at normal priority, still capped at half a CPU core. With the server at a load average near 8, a full shift on the new address then went through with no rejections.
+- **The wallet now keeps trying** if it is still rejected, shows "Reconnecting" instead of the error, and stops trying if the worker switched it off on purpose.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

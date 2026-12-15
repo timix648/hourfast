@@ -20,9 +20,9 @@ export function createWallet({ api = '', passkey = false } = {}) {
   const call = (path, body, key) => again(async () => { const r = await fetch(api + '/api' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) } : { signal: AbortSignal.timeout(20000) }); const d = await r.json(); if (!r.ok) throw Error(d.message); return d; });
   const ready = async () => (await client.listChannels()).find(c => c.ready && !c.closed);
   let healing = false;
-  async function heal() { if (healing) return; healing = true; say('starting', 'Reconnecting');
+  async function heal() { if (healing) return; healing = true; const gen = loop; say('starting', 'Reconnecting');
     try { const l = lspRef, id = tenant; client = undefined; lspRef = undefined; if (l && id) await l.cleanup(id).catch(() => {});
-      for (let i = 1; i <= 6 && !client; i++) { await sleep(2000 * i); await connect().catch(e => console.warn('wallet reconnect', e.message)); } }
+      for (let i = 1; !client && gen === loop; i++) { await sleep(Math.min(2000 * i, 15000)); await connect().catch(e => console.warn('wallet reconnect', e.message)); } if (client && gen === loop) say('online'); } // keeps trying until the hub answers, unless the wallet was stopped on purpose
     finally { healing = false; } }
   async function connect() {
     if (client) return; conf = await call('/wallet/config'); const at = new URL(api || location.origin, location.href), ws = new URL('/lsp/ws', at); ws.protocol = ws.protocol.replace('http', 'ws');
@@ -66,7 +66,7 @@ export function createWallet({ api = '', passkey = false } = {}) {
       return Object.entries(d.shifts).map(([shiftId, x]) => ({ shiftId, workerKey: x.key })); },
     async startReceiving(shiftId, workerKey) { await this.join(); const my = ++loop, secrets = JSON.parse(localStorage.getItem(K + 'secrets.' + shiftId) || '[]');
       const all = shifts(); if (all[shiftId]?.key !== workerKey) { all[shiftId] = { key: workerKey, n: secrets.length }; localStorage.setItem(K + 'shifts', JSON.stringify(all)); this.saveBackup().catch(() => {}); }
-      (async () => { while (my === loop) { try { const { shift } = await call('/shifts/' + shiftId); await step({ client, shift, secret: i => bytes(secrets[i]), lookup: async h => (await call('/hashes/' + h)).shift, send: (i, invoice) => call(`/shifts/${shiftId}/blocks/${i}/invoice`, { invoice }, workerKey) }); if (status !== 'online') say('online'); if (finished(shift) && !(await client.listPayments()).some(p => !p.complete)) break; } catch (e) { if (my === loop) say(e.code === 'FULL' ? 'full' : 'offline', e.message); } await sleep(1000); } })(); },
+      (async () => { while (my === loop) { try { const { shift } = await call('/shifts/' + shiftId); await step({ client, shift, secret: i => bytes(secrets[i]), lookup: async h => (await call('/hashes/' + h)).shift, send: (i, invoice) => call(`/shifts/${shiftId}/blocks/${i}/invoice`, { invoice }, workerKey) }); if (status !== 'online') say('online'); if (finished(shift) && !(await client.listPayments()).some(p => !p.complete)) break; } catch (e) { if (my === loop) { if (e.code === 'AUTH') { say('starting', 'Reconnecting'); heal(); } else say(e.code === 'FULL' ? 'full' : 'offline', e.message); } } await sleep(1000); } })(); },
     async canReceive(cents) { const r = await this.roomCents(); return { ok: r >= cents, roomCents: r }; }, // check before accepting a shift
     async roomCents() { await connect(); const c = await ready(); return c ? Number(c.remoteBalance / 1000000n) : 0; },
     async cashOut(cents) { await this.join(); if ((await client.listPayments()).some(p => !p.complete)) throw Error('Wait until your pay has arrived, then try again.'); // test money only: it goes back to us, standing in for a bank

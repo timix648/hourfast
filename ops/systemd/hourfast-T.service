@@ -21,9 +21,10 @@ RestrictSUIDSGID=yes
 RestrictNamespaces=yes
 LockPersonality=yes
 UMask=0077
-CPUWeight=10
+# Normal priority: the tenant login check has a tight time limit and failed under load at weight 10 and nice 15.
+CPUWeight=100
 IOWeight=10
-Nice=15
+Nice=0
 OOMScoreAdjust=1000
 EnvironmentFile=/var/lib/hourfast/node.env
 WorkingDirectory=/var/lib/hourfast/T

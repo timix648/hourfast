@@ -4,7 +4,8 @@ read the Telegram bot's settings; it changes nothing."""
 import json, os, subprocess, sys, time, urllib.request
 sys.path.insert(0, '/opt/hourfast/ops')
 STATE = '/var/lib/hourfast-alert/state.json'
-URL = 'https://hourfast.144-91-116-230.sslip.io'
+URL = 'https://hourfast.tech'
+BACKUP = 'https://hourfast.144-91-116-230.sslip.io'  # the old address, kept for existing wallets
 UNITS = ['hourfast-T', 'hourfast-D', 'hourfast-E', 'hourfast-links', 'hourfast-api']
 
 def get(url, t=12):
@@ -21,6 +22,10 @@ def checks():
         bad.update({'review': f"{s['review']} payment(s) marked for review"} if s.get('review', 0) > 1 else {})
     except Exception as e:
         bad['site'] = f'The public site does not answer: {str(e)[:80]}'
+    try:
+        get(BACKUP + '/api/proof/summary')
+    except Exception as e:
+        bad['backup site'] = f'The backup address does not answer: {str(e)[:80]}'
     try:
         from links import local
         if local('E', 'D') < 40: bad['firm'] = f"The demo firm has only ${local('E', 'D'):.0f} left"

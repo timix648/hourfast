@@ -5,7 +5,7 @@
 // 4. Every earlier version of that cell on CKB must be a prefix of today's log, so a rewritten history is caught.
 import { createPublicKey, verify, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-const src = process.argv[2] || 'https://hourfast.144-91-116-230.sslip.io/api/evidence';
+const src = process.argv[2] || 'https://hourfast.tech/api/evidence';
 const ev = src.startsWith('http') ? await (await fetch(src)).json() : JSON.parse(readFileSync(src, 'utf8'));
 const pinned = JSON.parse(readFileSync(new URL('../docs/receipt-key.json', import.meta.url), 'utf8')).x;
 const bad = [], note = [], canonical = o => JSON.stringify(o, Object.keys(o).sort()), sha = s => createHash('sha256').update(s).digest('hex');

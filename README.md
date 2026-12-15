@@ -22,9 +22,11 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 
 A new wallet takes about two minutes to open the first time; everything after that takes seconds.
 
-**On two screens, as a firm and a worker would use it:** open **https://hourfast.144-91-116-230.sslip.io/break**, press **Start a test shift**, and open the worker link on your phone (or a second tab). The page walks you through a late cancel, a phone switched off, a worker kept out at the door, losing the phone, paying from your own Fiber wallet, and stopping our services.
+**On two screens, as a firm and a worker would use it:** open **https://hourfast.tech/break**, press **Start a test shift**, and open the worker link on your phone (or a second tab). The page walks you through a late cancel, a phone switched off, a worker kept out at the door, losing the phone, paying from your own Fiber wallet, and stopping our services.
 
-**On one screen, both sides at once:** open **https://hourfast.144-91-116-230.sslip.io/judge.html** in Chrome or Edge. No account, no wallet to install.
+The same site also answers at **https://hourfast.144-91-116-230.sslip.io** as a backup, in case a network blocks the main address.
+
+**On one screen, both sides at once:** open **https://hourfast.tech/judge.html** in Chrome or Edge. No account, no wallet to install.
 
 1. The worker's phone, on the right, opens a wallet for you. The first time takes about two minutes. The keys that can move your money are made in your browser and stay there.
 2. As the firm, tap **Post a shift**. As the worker, tap **Accept the shift**. As the firm, tap **Set the pay aside**. The phone now says **"$4.00 set aside. If they cancel late, $1.00 is yours for the trip."**
@@ -128,7 +130,7 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 | What to check | How | Time |
 |---|---|---|
 | See it work | The judge page above | About 5 minutes |
-| Use the app on two phones | [/break](https://hourfast.144-91-116-230.sslip.io/break) | About 5 minutes |
+| Use the app on two phones | [/break](https://hourfast.tech/break) | About 5 minutes |
 | Check our numbers | `node ops/verify-evidence.mjs` from a fresh clone | 10 seconds |
 | A saved copy of the evidence | [docs/evidence/](docs/evidence/) | |
 | Every test and its result | [docs/PAYMENT-TEST.md](docs/PAYMENT-TEST.md) | |
