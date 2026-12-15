@@ -1,5 +1,7 @@
 # Hourfast
 
+[![CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml/badge.svg)](https://github.com/timix648/hourfast/actions/workflows/ci.yml)
+
 **Casual workers see their shift pay set aside before they leave home. If the firm cancels late, they still get paid for the trip.**
 
 Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for the "Show Me the Use Case" hackathon. Everything here runs on testnet with test dollars (SUSD) that have no value.
@@ -8,9 +10,19 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 
 *Above: a real shift on testnet. The worker's phone is switched off. Block 1's pay has been sent and waits for the phone. Switched back on, it was paid 9 seconds later.*
 
+| | Paid after the shift | Agency or escrow company | **Hourfast** |
+|---|---|---|---|
+| Before the worker travels | A promise | The company says it has the money | **The pay is locked on Fiber, and the worker's phone shows it** |
+| Late cancel | Usually nothing | A claim to chase | **Trip pay is sent by itself** |
+| Who can take the pay | The firm, until it pays | The company | **Nobody: only the worker's phone holds the secret that releases it** |
+| Worker's wallet | A bank account | The company's ledger | **A Fiber wallet on their own phone, paid even while the phone is off** |
+| Proof afterwards | A payslip, if any | The company's word | **Signed receipts and a record on CKB that a landlord can check** |
+
 ## Try it in 60 seconds
 
-Open **https://hourfast.144-91-116-230.sslip.io/judge.html** in Chrome or Edge. No account, no wallet to install.
+**On two screens, as a firm and a worker would use it:** open **https://hourfast.144-91-116-230.sslip.io/break**, press **Start a test shift**, and open the worker link on your phone (or a second tab). The page walks you through a late cancel, a phone switched off, a worker kept out at the door, losing the phone, paying from your own Fiber wallet, and stopping our services.
+
+**On one screen, both sides at once:** open **https://hourfast.144-91-116-230.sslip.io/judge.html** in Chrome or Edge. No account, no wallet to install.
 
 1. The worker's phone, on the right, opens a wallet for you. The first time takes about two minutes. The keys that can move your money are made in your browser and stay there.
 2. As the firm, tap **Post a shift**. As the worker, tap **Accept the shift**. As the firm, tap **Set the pay aside**. The phone now says **"$4.00 set aside. If they cancel late, $1.00 is yours for the trip."**
@@ -20,7 +32,7 @@ Open **https://hourfast.144-91-116-230.sslip.io/judge.html** in Chrome or Edge. 
 
 Then try to break it: **Kill the payment desk** and **Kill the backend** really stop our services.
 
-**The app itself**, as a firm and a worker would use it: open **https://hourfast.144-91-116-230.sslip.io/break** and use a second phone as the worker. It walks you through a late cancel, a phone switched off, a worker kept out at the door and stopping our services. A firm posts real shifts at `/firm/new`, and `/proof` lists every run, failures included.
+A firm posts real shifts at `/firm/new`, and `/proof` lists every run, failures included.
 
 Check our numbers without trusting us, from a fresh clone:
 
@@ -29,7 +41,9 @@ git clone https://github.com/timix648/hourfast.git && cd hourfast
 node ops/verify-evidence.mjs          # Node 20 or newer, no install needed
 ```
 
-![Output of the evidence check: 62 of 62 receipts signed correctly, 72 paid blocks proven by the worker's own secret worth $84.00, and the firm's record on CKB matching.](docs/images/verify-evidence.png)
+![An earlier run of the evidence check: 62 of 62 receipts signed correctly, 72 paid blocks proven by the worker's own secret worth $84.00, and the firm's record on CKB matching.](docs/images/verify-evidence.png)
+
+*An earlier run. The numbers grow with every test; the latest are in [Results](#results).*
 
 ## The problem
 
@@ -55,6 +69,10 @@ Earned-wage apps pay you faster for work you have done. Hourfast shows the money
 | Receipts that prove payment | Each paid block carries the secret the phone revealed when it took the pay | sha256(secret) equals the block's hash, which only the phone could make true |
 | Phone lock | The wallet can be unlocked by the phone's fingerprint, face or PIN | WebAuthn PRF, so no password sits beside the keys |
 | Cash out | Test money goes back to us, freeing receiving room | A payment from the worker's hosted wallet |
+| Lost phone | A new phone with the worker's recovery code still collects every block not yet paid | Payment secrets are derived from the code; our server keeps only a sealed list of shifts it cannot open |
+| Proof of income | A landlord or lender opens a link and checks the worker's earnings in their own browser, and that the person in front of them holds the worker's key | The work record cell on CKB, our pinned signing key, the payment secrets, and a signed word the reader picks |
+| Pay from your own Fiber wallet | A firm sets pay aside from any Fiber node it runs, not ours | The desk's hold invoices are paid over the public network; each hold's real expiry is read from the channel |
+| Works with the public network | Our hub opened a SUSD channel with an outside 0.11 node and paid it | Standard Fiber channels and payments |
 
 ## Results
 
@@ -70,7 +88,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 | 20 random shifts while the desk was killed 6 times, the backend 5 times and the phone 7 times | 20 of 20 correct to the cent |
 | Two workers at once while 30 simulated readers loaded the site | 8 of 8 shifts correct; 16,067 web requests (not payments), median 4 ms, 95% under 72 ms, no errors |
 | Worker's own record | Published from the worker's own key (4 shifts); a firm's check confirmed our signature and the history |
-| Evidence check | 62 of 62 receipts valid; 72 paid blocks proven, $84.00; firm record matches CKB |
+| Evidence check (15 Dec, afternoon) | 88 of 88 receipts valid; 86 paid blocks proven, $106.00; firm record matches CKB, 9 of 9 earlier versions line up |
 | Outside Fiber nodes | Our hub opened a $2 SUSD channel with a public 0.11 node it does not run and paid it in 1.26 s; 0.10 nodes refuse |
 | Lost phone | Phone killed after block 1 was paid; a second phone typed the recovery code and collected block 2 (+$2.00). Our server stores only a 149-character sealed box |
 | Proof of income | A landlord's browser checked a worker's $4.00 against CKB, and that the person showing it holds the worker's key; a lying server was caught 5 of 5 ways |
