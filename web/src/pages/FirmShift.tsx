@@ -23,7 +23,7 @@ export default function FirmShift() {
     <Page wide title={s.title} mock={s.mock}>
       <div className="firm">
         <section className="firm-main" aria-live="polite">
-          <p className="eyebrow-line">{s.firm.name} · {s.title} · {when(s.startsAt)}</p>
+          <p className="eyebrow-line">{s.title} for {s.firm.name}, {when(s.startsAt)}</p>
           <h1 className="title">{firmHeadline(s)}</h1>
           {error && <p className="err" role="status">We lost touch with Hourfast for a moment. Trying again.</p>}
           {!mine && <p className="quiet">You are viewing this shift. Only the device that posted it can change it.</p>}

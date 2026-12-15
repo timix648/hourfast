@@ -37,7 +37,7 @@ export default function WorkerShift() {
   return (
     <Page title={shift.title} mock={shift.mock}>
       <article className="worker" aria-labelledby="headline">
-        <p className="eyebrow-line">{shift.firm.name} · {shift.title}</p>
+        <p className="eyebrow-line">{shift.title} for {shift.firm.name}, {when(shift.startsAt)}</p>
 
         {takenByOther ? (
           <h1 id="headline" className="hero muted">Someone else has taken this shift.</h1>

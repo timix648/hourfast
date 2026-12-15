@@ -53,7 +53,7 @@ export default function Proof() {
             </p>
           )}
           <p className="quiet small">
-            {Object.entries(byState).map(([k, v]) => `${OUTCOME[k] || k}: ${v}`).join(' · ')}
+            {Object.entries(byState).map(([k, v]) => `${OUTCOME[k] || k}: ${v}`).join(', ')}
           </p>
 
           <div className="row" role="group" aria-label="Show">
