@@ -3,7 +3,7 @@
 // so this protects against our server, not against someone holding the unlocked phone.
 import { BrowserStorage, fiberlsp, FiberLspEvent } from 'fiber-lsp-sdk';
 import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
-import { step, finished } from './core.mjs';
+import { step, finished } from './core.mjs'; import { checkFirm } from './check.mjs';
 const CKB = 'https://testnet.ckb.dev/rpc', K = 'hourfast.', hex = u => [...u].map(b => b.toString(16).padStart(2, '0')).join(''), rand = () => hex(crypto.getRandomValues(new Uint8Array(32))), bytes = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16)), sleep = ms => new Promise(r => setTimeout(r, ms));
 const keep = k => { let v = localStorage.getItem(K + k); if (!v) { v = rand(); localStorage.setItem(K + k, v); } return v; };
 const again = async (f, n = 6) => { for (let i = 1; ; i++) try { return await f(); } catch (e) { if (i >= n || !(e instanceof TypeError || ['TimeoutError', 'AbortError'].includes(e.name))) throw e; await sleep(Math.min(1000 * i, 4000)); } }; // phones lose signal, so every request here is safe to repeat
@@ -49,6 +49,7 @@ export function createWallet({ api = '' } = {}) {
     async cashOut(cents) { await this.join(); if ((await client.listPayments()).some(p => !p.complete)) throw Error('Wait until your pay has arrived, then try again.'); // test money only: it goes back to us, standing in for a bank
       const { invoice } = await call('/wallet/cashout', { cents }), c = await ready(), p = await client.payInvoice({ channelId: c.channelId, invoice, maxFee: 1000000n });
       for (let i = 0; i < 60; i++) { const x = await client.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (x?.complete) { if (x.status !== 'Success') throw Error('Cash out did not go through. Nothing was taken.'); return true; } await sleep(1000); } throw Error('Cash out is taking long. Check again later.'); },
+    checkFirm: firmId => checkFirm(api || location.origin, firmId), // reads CKB directly
     stop() { loop++; }, onStatus(cb) { subs.add(cb); cb(status); return () => subs.delete(cb); },
     async balanceCents() { await connect(); for (let i = 0; i < 10; i++) { const c = await ready().catch(() => null); if (c) { const v = Number(c.localBalance / 1000000n); localStorage.setItem(K + 'balance', v); return v; } await sleep(700); } return Number(localStorage.getItem(K + 'balance') || 0); } // busy signing: show the last known balance, never a false zero,
   };

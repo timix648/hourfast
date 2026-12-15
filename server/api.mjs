@@ -1,9 +1,9 @@
 // Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
 import http from 'node:http'; import { execFileSync } from 'node:child_process'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
-import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { rpc, units, UDT } from './nodes.mjs';
+import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts } from './record.mjs'; import { rpc, units, UDT } from './nodes.mjs';
 const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/var/lib/hourfast/hourfast.db';
 const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT)');
-const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200') };
+const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200'), everything: db.prepare('SELECT body FROM shifts') };
 const live = new Map(); // one object per shift, so the API and the engine never overwrite each other
 const store = { get(id) { if (!live.has(id)) { const r = q.get.get(id); if (!r) return null; live.set(id, JSON.parse(r.body)); } return live.get(id); }, save(s) { q.put.run(s.id, s.closed ? 1 : 0, JSON.stringify(s)); live.set(s.id, s); }, active: () => q.act.all().map(r => r.id) };
 const clients = new Set(), sha = x => createHash('sha256').update(x).digest('hex');
@@ -19,7 +19,9 @@ const get = i => store.get(i) ?? (() => { throw new Bad(404, 'not_found', 'That 
 const need = (s, ...st) => { if (!st.includes(s.state)) throw new Bad(409, 'wrong_state', `Not possible while the shift is ${s.state}.`); };
 const who = (s, role, key) => { const want = s[role + 'Key'], got = Buffer.from(sha(key || '')); if (!want || !timingSafeEqual(Buffer.from(want), got)) throw new Bad(403, 'not_yours', `Only the ${role} can do that.`); };
 const text = (v, n) => String(v ?? '').trim().slice(0, n), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-const onboard = new Onboard(db, Bad);
+const onboard = new Onboard(db, Bad), TYPE_ID = '0x00000000000000000000000000000000000000000000000000545950455f4944';
+const record = new Record(() => q.everything.all().map(r => JSON.parse(r.body)));
+setInterval(() => record.tick(), 15000);
 let lastBreak = 0; // judges may stop our own services on purpose, at most once a minute
 function breakIt(what) {
   if (!['desk', 'backend'].includes(what)) throw new Bad(400, 'bad_input', 'You can stop the desk or the backend.');
@@ -68,7 +70,7 @@ const routes = [
     const late = s.state === 'SET_ASIDE' && Date.parse(s.startsAt) - Date.now() < s.cutoffMinutes * 60000; s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; if (late) s.firstDueAt = Date.now();
     say(s, 'cancelled', late ? 'Firm cancelled late.' : 'Firm cancelled in time.', { late }); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'IN_PROGRESS'); s.endedEarlyAt ??= Date.now(); say(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.'); engine.one(s.id); return { shift: view(s) }; }],
-  ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const a = q.all.all().map(r => JSON.parse(r.body)).filter(s => s.firm.id === f); return { firmId: f, shifts: a.length, setAside: a.filter(s => s.setAsideAt).length, cancelledLate: a.filter(s => s.state === 'CANCELLED_LATE').length, cellTxHash: null }; }],
+  ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const entries = record.log(f), st = record.state, on = st.data?.firm === f; return { firmId: f, ...counts(entries), entries, cellTxHash: on ? st.txHash : null, cell: on ? { type: { code_hash: TYPE_ID, hash_type: 'type', args: st.typeArgs }, publishedAt: st.at, shiftsOnChain: st.data.shifts } : null }; }],
   ['GET', /^\/api\/proof\/summary$/, () => summary()],
   ['POST', /^\/api\/wallet\/cashout$/, async (_, b) => { if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
     const { invoice_address } = await rpc('T', 'new_invoice', { amount: units(b.cents), currency: 'Fibt', payment_preimage: '0x' + randomBytes(32).toString('hex'), hash_algorithm: 'sha256', udt_type_script: UDT, expiry: '0x258', description: 'Hourfast test cash out' }); return { invoice: invoice_address }; }],

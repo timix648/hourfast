@@ -56,6 +56,10 @@ After the fixes, the phone ran two one-minute shifts on 5G. Each time the page w
 - Cash out: a worker sent $20 back in 23 seconds, the first payment made *by* a hosted wallet, and gained $20 of room.
 - A wallet keeps the settings it was created with. An early version broke an existing wallet when we changed a setting.
 
+## The firm's record on CKB
+
+First published 15 December with 9 closed shifts and 4 late cancels: transaction 0x14f5fea436d9ce1f67ea47104972c17a518c6884d82d1cfeef9a50c0f3a53ec8 on CKB testnet. An independent check rebuilt the log and matched the cell. Dropping the late cancels from the log, or renaming one as finished, was caught both times.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

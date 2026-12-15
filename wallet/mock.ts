@@ -6,6 +6,7 @@ export interface HourfastWallet {
   stop(): void;
   onStatus(cb: (s: 'starting' | 'online' | 'offline' | 'error', message?: string) => void): () => void;
   balanceCents(): Promise<number>;
+  checkFirm(firmId: string): Promise<{ ok: boolean; why: string | null; onChain?: { shifts: number; setAside: number; cancelledLate: number; noShows: number } }>;
   roomCents(): Promise<number>;                                  // how much more this wallet can receive
   cashOut(cents: number): Promise<true>;                          // test money goes back to us, frees room
 }
@@ -22,6 +23,6 @@ export function createMockWallet(): HourfastWallet {
     },
     async startReceiving() { say('online'); }, stop() { say('offline'); },
     onStatus(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
-    async balanceCents() { return 0; }, async roomCents() { return 3000; }, async cashOut() { return true as const; },
+    async balanceCents() { return 0; }, async roomCents() { return 3000; }, async checkFirm() { return { ok: true, why: null, onChain: { shifts: 12, setAside: 12, cancelledLate: 1, noShows: 0 } }; }, async cashOut() { return true as const; },
   };
 }

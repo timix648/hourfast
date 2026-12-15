@@ -202,7 +202,7 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 | POST /api/shifts/:id/cancel | nothing | shift |
 | POST /api/shifts/:id/end-early | nothing | shift. The current block is paid, later ones return |
 | GET /api/events?shift=:id | nothing | live updates |
-| GET /api/firms/:id/record | nothing | the firm's shift counts |
+| GET /api/firms/:id/record | nothing | the firm's closed-shift log, its counts, and where its record lives on CKB |
 | GET /api/proof | nothing | every run |
 | GET /api/proof/summary | nothing | counts and timings for the proof page |
 | POST /api/demo/break | what: desk or backend | stops that part for real. Once a minute at most |
@@ -252,6 +252,7 @@ The worker's keys stay on the phone, so part of the payment code runs inside da-
 | startReceiving(shiftId, workerKey) | After join, when the shift page opens, and when the phone wakes |
 | onStatus(callback) | To show starting, online, offline or error |
 | balanceCents() | To show the total paid |
+| checkFirm(firmId) | On the shift offer: "This firm's record on CKB: 9 shifts, 4 cancelled late". It reads CKB directly, not our server |
 | roomCents() | To warn when the wallet is nearly full. A new wallet can receive $30 in total |
 | cashOut(cents) | A "Cash out (test)" button. It sends the money back to us and frees room |
 | stop() | When leaving the page |
@@ -338,7 +339,7 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 
 ## The CKB record
 
-One cell per firm holds the latest hash of its signed shift log. The worker's app checks the firm's record against it, so a bad week cannot be quietly removed. It is the first thing we cut if we run late. Until it exists, cellTxHash is empty and the screen says nothing about it.
+**Built.** One cell for the firm, made unique with CKB's Type ID, holds the hash of its whole closed-shift log and its counts. The backend updates it at most every two minutes. The worker's wallet rebuilds the log and compares it with the cell, reading CKB directly. Hiding a late cancel or renaming one is caught. Its limit: the firm cannot hide what is already recorded, but a shift that never reached our system is not in it.
 
 # Who does what
 

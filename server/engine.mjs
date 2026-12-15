@@ -76,6 +76,7 @@ export class Engine {
   settleState(s) {
     if (s.state === 'IN_PROGRESS' && items(s).every(b => ['CLAIMED', 'RETURNED', 'REVIEW'].includes(b.state))) { s.state = 'DONE'; this.say(s, 'shift_done', 'Shift finished.'); }
     s.closed = ['DONE', 'NO_SHOW', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) && items(s).every(b => ['CLAIMED', 'RETURNED', 'REVIEW'].includes(b.state) || (b.state === 'PROPOSED' && !b.lockedAt));
+    if (s.closed && !s.closedAt) s.closedAt = new Date().toISOString();
     this.store.save(s);
   }
 }
