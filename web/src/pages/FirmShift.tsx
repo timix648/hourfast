@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, FirmRecord, saved, Shift } from '../api';
-import { Action, Copy, Loading, Page, Problem, useNow, useShift } from '../ui';
-import { blockLength, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName } from '../words';
+import { Action, Copy, Loading, Page, Problem, QR, useNow, useShift } from '../ui';
+import { blockLength, clock, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName } from '../words';
 
 export default function FirmShift() {
   const { id = '' } = useParams();
@@ -23,8 +23,8 @@ export default function FirmShift() {
     <Page wide title={s.title} mock={s.mock}>
       <div className="firm">
         <section className="firm-main" aria-live="polite">
-          <p className="eyebrow-line">{s.title} for {s.firm.name}, {when(s.startsAt)}</p>
-          <h1 className="title">{firmHeadline(s)}</h1>
+          <p className="eyebrow-line rise">{s.title} for {s.firm.name}, {when(s.startsAt)}.</p>
+          <h1 className="title rise d1" key={s.state}>{firmHeadline(s)}</h1>
           {error && <p className="err" role="status">We lost touch with Hourfast for a moment. Trying again.</p>}
           {!mine && <p className="quiet">You are viewing this shift. Only the device that posted it can change it.</p>}
 
@@ -38,21 +38,25 @@ export default function FirmShift() {
 
           {mine && s.state === 'ACCEPTED' && (
             <div className="stack">
-              <p>This locks {money(lockCents(s))}: {money(shiftPayCents(s))} wages, {money(tripCents(s))} trip pay and our fee. {workerName(s)} is told not to travel until it is done.</p>
-              {tooEarly && <p className="quiet">You can set the pay aside from {SET_ASIDE_HOURS} hours before the start, which is {when(new Date(start - SET_ASIDE_HOURS * 3600e3).toISOString())}.</p>}
-              <Action disabled={tooEarly} busyText="Setting aside" onRun={async () => setShift((await api.setAside(s.id, key)).shift)}>
+              <p>This sets aside {money(lockCents(s))}: {money(shiftPayCents(s))} wages, {money(tripCents(s))} trip pay and our fee. {workerName(s)} is told not to travel until it is done.</p>
+              {tooEarly && <p className="why">You can set the pay aside from {SET_ASIDE_HOURS} hours before the start, which is {when(new Date(start - SET_ASIDE_HOURS * 3600e3).toISOString())}.</p>}
+              <Action kind="go" disabled={tooEarly} busyText="Setting aside" onRun={async () => setShift((await api.setAside(s.id, key)).shift)}>
                 Set aside {money(lockCents(s))}
               </Action>
+              <OwnWalletChoice shift={s} firmKey={key} now={now} onDone={setShift} />
             </div>
           )}
+
+          {s.state === 'SETTING_ASIDE' && s.payer === 'own' && <PayThese shift={s} />}
+          {s.state === 'NOT_FUNDED' && s.events.length > 0 && <p className="quiet">{s.events[s.events.length - 1].text}</p>}
 
           {mine && (s.state === 'SET_ASIDE' || s.state === 'IN_PROGRESS') && mine.doorCode && (
             <div className="door">
               <p className="quiet">Door code. Show it to {workerName(s)} when they arrive.</p>
               {s.state === 'SET_ASIDE' && s.arrivedAt && (
-                <p className="strong">{workerName(s)} has been at the door since {new Date(s.arrivedAt).toLocaleTimeString()}. If the shift has not started {s.demoBlockSeconds ? '1 minute' : '15 minutes'} after the start time, the trip pay goes to them.</p>
+                <p className="strong">{workerName(s)} has been at the door since {clock(s.arrivedAt)}. If the shift has not started {s.demoBlockSeconds ? '1 minute' : '15 minutes'} after the start time, the trip pay goes to them.</p>
               )}
-              <p className="code-big" aria-label={'Door code ' + mine.doorCode.split('').join(' ')}>{mine.doorCode}</p>
+              <p className="code-big" aria-label={'Door code ' + mine.doorCode.split('').join(' ')}>{mine.doorCode.split('').map((d, i) => <span key={i} aria-hidden="true">{d}</span>)}</p>
             </div>
           )}
 
@@ -68,7 +72,8 @@ export default function FirmShift() {
             <div><dt>Worker</dt><dd>{s.worker?.name || 'Nobody yet'}</dd></div>
             <div><dt>Blocks</dt><dd>{s.blocks.length} × {money(s.payPerBlockCents)}, {blockLength(s)}</dd></div>
             <div><dt>Trip pay</dt><dd>{money(tripCents(s))} if you cancel less than {s.cutoffMinutes / 60} h before</dd></div>
-            <div><dt>Locks</dt><dd>{money(lockCents(s))} with our 3% fee</dd></div>
+            <div><dt>Sets aside</dt><dd>{money(lockCents(s))}, including our 3% fee</dd></div>
+            {s.payer === 'own' && <div><dt>Paid from</dt><dd>Your own Fiber wallet</dd></div>}
             {s.place && <div><dt>Place</dt><dd>{s.place}</dd></div>}
           </dl>
           <Timeline shift={s} />
@@ -156,7 +161,7 @@ function Timeline({ shift: s }: { shift: Shift }) {
       <h2 className="sub">What happened</h2>
       <ol className="events">
         {[...s.events].reverse().slice(0, 12).map(e => (
-          <li key={e.seq}><time dateTime={e.at}>{new Date(e.at).toLocaleTimeString()}</time> {e.text || e.kind.replace(/_/g, ' ')}</li>
+          <li key={e.seq} className="appear"><time dateTime={e.at}>{new Date(e.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time> {e.text || e.kind.replace(/_/g, ' ')}</li>
         ))}
       </ol>
     </section>
@@ -169,8 +174,58 @@ function FirmRecordLine({ firmId }: { firmId: string }) {
   if (!r) return null;
   return (
     <p className="quiet small">
-      This firm's record: {r.shifts} shifts posted, {r.setAside} with pay set aside, {r.cancelledLate} cancelled late
+      {r.mock || firmId === 'firm_demo' ? 'Demo firm, shared by everyone testing this site: ' : "This firm's record: "}{r.shifts} shifts posted, {r.setAside} with pay set aside, {r.cancelledLate} cancelled late
       {r.noShows !== undefined ? `, ${r.noShows} with nobody clocking in` : ''}. <Link to="/proof">See every run</Link>
     </p>
+  );
+}
+
+/** A quieter second way to fund the shift: the firm pays our hold invoices from its own Fiber node. */
+function OwnWalletChoice({ shift: s, firmKey, now, onDone }: { shift: Shift; firmKey?: string; now: number; onDone: (s: Shift) => void }) {
+  const [open, setOpen] = useState(false);
+  if (s.lockMode === 'rolling') return null;
+  const tooEarly = Date.parse(s.startsAt) - now > 12 * 3600e3;
+  return (
+    <div className="own">
+      <button type="button" className="textlink" aria-expanded={open} onClick={() => setOpen(o => !o)}>Pay from my own Fiber wallet</button>
+      {open && (
+        <div className="stack tight appear">
+          <p className="small">Pay these from your own Fiber node (version 0.11, test dollars). Nothing is taken until the work is done, and unused pay goes back to your wallet.</p>
+          {tooEarly
+            ? <p className="why">You can choose this from 12 hours before the start.</p>
+            : <Action kind="ghost" busyText="Asking for invoices" onRun={async () => onDone((await api.setAside(s.id, firmKey, 'own')).shift)}>Show me what to pay</Action>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One line per hold invoice, with Copy and a QR, ticked when their node pays it. */
+function PayThese({ shift: s }: { shift: Shift }) {
+  // The server lists only unpaid lines, so remember each line and tick it when it is paid or leaves the list.
+  const seen = useRef(new Map<string, { item: string; cents: number; invoice: string; paid: boolean }>());
+  const now = s.payTheseInvoices ?? [];
+  for (const v of seen.current.values()) if (!now.some(x => x.invoice === v.invoice)) v.paid = true;
+  for (const x of now) seen.current.set(x.invoice, { ...x });
+  const lines = [...seen.current.values()];
+  return (
+    <section className="own" aria-label="Invoices to pay">
+      <p>Pay these from your own Fiber node (version 0.11, test dollars). Nothing is taken until the work is done, and unused pay goes back to your wallet.</p>
+      {s.payBy && <p className="strong">Pay by {clock(s.payBy)}.</p>}
+      <ul className="own-list">
+        {lines.map(l => (
+          <li key={l.invoice} className="appear">
+            <div className="own-head"><span>{l.item[0].toUpperCase() + l.item.slice(1)}, {money(l.cents)}</span>{l.paid ? <span className="paid">Paid</span> : <span className="quiet">Waiting</span>}</div>
+            {!l.paid && (
+              <>
+                <code className="link" tabIndex={0}>{l.invoice}</code>
+                <div className="row"><Copy text={l.invoice} label="Copy invoice" /></div>
+                <QR text={l.invoice} label={`QR code for the ${l.item} invoice`} />
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
