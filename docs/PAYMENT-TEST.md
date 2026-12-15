@@ -150,6 +150,22 @@ Payment secrets now come from a recovery code (160 bits, 8 groups of 4), not fro
 
 Not covered: money already received in phone A's channel. The SDK can export the whole wallet (exportBackup), but the export was 2.2 MB for a newer test wallet and 13 MB for one with 100+ payments, because it carries the full channel history. That is the same growth behind issue #1834. Test: `server/test/recover.mjs`.
 
+## Proof of income (15 December)
+
+A worker sends a link (`/income.html?w=<their CKB lock>`). The reader's browser checks five things: the record cell is locked by the worker's key, our signature on it is valid against the key pinned in the page, the shift list hashes to the head in the cell, every paid block's secret hashes to its payment hash, and, if asked, the person showing it signed the reader's word with the worker's key.
+
+| Test on the live site, worker ben | Result |
+|---|---|
+| Real record | $4.00 proven: $2.00 for 2 blocks of work, $2.00 trip pay for 2 late cancels |
+| Right key signs the reader's word | Yes |
+| Wrong word, or another worker's key | Refused, both |
+| Server inflates a shift in the list | Caught: history does not match the record |
+| Server drops a shift | Caught |
+| Server fakes a secret or edits an amount in a receipt | Caught: receipt signature invalid |
+| Server swaps in a different signing key | Caught: not the pinned key |
+
+Limit: Hourfast and the worker together could invent shifts, because we sign the receipts. The proof stops anyone else from faking or editing income, not collusion with us.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

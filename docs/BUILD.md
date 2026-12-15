@@ -262,6 +262,8 @@ The worker's keys stay on the phone, so part of the payment code runs inside da-
 | startReceiving(shiftId, workerKey) | After join, when the shift page opens, and when the phone wakes |
 | recoveryCode() | Show once after the first accepted shift, ask the worker to write it down |
 | restore(code) | "I lost my phone" screen on a new phone. Returns the shifts that may still owe pay; call startReceiving for each |
+| incomeLink() | "Share proof of income" button: a link for a landlord or lender |
+| proveIncome(word) | The reader says a word; show the returned code (or a QR of it) |
 | saveBackup() | Runs by itself; call it again after showing the code if you want |
 | onStatus(callback) | To show starting, online, offline or error |
 | balanceCents() | To show the total paid |

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hourfast: proof of income</title>
+<style>
+  :root { --ink:#16201b; --soft:#5d6a63; --line:#d9ded9; --green:#155e3b; --paper:#fbfaf6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:760px; margin:auto; padding:32px 24px 56px; }
+  h1 { font:600 clamp(1.6rem,3vw,2.2rem)/1.15 Georgia, "Times New Roman", serif; margin:0 0 8px; }
+  h2 { font:600 1.15rem Georgia, serif; margin:34px 0 8px; }
+  p { margin:0 0 10px; } .soft { color:var(--soft); }
+  .total { font:600 2.4rem/1.1 Georgia, serif; margin:22px 0 4px; }
+  table { border-collapse:collapse; width:100%; margin:8px 0; font-variant-numeric:tabular-nums; }
+  td, th { text-align:left; padding:7px 0; border-bottom:1px solid var(--line); } th { font-weight:600; color:var(--soft); font-size:.9rem; }
+  td:last-child, th:last-child { text-align:right; }
+  ul.checks { list-style:none; padding:0; margin:8px 0; } ul.checks li { padding:5px 0; }
+  .ok { color:var(--green); } .no { color:#a32020; }
+  input, textarea { font:inherit; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; margin:4px 0 10px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:10px; padding:11px 15px; cursor:pointer; background:var(--green); color:#fff; }
+  a { color:var(--green); } code { font-size:.85rem; word-break:break-all; }
+</style>
+<main>
+  <h1>Proof of income</h1>
+  <p class="soft" id="who">Checking in your browser against CKB testnet. Our server is not trusted for any of this.</p>
+  <div id="out"><p class="soft">Checking…</p></div>
+  <h2>Is the person in front of you this worker?</h2>
+  <p class="soft">Pick any word and tell them. Their Hourfast app signs it with the key that owns this record and shows a code. Paste the code here.</p>
+  <label>Your word <input id="word" autocomplete="off"></label>
+  <label>Their code <textarea id="proof" rows="3"></textarea></label>
+  <button id="go">Check</button> <span id="holder"></span>
+  <p class="soft" style="margin-top:34px">Test money on CKB testnet. Hourfast is a hackathon project.</p>
+</main>
+<script type="module" src="/income.js"></script>

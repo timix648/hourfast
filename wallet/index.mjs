@@ -3,9 +3,10 @@
 // so this protects against our server, not against someone holding the unlocked phone.
 import { BrowserStorage, fiberlsp, FiberLspEvent } from 'fiber-lsp-sdk';
 import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
-import { step, finished } from './core.mjs'; import { checkFirm } from './check.mjs'; import { publishWorkerRecord, checkWorker } from './worker-record.mjs'; import { unlock, supported, inUse } from './passkey.mjs'; import * as rec from './recovery.mjs';
+import { step, finished } from './core.mjs'; import { checkFirm } from './check.mjs'; import { publishWorkerRecord, checkWorker } from './worker-record.mjs'; import { unlock, supported, inUse } from './passkey.mjs'; import * as rec from './recovery.mjs'; import { checkIncome, challengeText } from './income.mjs';
 const CKB = 'https://testnet.ckb.dev/rpc', K = 'hourfast.', hex = u => [...u].map(b => b.toString(16).padStart(2, '0')).join(''), rand = () => hex(crypto.getRandomValues(new Uint8Array(32))), bytes = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16)), sleep = ms => new Promise(r => setTimeout(r, ms));
 const code = () => { let c = localStorage.getItem(K + 'code'); if (!c) { c = rec.newCode(); localStorage.setItem(K + 'code', c); } return c; }, shifts = () => JSON.parse(localStorage.getItem(K + 'shifts') || '{}');
+const signer = () => new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet({ url: CKB }), '0x' + keep('ckb')), this_lock = async () => (await signer().getRecommendedAddressObj()).script.args;
 const keep = k => { let v = localStorage.getItem(K + k); if (!v) { v = rand(); localStorage.setItem(K + k, v); } return v; };
 const again = async (f, n = 6) => { for (let i = 1; ; i++) try { return await f(); } catch (e) { if (i >= n || !(e instanceof TypeError || ['TimeoutError', 'AbortError'].includes(e.name))) throw e; await sleep(Math.min(1000 * i, 4000)); } }; // phones lose signal, so every request here is safe to repeat
 const ckb = (method, params) => again(async () => { const r = await (await fetch(CKB, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 1, jsonrpc: '2.0', method, params }), signal: AbortSignal.timeout(20000) })).json(); if (r.error) throw Error(r.error.message); return r.result; });
@@ -67,6 +68,10 @@ export function createWallet({ api = '', passkey = false } = {}) {
     workerLock: async () => (await new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet({ url: CKB }), '0x' + keep('ckb')).getRecommendedAddressObj()).script.args, // send as workerLock on accept
     publishRecord: () => publishWorkerRecord(api || location.origin, new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet({ url: CKB }), '0x' + keep('ckb'))), // signed by the worker's own key
     checkWorker: lockArgs => checkWorker(api || location.origin, lockArgs),
+    // Proof of income: a link anyone can check, and a signature on the reader's word that proves the worker holds the key.
+    incomeLink: async () => new URL('/income.html?w=' + await this_lock(), api || location.origin).href,
+    proveIncome: async word => { const sig = await signer().signMessage(challengeText(word)); return btoa(JSON.stringify(sig)); }, // a short code the worker reads out or shows
+    checkIncome: (lockArgs, o) => checkIncome(api || location.origin, lockArgs, o),
     checkFirm: firmId => checkFirm(api || location.origin, firmId), // reads CKB directly
     // Like switching the phone off: stops signing and receiving completely. Pay sent meanwhile waits at the LSP.
     async stop() { loop++; const l = lspRef, id = tenant; client = undefined; lspRef = undefined; joining = undefined; if (l && id) await l.cleanup(id).catch(() => {}); say('offline'); }, onStatus(cb) { subs.add(cb); cb(status); return () => subs.delete(cb); },
