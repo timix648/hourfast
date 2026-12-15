@@ -3,7 +3,7 @@ export interface HourfastWallet {
   join(): Promise<{ ready: true }>;                              // opens the wallet on this phone
   makeHashes(shiftId: string, count: number): Promise<string[]>; // secrets stay on the phone, hashes are shared
   startReceiving(shiftId: string, workerKey: string): Promise<void>; // after join, when a shift page opens, and after the phone wakes
-  stop(): void;
+  stop(): Promise<void>;                                         // like switching the phone off: no signing at all
   onStatus(cb: (s: 'starting' | 'online' | 'offline' | 'error', message?: string) => void): () => void;
   balanceCents(): Promise<number>;
   checkFirm(firmId: string): Promise<{ ok: boolean; why: string | null; onChain?: { shifts: number; setAside: number; cancelledLate: number; noShows: number } }>;
@@ -22,7 +22,7 @@ export function createMockWallet(): HourfastWallet {
         return '0x' + [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
       }));
     },
-    async startReceiving() { say('online'); }, stop() { say('offline'); },
+    async startReceiving() { say('online'); }, async stop() { say('offline'); },
     onStatus(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
     async balanceCents() { return 0; }, async roomCents() { return 3000; }, lockedByPhone() { return true; }, async checkFirm() { return { ok: true, why: null, onChain: { shifts: 12, setAside: 12, cancelledLate: 1, noShows: 0 } }; }, async cashOut() { return true as const; },
   };

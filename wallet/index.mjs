@@ -13,7 +13,7 @@ const chain = { getTransaction, getMedianTime: async () => (await ckb('get_block
   getCell: async p => { const t = await getTransaction(p.tx_hash), i = Number(BigInt(p.index)); return t?.outputs[i] ? { output: t.outputs[i], data: t.outputs_data[i] } : null; },
   getLiveCell: async p => { const r = await ckb('get_live_cell', [p, true]); return r.status === 'live' ? { output: r.cell.output, data: r.cell.data.content } : null; } };
 export function createWallet({ api = '', passkey = false } = {}) {
-  const subs = new Set(); let status = 'offline', client, loop = 0, joining, conf;
+  const subs = new Set(); let status = 'offline', client, lspRef, tenant, loop = 0, joining, conf;
   const say = (s, m) => { status = s; subs.forEach(f => f(s, m)); };
   const call = (path, body, key) => again(async () => { const r = await fetch(api + '/api' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) } : { signal: AbortSignal.timeout(20000) }); const d = await r.json(); if (!r.ok) throw Error(d.message); return d; });
   const ready = async () => (await client.listChannels()).find(c => c.ready && !c.closed);
@@ -26,7 +26,7 @@ export function createWallet({ api = '', passkey = false } = {}) {
     const fiberLsp = { rpcUrl: new URL('/lsp/rpc', at).href, wsUrl: ws.href, nodePublicKey: conf.lsp, network: { ...conf.network, minimumShutdownFee: BigInt(conf.network.minimumShutdownFee) } };
     const old = (await lsp.listTenants())[0]; // an existing wallet keeps the settings it was made with, so our updates cannot lock anyone out
     const t = await lsp.setup({ tenantId: old?.tenantId, fiberLsp: old?.fiberLsp ?? fiberLsp, registration: { register: p => call('/wallet/register', p) } });
-    client = lsp.createClient(t.tenantId); client.on(FiberLspEvent.Error, e => console.warn('wallet', e.code || '', e.message));
+    lspRef = lsp; tenant = t.tenantId; client = lsp.createClient(t.tenantId); client.on(FiberLspEvent.Error, e => console.warn('wallet', e.code || '', e.message));
   }
   async function open() {
     const cc = new ccc.ClientPublicTestnet({ url: CKB }), priv = '0x' + keep('ckb'), me = new ccc.SignerCkbPrivateKey(cc, priv), a = await me.getRecommendedAddressObj(), lock = { code_hash: a.script.codeHash, hash_type: a.script.hashType, args: a.script.args };
@@ -54,7 +54,8 @@ export function createWallet({ api = '', passkey = false } = {}) {
       for (let i = 0; i < 60; i++) { const x = await client.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (x?.complete) { if (x.status !== 'Success') throw Error('Cash out did not go through. Nothing was taken.'); return true; } await sleep(1000); } throw Error('Cash out is taking long. Check again later.'); },
     lockedByPhone: () => inUse(),
     checkFirm: firmId => checkFirm(api || location.origin, firmId), // reads CKB directly
-    stop() { loop++; }, onStatus(cb) { subs.add(cb); cb(status); return () => subs.delete(cb); },
+    // Like switching the phone off: stops signing and receiving completely. Pay sent meanwhile waits at the LSP.
+    async stop() { loop++; const l = lspRef, id = tenant; client = undefined; lspRef = undefined; joining = undefined; if (l && id) await l.cleanup(id).catch(() => {}); say('offline'); }, onStatus(cb) { subs.add(cb); cb(status); return () => subs.delete(cb); },
     async balanceCents() { await connect(); for (let i = 0; i < 10; i++) { const c = await ready().catch(() => null); if (c) { const v = Number(c.localBalance / 1000000n); localStorage.setItem(K + 'balance', v); return v; } await sleep(700); } return Number(localStorage.getItem(K + 'balance') || 0); } // busy signing: show the last known balance, never a false zero,
   };
 }

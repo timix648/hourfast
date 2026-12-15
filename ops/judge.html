@@ -138,8 +138,8 @@ $('aside').onclick = async () => { enable(['aside'], false); await api(`/shifts/
 $('clock').onclick = async () => { await api(`/shifts/${S.id}/clock-in`, { doorCode: S.door }, S.w); refresh(); };
 $('late').onclick = async () => { await api(`/shifts/${S.id}/cancel`, {}, S.f); refresh(); };
 $('end').onclick = async () => { await api(`/shifts/${S.id}/end-early`, {}, S.f); refresh(); };
-$('power').onclick = () => { phoneOn = !phoneOn; $('phone').classList.toggle('off', !phoneOn); $('power').textContent = phoneOn ? 'Switch the phone off' : 'Switch the phone on';
-  if (phoneOn) { w.startReceiving(S.id, S.w); log('Phone switched on.'); } else { w.stop(); log('Phone switched off. It cannot sign or receive.'); } refresh(); };
+$('power').onclick = async () => { phoneOn = !phoneOn; $('phone').classList.toggle('off', !phoneOn); $('power').textContent = phoneOn ? 'Switch the phone off' : 'Switch the phone on';
+  $('power').disabled = true; if (phoneOn) { await w.startReceiving(S.id, S.w); log('Phone switched on.'); } else { await w.stop(); log('Phone switched off. Its wallet is shut down: it cannot sign or receive.'); } $('power').disabled = false; refresh(); };
 for (const [id, what] of [['kill-desk', 'desk'], ['kill-api', 'backend']]) $(id).onclick = async () => { try { const r = await api('/demo/break', { what }); log(r.note); } catch (e) { log(e.message); } };
 const firmCheck = async () => { try { const c = await w.checkFirm('firm_demo'); $('firmcheck').innerHTML = c.ok ? `<span class="ok">Firm record checked on CKB:</span> ${c.onChain.shifts} shifts, ${c.onChain.cancelledLate} cancelled late.` : `Firm record: ${c.why}`; } catch { } };
 (async () => {
