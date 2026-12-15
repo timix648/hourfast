@@ -107,6 +107,21 @@ We asked five independent AI reviewers to attack the entry. One could read the c
 | The judge page made judges wait two minutes before accepting | Accepting and setting the pay aside no longer wait for the wallet |
 | Some claims went too far | Reworded: the UK start date is not confirmed, the US rules cover large employers, the 44% is within the insecure-work group, and "keys never leave" became "the keys that can move your money stay on the phone" |
 
+## Firm record history
+
+On 15 December our own test runs started a second copy of the backend that shared the live service's firm-record settings. It wrote 12 updates built from test data into the public record cell (Type ID args 0x739037d454e0da00...). Our evidence checker flagged them: 36 of 48 versions lined up with the real log and 12 did not. We cannot edit CKB, so we left that cell as it is. The live record continues in a new cell (Type ID args 0x687c783dd4bf05d9..., first published in transaction 0x7166520d4219e37d5672868beadaaf06b6c4d1fc555420d00ee8d12d10e9ac4b with 80 shifts), and only the live service can now write the record. We count this as the checker doing its job: a record that had been rewritten was caught.
+
+## Rolling lock and new cases (15 December)
+
+| Case | Firm | Worker |
+|---|---|---|
+| Worker at the door, kept out | -$1.03 | +$1.00 trip pay |
+| Firm cancels late before setting pay aside | $0 | $0, recorded against the firm |
+| Rolling lock: $2 locked at the start instead of $7, then a full three-block shift | -$6.18 | +$6.00 |
+| Rolling lock, late cancel | -$1.03 | +$1.00 |
+
+Payments to our oldest test wallet slowed from 2 to 10 seconds to about 35 seconds after more than 100 payments, which matches Fiber issue #1834 (hosted signing slows as a channel's history grows). Judges get fresh wallets. A measured curve is still to do.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

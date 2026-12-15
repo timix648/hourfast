@@ -21,6 +21,6 @@ export async function step({ client, shift, secret, send, lookup, log = () => {}
   }
   if (!want || want.hasInvoice) return;
   const ch = (await client.listChannels()).find(c => c.ready && !c.closed); if (!ch) return;
-  const r = await client.createInvoice({ channelId: ch.channelId, amount: BigInt(want.payCents) * 1000000n, expirySeconds: 100800, finalTlcExpiryDeltaMs: 43200000, hashAlgorithm: 'sha256', preimage: secret(want.i) });
+  const r = await client.createInvoice({ channelId: ch.channelId, amount: BigInt(want.payCents) * 1000000n, expirySeconds: 100800, finalTlcExpiryDeltaMs: 43200000, hashAlgorithm: 'sha256', preimage: secret(want.i) }).catch(e => { throw /inbound/i.test(e.message) ? Object.assign(Error('Your wallet is full. Cash out some test money to receive this pay.'), { code: 'FULL' }) : e; });
   await send(want.i, r.invoice); log('ready to receive', want.trip ? 'trip pay' : 'block ' + (want.i + 1));
 }

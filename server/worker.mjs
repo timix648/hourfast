@@ -8,7 +8,7 @@ const [name, cmd, ...a] = process.argv.slice(2), S = '/var/lib/hourfast/secrets/
 const UDT = JSON.parse(readFileSync('/var/lib/hourfast/susd.json')), hex = n => '0x' + BigInt(n).toString(16), log = (...x) => console.log(new Date().toISOString().slice(11, 23), ...x);
 class PhoneStorage extends MemoryStorage {
   constructor() { super(); this.app = {}; if (existsSync(FILE)) { const d = v8.deserialize(readFileSync(FILE)); this.records = d.records; this.roots = d.roots; this.app = d.app; } }
-  flush() { writeFileSync(FILE + '.tmp', v8.serialize({ records: this.records, roots: this.roots, app: this.app }), { mode: 0o600 }); renameSync(FILE + '.tmp', FILE); }
+  flush() { const t = FILE + '.' + process.pid + '.tmp'; writeFileSync(t, v8.serialize({ records: this.records, roots: this.roots, app: this.app }), { mode: 0o600 }); renameSync(t, FILE); /* one temp file per process, so two test phones never clobber each other */ }
   async commit(c, r) { await super.commit(c, r); this.flush(); }
 }
 const ckb = async (method, params) => { const r = await (await fetch(CKB, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 1, jsonrpc: '2.0', method, params }), signal: AbortSignal.timeout(20000) })).json(); if (r.error) throw Error(method + ': ' + r.error.message); return r.result; };

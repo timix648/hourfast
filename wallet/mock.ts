@@ -4,7 +4,7 @@ export interface HourfastWallet {
   makeHashes(shiftId: string, count: number): Promise<string[]>; // secrets stay on the phone, hashes are shared
   startReceiving(shiftId: string, workerKey: string): Promise<void>; // after join, when a shift page opens, and after the phone wakes
   stop(): Promise<void>;                                         // like switching the phone off: no signing at all
-  onStatus(cb: (s: 'starting' | 'online' | 'offline' | 'error', message?: string) => void): () => void;
+  onStatus(cb: (s: 'starting' | 'online' | 'offline' | 'full' | 'error', message?: string) => void): () => void; // 'full': show a Cash out button
   balanceCents(): Promise<number>;
   checkFirm(firmId: string): Promise<{ ok: boolean; why: string | null; onChain?: { shifts: number; setAside: number; cancelledLate: number; noShows: number } }>;
   lockedByPhone(): boolean;                                       // true when the phone's own lock protects the keys

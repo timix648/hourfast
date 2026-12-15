@@ -22,7 +22,7 @@ const who = (s, role, key) => { const want = s[role + 'Key'], got = Buffer.from(
 const text = (v, n) => String(v ?? '').trim().slice(0, n), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const onboard = new Onboard(db, Bad), TYPE_ID = '0x00000000000000000000000000000000000000000000000000545950455f4944';
 const record = new Record(() => q.everything.all().map(r => JSON.parse(r.body)));
-setInterval(() => record.tick(), 15000);
+if (process.env.PUBLISH_RECORD === '1') setInterval(() => record.tick(), 15000); // only the live service writes the firm record; test copies never do
 let lastBreak = 0, lastWhat = null; // judges may stop our own services on purpose, at most once a minute
 function breakIt(what) {
   if (!['desk', 'backend'].includes(what)) throw new Bad(400, 'bad_input', 'You can stop the desk or the backend.');
