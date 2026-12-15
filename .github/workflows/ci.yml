@@ -1,0 +1,24 @@
+# Runs on every push. Needs no Fiber nodes and no secrets: the money path is tested on testnet (docs/PAYMENT-TEST.md).
+name: CI
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Install the backend (applies our one-line SDK patch)
+        run: cd server && npm ci
+      - name: Every script parses
+        run: for f in server/*.mjs server/test/*.mjs wallet/*.mjs ops/*.mjs mock/*.mjs; do node --check "$f" || exit 1; done
+      - name: Unit tests (recovery code, record hashing, frozen history, signed receipts)
+        run: cd server && npm test
+      - name: The browser wallet bundles
+        run: cd wallet && ln -sfn ../server/node_modules node_modules && node build.mjs /tmp/wallet-out && test -s /tmp/wallet-out/wallet.js
+      - name: The screens type-check and build
+        run: cd web && npm ci && npm run build
+      - name: The mock backend answers like the real one
+        run: |
+          node mock/server.mjs & sleep 2
+          curl -sf -X POST localhost:4600/api/shifts -H 'content-type: application/json' -d '{"title":"CI","blocks":2,"payPerBlockCents":200,"demoBlockSeconds":10}' | grep -q '"mock":true'
