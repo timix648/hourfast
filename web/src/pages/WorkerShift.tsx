@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, saved, Shift } from '../api';
 import { getWallet, HourfastWallet, WalletStatus } from '../wallet';
-import { Action, Loading, Page, Problem, useNow, usePollWhile, useShift } from '../ui';
+import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift } from '../ui';
+import {
+  blockLength, clock, currentBlock, FINAL, holdWord, money, paidCents, shiftPayCents, tripCents, when, workerHeadline,
+} from '../words';
 
 const WALLET_READY = 'hf.walletReady';
+const CODE_SHOWN = 'hf.recoveryShown';
 
 /** True while the screen is telling the worker to keep the phone open. */
 function waitingOnPhone(s: Shift) {
@@ -13,18 +17,36 @@ function waitingOnPhone(s: Shift) {
   if (s.state === 'CANCELLED_LATE') return !!s.trip && !['PAID_WORKER', 'CLAIMED', 'RETURNED'].includes(s.trip.state);
   return false;
 }
-import {
-  blockLength, currentBlock, FINAL, holdWord, money, paidCents, shiftPayCents, tripCents, when, workerHeadline,
-} from '../words';
+
+const blockMs = (s: Shift) => (s.demoBlockSeconds ? s.demoBlockSeconds * 1000 : s.blockMinutes * 60000);
+
+/** When a block ends, from the moment the server said it started (or from clock-in). */
+function blockEnd(s: Shift, i: number): number | null {
+  const started = [...s.events].reverse().find(e => e.kind === 'block_started' && e.block === i);
+  if (started) return Date.parse(started.at) + blockMs(s);
+  const inAt = s.events.find(e => e.kind === 'clocked_in');
+  return inAt ? Date.parse(inAt.at) + (i + 1) * blockMs(s) : null;
+}
+
+/** Everything that has reached the worker, trip pay included. */
+const receivedCents = (s: Shift) =>
+  paidCents(s) + (s.trip && ['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0);
 
 export default function WorkerShift() {
   const { id = '' } = useParams();
   const { shift, setShift, error, retry } = useShift(id);
   const [mine, setMine] = useState(() => saved.worker(id));
+  const [justAccepted, setJustAccepted] = useState(false);
   const wallet = useWalletFor(id, mine?.workerKey, !!mine && !!shift && shift.state !== 'PROPOSED');
   usePollWhile(id, !!mine && !!shift && waitingOnPhone(shift), setShift);
-  const paidNow = shift ? paidCents(shift) + (shift.trip && ['PAID_WORKER', 'CLAIMED'].includes(shift.trip.state) ? shift.trip.payCents : 0) : 0;
-  useEffect(() => { if (paidNow) wallet.refreshBalance(); }, [paidNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const landed = useLanded();
+  const got = shift ? receivedCents(shift) : 0;
+  const lastGot = useRef<number | null>(null);
+  useEffect(() => {
+    if (!shift) return;
+    if (lastGot.current !== null && got > lastGot.current && mine) { landed.show(`+${money(got - lastGot.current)} paid`); wallet.refreshBalance(); setTimeout(wallet.refreshBalance, 4000); setTimeout(wallet.refreshBalance, 12000); }
+    lastGot.current = got;
+  }, [got]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!shift) {
     return <Page title="Your shift">{error ? <Problem error={error} retry={retry} /> : <Loading what="Opening your shift" />}</Page>;
@@ -33,11 +55,12 @@ export default function WorkerShift() {
   const takenByOther = !mine && shift.state !== 'PROPOSED';
   const tone = ['CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(shift.state) ? 'muted'
     : shift.state === 'ACCEPTED' || shift.state === 'SETTING_ASIDE' ? 'wait' : 'good';
+  const done = FINAL.includes(shift.state);
 
   return (
     <Page title={shift.title} mock={shift.mock}>
       <article className="worker" aria-labelledby="headline">
-        <p className="eyebrow-line">{shift.firm.name} · {shift.title}</p>
+        <p className="eyebrow-line rise">{shift.title} for {shift.firm.name}, <span style={{ whiteSpace: 'nowrap' }}>{when(shift.startsAt)}.</span></p>
 
         {takenByOther ? (
           <h1 id="headline" className="hero muted">Someone else has taken this shift.</h1>
@@ -50,38 +73,42 @@ export default function WorkerShift() {
         {!takenByOther && shift.state === 'PROPOSED' && (
           <AcceptForm shift={shift} onAccepted={(s, key, name) => {
             saved.setWorker(id, { workerKey: key, name }); setMine({ workerKey: key, name }); setShift(s);
+            if (!localStorage.getItem(CODE_SHOWN)) setJustAccepted(true);
           }} />
         )}
 
-        {mine && shift.state === 'SET_ASIDE' && (
-          <ClockIn shift={shift} workerKey={mine.workerKey} onDone={setShift} />
+        {mine && justAccepted && <RecoveryOnce onDone={() => { localStorage.setItem(CODE_SHOWN, '1'); setJustAccepted(false); }} />}
+
+        {mine && shift.state === 'SET_ASIDE' && <ClockIn shift={shift} workerKey={mine.workerKey} onDone={setShift} />}
+
+        {mine && !done && <StatusLine shift={shift} wallet={wallet} />}
+
+        {mine && shift.state === 'DONE' && (
+          <>
+            {wallet.balance !== null && <p className="next">Your wallet now holds <b>{money(wallet.balance)}</b> of test money, from all your shifts.</p>}
+            <IncomeProof open />
+          </>
         )}
 
-        {mine && shift.state === 'SET_ASIDE' && <AtTheDoor shift={shift} workerKey={mine.workerKey} onDone={setShift} />}
+        <div className="below">
+          <Details shift={shift} />
+          {mine && !takenByOther && <Holds shift={shift} />}
 
-        {mine && <PhoneAdvice shift={shift} wallet={wallet} />}
+          {mine && shift.demoBlockSeconds && !done && shift.state !== 'ACCEPTED' && <PhoneSwitch wallet={wallet} />}
 
-        <Details shift={shift} />
+          {mine && shift.state !== 'DONE' && wallet.balance !== null && (
+            <p className="quiet small">Your wallet holds {money(wallet.balance)} of test money, from all your shifts.</p>
+          )}
 
-        {mine && !takenByOther && <Holds shift={shift} />}
-
-        {mine && shift.demoBlockSeconds && !FINAL.includes(shift.state) && shift.state !== 'ACCEPTED' && (
-          <PhoneSwitch wallet={wallet} />
-        )}
-
-        {mine && wallet.balance !== null && (
-          <p className="quiet small">Test money in your wallet: {money(wallet.balance)}</p>
-        )}
-
-        {mine && (
-          <div className="keep">
-            <p className="quiet small">
-              Keep using this browser on this phone. The keys to your pay live here, so do not clear its data.
-            </p>
-            {shift.state !== 'PROPOSED' && <RecoveryCode />}
-          </div>
-        )}
+          {mine && (
+            <div className="keep">
+              <LosePhone />
+              {shift.state !== 'DONE' && <details className="menu"><summary>Proof of income</summary><IncomeProof /></details>}
+            </div>
+          )}
+        </div>
       </article>
+      {landed.el}
     </Page>
   );
 }
@@ -90,27 +117,61 @@ function Hero({ shift, tone }: { shift: Shift; tone: string }) {
   const s = shift;
   // One main thing per screen: the amount set aside, or what happened to it.
   const big =
-    s.state === 'CANCELLED_LATE' ? money(tripCents(s)) :
-    s.state === 'DONE' ? money(paidCents(s)) :
-    s.state === 'IN_PROGRESS' ? null :
-    ['CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(s.state) ? null :
-    money(shiftPayCents(s));
+    s.state === 'CANCELLED_LATE' ? (s.lateUnfunded ? null : tripCents(s)) :
+    s.state === 'DONE' ? paidCents(s) :
+    ['IN_PROGRESS', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(s.state) ? null :
+    shiftPayCents(s);
   return (
     <div className={'hero-wrap ' + tone} aria-live="polite">
-      {big && s.state !== 'IN_PROGRESS' && <p className="amount" aria-hidden="true">{big}</p>}
+      {big !== null && <Amount cents={big} />}
       {s.state === 'IN_PROGRESS' && <Progress shift={s} />}
-      <h1 id="headline" className="hero">{workerHeadline(s)}</h1>
+      <h1 id="headline" className="hero rise d2">
+        {s.state === 'IN_PROGRESS' ? <BlockLine shift={s} />
+          : s.state === 'SET_ASIDE' && tripCents(s) ? <>{money(shiftPayCents(s))} set aside. If they cancel late, <span className="it">{money(tripCents(s))} is yours</span> for the trip.</>
+          : workerHeadline(s)}
+      </h1>
     </div>
   );
 }
 
-function Progress({ shift }: { shift: Shift }) {
-  const paid = shift.blocks.filter(b => ['PAID_WORKER', 'CLAIMED'].includes(b.state)).reduce((a, b) => a + b.payCents, 0);
+function Amount({ cents, of }: { cents: number; of?: number }) {
+  const n = useCountUp(cents);
+  return (
+    <p className="amount rise d1" aria-hidden="true">
+      {money(n)}{of !== undefined && <span className="of">of {money(of)}</span>}
+    </p>
+  );
+}
+
+/** "Block 1 of 2 running. Paid when it ends at 2:06 PM." with a countdown. */
+function BlockLine({ shift: s }: { shift: Shift }) {
+  const now = useNow(1000);
+  const b = currentBlock(s), n = s.blocks.length;
+  if (!b) return <>Your shift is running. {money(paidCents(s))} paid so far.</>;
+  if (b.state !== 'STARTED') return <>Block {b.i + 1} of {n} finished. Its pay is on its way.</>;
+  const end = blockEnd(s, b.i);
+  const left = end ? Math.max(0, Math.round((end - now) / 1000)) : null;
+  const mmss = left === null ? '' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  return (
+    <>
+      Block {b.i + 1} of {n} running. Paid when it ends{end ? <> at <span className="it">{clock(new Date(end).toISOString())}.</span></> : '.'}
+      {left !== null && left > 0 && <span className="next quiet" style={{ display: 'block', fontSize: 17, letterSpacing: 0 }}>{mmss} left</span>}
+    </>
+  );
+}
+
+function Progress({ shift: s }: { shift: Shift }) {
+  const now = useNow(1000);
+  const paid = paidCents(s);
   return (
     <div className="progress" aria-hidden="true">
-      <p className="amount">{money(paid)}<span className="of"> of {money(shiftPayCents(shift))}</span></p>
+      <Amount cents={paid} of={shiftPayCents(s)} />
       <ol className="bar">
-        {shift.blocks.map(b => <li key={b.i} className={'seg ' + b.state.toLowerCase()} />)}
+        {s.blocks.map(b => {
+          let w = 0;
+          if (b.state === 'STARTED') { const end = blockEnd(s, b.i); w = end ? Math.min(100, Math.max(0, 100 - ((end - now) / blockMs(s)) * 100)) : 50; }
+          return <li key={b.i} className={'seg ' + b.state.toLowerCase()}>{b.state === 'STARTED' && <i style={{ width: w + '%' }} />}</li>;
+        })}
       </ol>
     </div>
   );
@@ -123,10 +184,10 @@ function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift
     <form className="stack" onSubmit={e => e.preventDefault()} aria-describedby="accept-note">
       <label className="field">
         <span>Your first name</span>
-        <input value={name} onChange={e => { setName(e.target.value); setProblem(null); }} autoComplete="given-name" maxLength={40} required />
+        <input value={name} onChange={e => { setName(e.target.value); setProblem(null); }} autoComplete="given-name" maxLength={40} required aria-invalid={!!problem} />
       </label>
       {problem && <p className="err" role="alert">{problem}</p>}
-      <Action busyText="Accepting" onRun={async () => {
+      <Action kind="main" busyText="Accepting" onRun={async () => {
         const n = name.trim();
         if (!n) { setProblem('Please write your first name so the firm knows who is coming.'); return; }
         const w = await getWallet();
@@ -148,42 +209,27 @@ function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift
   );
 }
 
-/** If the firm will not open the door, saying so starts the clock on the trip pay. */
-function AtTheDoor({ shift: s, workerKey, onDone }: { shift: Shift; workerKey?: string; onDone: (s: Shift) => void }) {
-  const now = useNow(15000);
-  if (s.arrivedAt) {
-    return (
-      <p className="quiet small">
-        The firm knows you are at the door. If the shift has not started {s.demoBlockSeconds ? '1 minute' : '15 minutes'} after the start time, the {money(tripCents(s))} trip pay is yours.
-      </p>
-    );
-  }
-  const open = !!s.demoBlockSeconds || Date.parse(s.startsAt) - now < 3600e3;
-  if (!open) return null;
+/** Shown once, right after the first accept: the code that lets a new phone collect unpaid pay. */
+function RecoveryOnce({ onDone }: { onDone: () => void }) {
+  const [code, setCode] = useState<string | null>(null);
+  const [wrote, setWrote] = useState(false);
+  useEffect(() => { getWallet().then(w => setCode(w.recoveryCode()), () => {}); }, []);
+  if (!code) return null;
   return (
-    <div className="door-ask">
-      <p className="quiet small">No code yet? Tell the firm you have arrived. If they don't let you start, you still get the trip pay.</p>
-      <Action kind="ghost" busyText="Telling the firm" onRun={async () => onDone((await api.arrived(s.id, workerKey)).shift)}>I'm at the door</Action>
-    </div>
+    <section className="recovery-once appear" aria-labelledby="rec-h">
+      <h2 id="rec-h" className="hero" style={{ fontSize: 24 }}>Write this down. <span className="it">Once.</span></h2>
+      <p>With it, a new phone can still collect pay that has not arrived.</p>
+      <CodeGroups code={code} />
+      <label className="check"><input type="checkbox" checked={wrote} onChange={e => setWrote(e.target.checked)} /> I wrote it down</label>
+      <button className="btn ghost small" disabled={!wrote} onClick={onDone}>Hide the code</button>
+      {!wrote && <p className="why">Tick the box first. You can see it again under "If you lose this phone".</p>}
+    </section>
   );
 }
 
-/** Shown on request, so the worker can collect unpaid pay on a new phone. */
-function RecoveryCode() {
-  const [code, setCode] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  return (
-    <details className="recovery" onToggle={async e => {
-      if (!(e.target as HTMLDetailsElement).open || code) return;
-      try { setCode((await getWallet()).recoveryCode()); } catch (x) { setErr((x as Error).message); }
-    }}>
-      <summary>If you lose this phone</summary>
-      <p className="small">Write this code on paper and keep it. On a new phone, open <Link to="/restore">hourfast/restore</Link> and type it to collect pay that has not arrived yet. Anyone with the code can collect it, so keep it private.</p>
-      {code && <p className="recovery-code" translate="no">{code}</p>}
-      {err && <p className="err">{err}</p>}
-      <p className="quiet small">Money that already arrived in this phone's wallet is not covered.</p>
-    </details>
-  );
+function CodeGroups({ code }: { code: string }) {
+  const groups = code.includes('-') || /\s/.test(code) ? code.split(/[\s-]+/).filter(Boolean) : code.match(/.{1,4}/g) ?? [code];
+  return <p className="recovery-code" translate="no">{groups.join(' ')}</p>;
 }
 
 function ClockIn({ shift, workerKey, onDone }: { shift: Shift; workerKey?: string; onDone: (s: Shift) => void }) {
@@ -191,69 +237,82 @@ function ClockIn({ shift, workerKey, onDone }: { shift: Shift; workerKey?: strin
   return (
     <form className="stack clockin" onSubmit={e => e.preventDefault()}>
       <label className="field">
-        <span>At the door, type the code the firm shows you</span>
+        <span>Door code from the manager</span>
         <input className="code" value={code} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={4}
           onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} aria-describedby="code-help" />
       </label>
-      <p id="code-help" className="quiet small">Four numbers. Your first block starts when you enter it.</p>
-      <Action disabled={code.length !== 4} busyText="Checking the code" onRun={async () => {
+      <Action kind="main" disabled={code.length !== 4} busyText="Checking the code" onRun={async () => {
         const r = await api.clockIn(shift.id, code, workerKey);
         onDone(r.shift);
       }}>Start my shift</Action>
+      <p id="code-help" className="why">{code.length !== 4 ? 'Type the 4 numbers to start. Your first block starts then.' : 'Your first block starts when you press Start.'}</p>
+      <AtTheDoor shift={shift} workerKey={workerKey} onDone={onDone} />
     </form>
   );
 }
 
-/** Tells the worker, truthfully, whether it is safe to put the phone away. */
-function PhoneAdvice({ shift, wallet }: { shift: Shift; wallet: WalletView }) {
-  const s = shift;
-  let line: string | null = null;
-  if (wallet.paused) line = null;
-  else if (s.state === 'SET_ASIDE') line = s.trip?.hasInvoice || !tripCents(s) ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.';
-  else if (s.state === 'IN_PROGRESS') {
-    const b = currentBlock(s);
-    if (b?.state === 'STARTED') line = b.hasInvoice ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.';
-    else if (b && ['DUE', 'PAYING'].includes(b.state)) line = `Block ${b.i + 1} pay is on its way. Keep this open to receive it.`;
-  } else if (s.state === 'CANCELLED_LATE' && s.trip && !['PAID_WORKER', 'CLAIMED'].includes(s.trip.state)) {
-    line = 'Your trip pay is on its way. Keep this open to receive it.';
+/** If the firm will not open the door, saying so starts the clock on the trip pay. */
+function AtTheDoor({ shift: s, workerKey, onDone }: { shift: Shift; workerKey?: string; onDone: (s: Shift) => void }) {
+  const now = useNow(15000);
+  const [open, setOpen] = useState(false);
+  const wait = s.demoBlockSeconds ? '1 minute' : '15 minutes';
+  if (s.arrivedAt) {
+    return <p className="quiet small">The firm knows you are at the door. If the shift has not started {wait} after the start time, the {money(tripCents(s))} trip pay is yours.</p>;
   }
-  const owed = [...s.blocks, ...(s.trip ? [s.trip] : [])].some(h => ['STARTED', 'DUE', 'PAYING', 'REVIEW'].includes(h.state));
-  const showOpenBy = s.openBy && owed;
+  const allowed = !!s.demoBlockSeconds || Date.parse(s.startsAt) - now < 3600e3;
+  if (!allowed) return null;
   return (
-    <div className="advice" aria-live="polite">
-      {line && <p className="advice-line">{line}</p>}
-      <WalletLine wallet={wallet} />
-      {showOpenBy && (
-        <p className="quiet small">Open Hourfast before {when(s.openBy!)} to collect everything you are owed.</p>
+    <div className="door-ask">
+      <button type="button" className="textlink" aria-expanded={open} onClick={() => setOpen(o => !o)}>They won't give me a code</button>
+      {open && (
+        <div className="stack tight appear">
+          <p className="small">Tell the firm you have arrived. If the shift has not started {wait} after the start time, you still get the {money(tripCents(s))} trip pay.</p>
+          <Action kind="ghost" busyText="Telling the firm" onRun={async () => onDone((await api.arrived(s.id, workerKey)).shift)}>I'm at the door</Action>
+        </div>
       )}
     </div>
   );
 }
 
-function WalletLine({ wallet }: { wallet: WalletView }) {
-  if (wallet.paused) return <p className="quiet">Phone off (pretend). Your pay will wait for you.</p>;
-  switch (wallet.status) {
-    case 'starting':
-      return <p className="quiet">{wallet.message || 'Starting your wallet'}.{/reconnect/i.test(wallet.message || '') ? '' : ' The first time takes about two minutes.'}</p>;
-    case 'offline':
-      return wallet.message ? <p className="quiet">{wallet.message}</p> : null;
-    case 'full':
-      return <p className="err">{wallet.message || 'Your wallet is full.'}</p>;
-    case 'error':
-      return (
-        <div className="problem" role="alert">
-          <p>{wallet.message || 'Your wallet stopped.'}</p>
-          <button className="btn ghost small" onClick={wallet.restart}>Try again</button>
-        </div>
-      );
-    default: return null;
+/** One line that says truthfully whether the phone can be put away. */
+function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) {
+  let line: string | null = null, waiting = false;
+  if (s.state === 'SET_ASIDE') {
+    const ready = s.trip?.hasInvoice || !tripCents(s);
+    line = ready ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.'; waiting = !ready;
+  } else if (s.state === 'IN_PROGRESS') {
+    const b = currentBlock(s);
+    if (b?.state === 'STARTED') { line = b.hasInvoice ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.'; waiting = !b.hasInvoice; }
+    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Block ${b.i + 1} pay is on its way. Keep this open to receive it.`; waiting = true; }
+  } else if (s.state === 'CANCELLED_LATE' && s.trip && !['PAID_WORKER', 'CLAIMED', 'RETURNED'].includes(s.trip.state)) {
+    line = 'Your trip pay is on its way. Keep this open to receive it.'; waiting = true;
   }
+  const owed = [...s.blocks, ...(s.trip ? [s.trip] : [])].some(h => ['STARTED', 'DUE', 'PAYING', 'REVIEW'].includes(h.state));
+  const lapse = s.demoBlockSeconds ? '10 minutes (demo)' : '12 hours';
+
+  let body: JSX.Element | null = null;
+  if (wallet.paused) body = <p className="advice-line wait">Phone off (pretend). Your pay will wait for you.</p>;
+  else if (wallet.status === 'error') body = (
+    <div className="problem" role="alert">
+      <p>{wallet.message || 'Your wallet stopped.'}</p>
+      <button className="btn ghost small" onClick={wallet.restart}>Try again</button>
+    </div>
+  );
+  else if (wallet.status === 'full') body = <p className="err">{wallet.message || 'Your wallet is full.'}</p>;
+  else if (wallet.status === 'starting' && waiting) body = <p className="advice-line wait">{wallet.message || 'Starting your wallet'}.{/reconnect/i.test(wallet.message || '') ? '' : ' The first time takes about two minutes.'}</p>;
+  else if (line) body = <p className={'advice-line' + (waiting ? ' wait' : '')}>{line}</p>;
+
+  return (
+    <div className="advice" aria-live="polite">
+      {body}
+      {owed && <p className="quiet small">If your phone is off, your pay waits up to {lapse} after each block.</p>}
+    </div>
+  );
 }
 
 function Details({ shift: s }: { shift: Shift }) {
   return (
     <dl className="facts">
-      <div><dt>When</dt><dd>{when(s.startsAt)}</dd></div>
       {s.place && <div><dt>Where</dt><dd>{s.place}</dd></div>}
       <div><dt>Pay</dt><dd>{s.blocks.length} block{s.blocks.length > 1 ? 's' : ''} of {money(s.payPerBlockCents)}, {blockLength(s)}</dd></div>
       {tripCents(s) > 0 && <div><dt>Late cancel</dt><dd>{money(tripCents(s))} for your trip if they cancel less than {hours(s.cutoffMinutes)} before</dd></div>}
@@ -282,6 +341,61 @@ function Holds({ shift: s }: { shift: Shift }) {
           </li>
         )}
       </ul>
+    </section>
+  );
+}
+
+/** The keys warning and the recovery code, kept out of the way until needed. */
+function LosePhone() {
+  const [code, setCode] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <details className="menu" onToggle={async e => {
+      if (!(e.target as HTMLDetailsElement).open || code) return;
+      try { setCode((await getWallet()).recoveryCode()); } catch (x) { setErr((x as Error).message); }
+    }}>
+      <summary>If you lose this phone</summary>
+      <p className="small">The keys to your pay live in this browser, so keep using it and don't clear its data.</p>
+      <p className="small">Write this code on paper. On a new phone, open <Link to="/restore">the new phone page</Link> and type it to collect pay that has not arrived yet. Anyone with the code can collect it, so keep it private.</p>
+      {code && <CodeGroups code={code} />}
+      {err && <p className="err">{err}</p>}
+      <p className="quiet small">Money that already arrived in this phone's wallet is not covered, for now.</p>
+    </details>
+  );
+}
+
+/** A link a landlord or lender can open, and a code that proves the phone is the worker's. */
+function IncomeProof({ open }: { open?: boolean }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [word, setWord] = useState('');
+  const [proof, setProof] = useState<string | null>(null);
+  const share = link ? `https://wa.me/?text=${encodeURIComponent('My shifts paid through Hourfast: ' + link)}` : '';
+  return (
+    <section className={open ? 'stack' : 'stack tight'} aria-label="Proof of income">
+      {open && <h2 className="sub" style={{ marginTop: 8 }}>Show your <span className="it">income.</span></h2>}
+      <p className="small">A landlord or lender can open a link that lists the shifts you were paid for.</p>
+      {!link ? (
+        <Action kind="ghost" busyText="Making your link" onRun={async () => setLink(await (await getWallet()).incomeLink())}>Share proof of income</Action>
+      ) : (
+        <div className="share appear">
+          <p className="link" translate="no">{link}</p>
+          <div className="row"><Copy text={link} label="Copy link" /><a className="btn ghost small" href={share} target="_blank" rel="noreferrer">Send on WhatsApp</a></div>
+        </div>
+      )}
+      <form className="stack tight" onSubmit={e => e.preventDefault()}>
+        <label className="field"><span>Prove it's you <em>(type the word they give you)</em></span>
+          <input value={word} onChange={e => { setWord(e.target.value); setProof(null); }} maxLength={40} autoCapitalize="off" />
+        </label>
+        <Action kind="ghost" disabled={!word.trim()} busyText="Signing" onRun={async () => setProof(await (await getWallet()).proveIncome(word.trim()))}>Make my code</Action>
+        {!word.trim() && <p className="why">They give you a word, you show them the code it makes.</p>}
+      </form>
+      {proof && (
+        <div className="stack tight appear">
+          <QR text={proof} label="Your proof code as a QR code" />
+          <p className="link" translate="no">{proof}</p>
+          <div className="row"><Copy text={proof} label="Copy code" /></div>
+        </div>
+      )}
     </section>
   );
 }

@@ -10,7 +10,11 @@ export default function Restore() {
   const [found, setFound] = useState<{ shiftId: string }[] | null>(null);
   return (
     <Page title="New phone">
-      <h1 className="title">Collect your pay on a new phone</h1>
+      <h1 className="title rise">Collect your pay on a <span className="it">new phone.</span></h1>
+      <p className="lede" style={{ marginTop: 8 }}>
+        Your code brings back pay that had not reached your old phone yet, from every shift. Money that already
+        arrived in the old phone's wallet does not come back this way, for now.
+      </p>
       {!found ? (
         <form className="stack" onSubmit={e => e.preventDefault()}>
           <label className="field">
@@ -19,11 +23,12 @@ export default function Restore() {
               placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-describedby="code-note" />
           </label>
           <p id="code-note" className="quiet small">Eight groups of four letters and numbers, from the paper you wrote it on.</p>
-          <Action disabled={code.replace(/[\s-]/g, '').length < 32} busyText="Looking for your shifts" onRun={async () => {
+          <Action kind="go" disabled={code.replace(/[\s-]/g, '').length < 32} busyText="Looking for your shifts" onRun={async () => {
             const list = await (await getWallet()).restore(code);
             for (const s of list) saved.setWorker(s.shiftId, { workerKey: s.workerKey, name: saved.workerName() || 'You' });
             setFound(list);
           }}>Find my shifts</Action>
+          {code.replace(/[\s-]/g, '').length < 32 && <p className="why">Type all eight groups to search.</p>}
         </form>
       ) : found.length === 0 ? (
         <p>No shifts are waiting on pay for this code.</p>

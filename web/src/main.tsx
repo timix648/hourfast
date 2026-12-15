@@ -1,9 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
-import '@fontsource-variable/fraunces';
-import '@fontsource/atkinson-hyperlegible/400.css';
-import '@fontsource/atkinson-hyperlegible/700.css';
+import '@fontsource-variable/bricolage-grotesque/opsz.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
 import './styles.css';
 import Home from './pages/Home';
 import PostShift from './pages/PostShift';

@@ -37,6 +37,11 @@ export interface Shift {
   notLetIn?: boolean;
   /** Cancelled late before the pay was set aside: nothing was locked, nothing is owed. */
   lateUnfunded?: boolean;
+  /** Who funded it: our demo firm node, or the firm's own Fiber wallet. */
+  payer?: 'own' | 'demo';
+  /** While a firm pays from its own wallet: the hold invoices to pay, and the deadline. */
+  payTheseInvoices?: { item: string; cents: number; invoice: string; paid: boolean }[];
+  payBy?: string | null;
   mock?: boolean;
 }
 
@@ -88,7 +93,7 @@ export const api = {
   accept: (id: string, workerName: string, hashes: string[], workerLock?: string) =>
     call<{ shift: Shift; workerKey?: string }>(`/shifts/${id}/accept`, { workerName, hashes, ...(workerLock ? { workerLock } : {}) }),
   arrived: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/arrived`, {}, key),
-  setAside: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/set-aside`, {}, key),
+  setAside: (id: string, key?: string, payWith?: 'own') => call<{ shift: Shift }>(`/shifts/${id}/set-aside`, payWith ? { payWith } : {}, key),
   clockIn: (id: string, doorCode: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/clock-in`, { doorCode }, key),
   cancel: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/cancel`, {}, key),
   endEarly: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/end-early`, {}, key),

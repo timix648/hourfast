@@ -1,21 +1,85 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
+import qrcode from 'qrcode-generator';
 import { api, ApiError, Shift, watchShift } from './api';
 
+export const GITHUB = 'https://github.com/timix648/hourfast';
+
+/** Wide pages (overviews, the firm) get the menu and footer. Narrow ones (the worker's phone) keep to one job. */
 export function Page({ children, wide, mock, title }: { children: ReactNode; wide?: boolean; mock?: boolean; title?: string }) {
-  useEffect(() => { document.title = title ? `${title} · Hourfast` : 'Hourfast'; }, [title]);
+  useEffect(() => { document.title = title ? `${title}, Hourfast` : 'Hourfast'; }, [title]);
   return (
     <div className={wide ? 'page wide' : 'page'}>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <Link to="/" className="mark" aria-label="Hourfast home">Hourfast</Link>
+        <Link to="/" className="mark">Hourfast</Link>
+        {wide && (
+          <nav className="nav" aria-label="Main">
+            <NavLink to="/proof">Every run</NavLink>
+            <NavLink to="/break">Try to break it</NavLink>
+            <NavLink to="/firm/new">Post a shift</NavLink>
+          </nav>
+        )}
         <span className="tags">
           {mock && <span className="tag">Demo data</span>}
           <span className="tag">Test money</span>
         </span>
       </header>
       <main id="main" tabIndex={-1}>{children}</main>
+      {wide && (
+        <footer className="foot">
+          <span className="mark">Hourfast</span>
+          <a href={GITHUB} rel="noreferrer">Code on GitHub</a>
+          <a href="/api/evidence">Evidence file</a>
+          <a href="/judge.html">Judge page</a>
+          <Link to="/proof">Every run</Link>
+          <span className="note-end">Test money only. Nothing here has value.</span>
+        </footer>
+      )}
     </div>
+  );
+}
+
+export const prefersStill = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Counts a number up from where it was to where it is now, so a change in money is seen, not just shown. */
+export function useCountUp(target: number, ms = 900) {
+  const [n, setN] = useState(() => (prefersStill() ? target : 0));
+  const from = useRef(n);
+  useEffect(() => {
+    if (prefersStill()) { setN(target); return; }
+    const start = performance.now(), a = from.current;
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / ms), v = Math.round(a + (target - a) * (1 - Math.pow(1 - k, 3)));
+      from.current = v; setN(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return n;
+}
+
+/** A "+$24 paid" note that rises once when money lands, then goes. */
+export function useLanded() {
+  const [note, setNote] = useState<{ text: string; key: number } | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 3300);
+    return () => clearTimeout(t);
+  }, [note]);
+  const show = (text: string) => setNote({ text, key: Date.now() });
+  const el = note ? <p key={note.key} className="landed" role="status">{note.text}</p> : null;
+  return { show, el };
+}
+
+/** An arrow for main buttons, drawn, not a font glyph. */
+export function Arrow() {
+  return (
+    <span className="arrow" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    </span>
   );
 }
 
@@ -35,7 +99,7 @@ export function Problem({ error, retry }: { error: Error | string; retry?: () =>
 
 /** A button that runs an async action, shows it is busy, and reports the error beside it. */
 export function Action({ onRun, children, kind = 'main', disabled, busyText }:
-  { onRun: () => Promise<unknown>; children: ReactNode; kind?: 'main' | 'ghost' | 'danger'; disabled?: boolean; busyText?: string }) {
+  { onRun: () => Promise<unknown>; children: ReactNode; kind?: 'main' | 'go' | 'ghost' | 'danger'; disabled?: boolean; busyText?: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const live = useRef(true);
@@ -94,4 +158,16 @@ export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
   return now;
+}
+
+/** A QR code drawn as SVG, so it needs no image permission from the site's content policy. */
+export function QR({ text, label }: { text: string; label: string }) {
+  const q = qrcode(0, 'L'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  return (
+    <svg className="qr" viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label={label} shapeRendering="crispEdges">
+      <rect x="-2" y="-2" width={n + 4} height={n + 4} fill="#fff" /><path d={d} fill="#161513" />
+    </svg>
+  );
 }

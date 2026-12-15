@@ -18,6 +18,10 @@ export interface HourfastWallet {
   recoveryCode(): string;
   /** On a new phone: the shifts that may still owe pay. */
   restore(code: string): Promise<{ shiftId: string; workerKey: string }[]>;
+  /** A link anyone can open to see this worker's paid shifts (Samuel's /income.html). */
+  incomeLink(): Promise<string>;
+  /** A short code that proves this phone is the worker's, for the word the reader gives. */
+  proveIncome(word: string): Promise<string>;
 }
 
 let loading: Promise<HourfastWallet> | null = null;
@@ -44,6 +48,8 @@ function mockWallet(): HourfastWallet {
     async workerLock() { return ''; },
     recoveryCode: () => 'MOCK-MOCK-MOCK-MOCK-MOCK-MOCK-MOCK-MOCK',
     async restore() { return []; },
+    async incomeLink() { return location.origin + '/income.html?w=mock'; },
+    async proveIncome(word) { return btoa('mock:' + word); },
   };
 }
 

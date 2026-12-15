@@ -98,8 +98,12 @@ export function firmHoldWord(h: Hold): string {
 
 export const FINAL: Shift['state'][] = ['CANCELLED_LATE', 'CANCELLED_EARLY', 'DONE', 'NO_SHOW', 'NOT_FUNDED'];
 
-export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+/** "Tue 15 Dec" */
+export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+/** "2:04 PM" */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+/** "Tue 15 Dec, 2:04 PM" */
+export const when = (iso: string) => `${day(iso)}, ${clock(iso)}`;
 
 export function blockLength(s: Shift): string {
   if (s.demoBlockSeconds) return `${s.demoBlockSeconds} seconds each (demo)`;
