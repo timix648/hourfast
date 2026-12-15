@@ -1,0 +1,31 @@
+# Hourfast screens
+
+The six screens from the build document, in React. They talk to the API on the same address, so a build is served by the same nginx as `/api`.
+
+| Address | Screen |
+|---|---|
+| `/` | Home |
+| `/firm/new` | Post a shift |
+| `/firm/s/:id` | Firm's shift |
+| `/s/:id` | Worker's shift |
+| `/proof` | Every run |
+| `/break` | Try to break it |
+| `/restore` | Collect pay on a new phone with the recovery code |
+
+## Run it
+
+```
+cd web
+npm ci
+npm run dev        # http://localhost:5173, using the live backend
+```
+
+`npm run dev` sends `/api`, `/wallet` and `/lsp` to the live backend. To use another one: `HOURFAST_API=http://127.0.0.1:4601 npm run dev`.
+
+`npm run build` writes `dist/`. `ops/deploy.sh` copies it into `/var/www/hourfast`, beside the judge page.
+
+## Rules the screens keep
+
+- Money is whole cents. Totals come from the server, except the preview on the post form.
+- On a live update the screen fetches the shift again. While the worker waits for a payment to be ready, it also checks every 3 seconds, because that change sends no event.
+- Firm and worker keys stay in this browser's storage. The wallet's keys live there too, so nothing here clears it.

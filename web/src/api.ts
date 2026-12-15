@@ -1,0 +1,141 @@
+// Everything the screens need from the backend. Shapes follow "The contract between us".
+// The app is served from the same address as the API, so every path is relative.
+
+export type ShiftState =
+  | 'PROPOSED' | 'ACCEPTED' | 'SETTING_ASIDE' | 'SET_ASIDE' | 'IN_PROGRESS'
+  | 'CANCELLED_LATE' | 'CANCELLED_EARLY' | 'DONE' | 'NO_SHOW' | 'NOT_FUNDED';
+
+export type HoldState =
+  | 'PROPOSED' | 'SET_ASIDE' | 'STARTED' | 'DUE' | 'PAYING'
+  | 'PAID_WORKER' | 'CLAIMED' | 'RETURNED' | 'REVIEW';
+
+export interface Hold { i: number; payCents: number; hash: string | null; state: HoldState; hasInvoice?: boolean }
+export interface ShiftEvent { seq: number; shiftId?: string; kind: string; text?: string; at: string; block?: number }
+
+export interface Shift {
+  id: string;
+  firm: { id: string; name: string };
+  title: string;
+  place: string;
+  startsAt: string;
+  blockMinutes: number;
+  cutoffMinutes: number;
+  payPerBlockCents: number;
+  feeCents: number;
+  lockCents?: number;
+  demoBlockSeconds?: number | null;
+  openBy?: string | null;
+  worker: { name: string } | null;
+  state: ShiftState;
+  trip?: Hold | null;
+  blocks: Hold[];
+  totals?: { setAsideCents: number; paidCents: number; returnedCents: number };
+  events: ShiftEvent[];
+  lockMode?: 'all' | 'rolling';
+  arrivedAt?: string | null;
+  /** The worker said they were at the door and the shift never started: trip pay is owed. */
+  notLetIn?: boolean;
+  /** Cancelled late before the pay was set aside: nothing was locked, nothing is owed. */
+  lateUnfunded?: boolean;
+  mock?: boolean;
+}
+
+export interface ProofSummary {
+  shifts: number; blocksPaid: number; paidCents: number; returned: number; review: number; tripsPaid: number;
+  lateCancels: { total: number; tripPaid: number; notCollectedByWorker: number; beforePayWasSetAside: number; review: number; stillOpen: number };
+  secondsToSetAsideMedian: number | null; secondsPayWaitedMedian: number | null; secondsPayWaitedLongest: number | null; since: string | null;
+}
+
+export interface FirmRecord {
+  firmId: string; shifts: number; setAside: number; cancelledLate: number; noShows?: number;
+  cellTxHash?: string | null; mock?: boolean;
+}
+
+export interface ProofRun { shiftId: string; state: ShiftState; blocks: Hold[]; trip?: Hold | null; events: ShiftEvent[] }
+
+export class ApiError extends Error {
+  constructor(public code: string, message: string, public status = 0) { super(message); }
+}
+
+async function call<T>(path: string, body?: unknown, key?: string): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch('/api' + path, body === undefined ? undefined : {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}) },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('offline', 'We could not reach Hourfast. Check your connection and try again.');
+  }
+  let data: any = null;
+  try { data = await res.json(); } catch { /* not JSON */ }
+  if (!res.ok || (data && data.error)) {
+    throw new ApiError(data?.error || 'server', data?.message || 'Something went wrong on our side. Please try again.', res.status);
+  }
+  return data as T;
+}
+
+export interface NewShift {
+  firmName: string; title: string; place: string; startsAt: string;
+  blocks: number; blockMinutes: number; payPerBlockCents: number; tripPayCents: number;
+  cutoffMinutes: number; demoBlockSeconds?: number; lockMode?: 'all' | 'rolling';
+}
+
+export const api = {
+  post: (s: NewShift) => call<{ shift: Shift; doorCode: string; inviteUrl: string; firmKey?: string }>('/shifts', s),
+  get: (id: string) => call<{ shift: Shift }>('/shifts/' + id),
+  accept: (id: string, workerName: string, hashes: string[], workerLock?: string) =>
+    call<{ shift: Shift; workerKey?: string }>(`/shifts/${id}/accept`, { workerName, hashes, ...(workerLock ? { workerLock } : {}) }),
+  arrived: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/arrived`, {}, key),
+  setAside: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/set-aside`, {}, key),
+  clockIn: (id: string, doorCode: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/clock-in`, { doorCode }, key),
+  cancel: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/cancel`, {}, key),
+  endEarly: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/end-early`, {}, key),
+  record: (firmId: string) => call<FirmRecord>(`/firms/${firmId}/record`),
+  proof: () => call<{ shifts: ProofRun[]; mock?: boolean }>('/proof'),
+  summary: () => call<ProofSummary>('/proof/summary'),
+  /** Really stops our payment desk or the backend, for judges. At most once a minute. */
+  breakIt: (what: 'desk' | 'backend') => call<{ ok: true; stopped: string; note: string }>('/demo/break', { what }),
+};
+
+// Keys stay on the device that received them. These live beside the wallet's own storage,
+// which must never be cleared.
+interface FirmSaved { firmKey?: string; doorCode: string }
+interface WorkerSaved { workerKey?: string; name: string }
+const read = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+export const saved = {
+  firm: (id: string) => read<FirmSaved>('hf.firm.' + id),
+  setFirm: (id: string, v: FirmSaved) => localStorage.setItem('hf.firm.' + id, JSON.stringify(v)),
+  worker: (id: string) => read<WorkerSaved>('hf.worker.' + id),
+  setWorker: (id: string, v: WorkerSaved) => localStorage.setItem('hf.worker.' + id, JSON.stringify(v)),
+  firmName: () => localStorage.getItem('hf.firmName') || '',
+  setFirmName: (n: string) => localStorage.setItem('hf.firmName', n),
+  workerName: () => localStorage.getItem('hf.workerName') || '',
+  setWorkerName: (n: string) => localStorage.setItem('hf.workerName', n),
+};
+
+// Live updates: on every event, fetch the shift again. If the stream drops, fetch every 3 seconds.
+export function watchShift(id: string, onShift: (s: Shift) => void, onError: (e: ApiError) => void): () => void {
+  let stopped = false, es: EventSource | null = null, poll: number | undefined, retry: number | undefined;
+  const refresh = () => api.get(id).then(r => { if (!stopped) onShift(r.shift); }, e => { if (!stopped) onError(e); });
+  const startPolling = () => { if (!poll) poll = window.setInterval(refresh, 3000); };
+  const stopPolling = () => { if (poll) { clearInterval(poll); poll = undefined; } };
+  const open = () => {
+    if (stopped) return;
+    try { es = new EventSource('/api/events?shift=' + encodeURIComponent(id)); } catch { startPolling(); return; }
+    es.addEventListener('update', refresh);
+    es.onmessage = refresh;
+    es.onopen = () => { stopPolling(); refresh(); };
+    es.onerror = () => { es?.close(); es = null; startPolling(); retry = window.setTimeout(open, 10000); };
+  };
+  const wake = () => { if (document.visibilityState === 'visible') refresh(); };
+  refresh(); open();
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', refresh);
+  return () => {
+    stopped = true; es?.close(); stopPolling(); clearTimeout(retry);
+    document.removeEventListener('visibilitychange', wake);
+    window.removeEventListener('online', refresh);
+  };
+}
