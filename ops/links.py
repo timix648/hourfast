@@ -25,7 +25,7 @@ if __name__=='__main__':
     n=0
     while True:
         check()
-        if n%20==0:
+        if n%20==0 and not os.path.exists('/var/lib/hourfast/pause-refill'):
             try: refill()
             except Exception as e: log('refill',str(e)[:140])
         n+=1

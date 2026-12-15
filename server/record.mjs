@@ -19,7 +19,7 @@ export class Record {
     if (this.state.typeArgs) { const type = await ccc.Script.fromKnownScript(w.client, ccc.KnownScript.TypeId, this.state.typeArgs), [old] = await collect(w.client.findCellsByType(type, true));
       if (!old) throw Error('record cell not found'); tx.inputs.push(ccc.CellInput.from({ previousOutput: old.outPoint })); tx.outputs[0].type = type; await tx.addCellDepInfos(w.client, (await w.client.getKnownScript(ccc.KnownScript.TypeId)).cellDeps); }
     else tx.outputs[0].type = await ccc.Script.fromKnownScript(w.client, ccc.KnownScript.TypeId, '0x' + '00'.repeat(32));
-    await tx.completeInputsByCapacity(w.signer);
+    await tx.completeInputsAll(w.signer); // the record key holds only a few coins, so use them all and send the change back
     if (!this.state.typeArgs) { tx.outputs[0].type.args = ccc.hashTypeId(tx.inputs[0], 0); await tx.addCellDepInfos(w.client, (await w.client.getKnownScript(ccc.KnownScript.TypeId)).cellDeps); }
     await tx.completeFeeBy(w.signer, 1500); const hash = await w.signer.sendTransaction(tx);
     this.state = { typeArgs: tx.outputs[0].type.args, txHash: hash, head: data.head, at: new Date().toISOString(), data };

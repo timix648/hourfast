@@ -1,5 +1,6 @@
 // Long run against the live backend with random failures. node test/soak.mjs <worker> <shifts>
 import { spawn, execFileSync } from 'node:child_process'; import { rpc } from '../nodes.mjs';
+import { writeFileSync, rmSync } from 'node:fs'; writeFileSync('/var/lib/hourfast/pause-refill', 'soak test'); process.on('exit', () => rmSync('/var/lib/hourfast/pause-refill', { force: true })); // refills would spoil the balance checks
 const W = process.argv[2], N = +process.argv[3] || 10, B = 'http://127.0.0.1:4601', dir = new URL('..', import.meta.url).pathname, wait = ms => new Promise(r => setTimeout(r, ms)), pick = a => a[Math.floor(Math.random() * a.length)];
 const c = async (m, p, b, k) => { for (let i = 0; ; i++) try { const r = await fetch(B + '/api' + p, { method: m, headers: { 'content-type': 'application/json', ...(k ? { authorization: 'Bearer ' + k } : {}) }, body: b && JSON.stringify(b) }); return { status: r.status, ...await r.json() }; } catch (e) { if (i > 30) throw e; await wait(1000); } };
 const phone = (...a) => execFileSync(process.execPath, ['worker.mjs', W, ...a.map(String)], { cwd: dir, encoding: 'utf8' }), last = o => JSON.parse(o.split('\n').filter(l => /^[\[{]/.test(l)).at(-1));

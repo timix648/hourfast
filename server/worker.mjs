@@ -48,11 +48,11 @@ if (cmd === 'open') {
   const [sid, api, key, secs] = a, end = Date.now() + secs * 1000; log('phone on');
   const send = async (i, invoice) => { const q = await fetch(`${api}/api/shifts/${sid}/blocks/${i}/invoice`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ invoice }) }); if (!q.ok) throw Error(await q.text()); };
   while (Date.now() < end) {
-    try { const { shift } = await (await fetch(`${api}/api/shifts/${sid}`)).json(); await step({ client: c, shift, secret: i => Buffer.from(storage.app[sid][i], 'hex'), send, log });
+    try { const { shift } = await (await fetch(`${api}/api/shifts/${sid}`)).json(); await step({ client: c, shift, secret: i => Buffer.from(storage.app[sid][i], 'hex'), send, log, lookup: async h => (await (await fetch(`${api}/api/hashes/${h}`)).json()).shift });
       if (finished(shift) && !(await c.listPayments()).some(p => !p.complete)) break; } catch (e) { log('retry:', e.message); }
     await sleep(700); }
   log('phone off');
 } else if (cmd === 'cashout') { const x = await ch(), { invoice } = await (await fetch(a[1] + '/api/wallet/cashout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cents: +a[0] }) })).json(), t = Date.now();
   const p = await c.payInvoice({ channelId: x.channelId, invoice, maxFee: 1000000n }); for (let i = 0; i < 60; i++) { const y = await c.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (y?.complete) { log('cash out', y.status, ((Date.now() - t) / 1000).toFixed(1) + 's'); break; } await sleep(1000); }
-} else if (cmd === 'balance') { const x = await ch(); console.log(JSON.stringify({ own: usd(x.localBalance), room: usd(x.remoteBalance) })); }
+} else if (cmd === 'balance') { /* the channel is briefly busy after our side restarts */ let x; for (let i = 0; i < 40 && !(x = await ch()); i++) await sleep(1500); console.log(JSON.stringify({ own: usd(x.localBalance), room: usd(x.remoteBalance) })); }
 await lsp.cleanup(t.tenantId); process.exit(0);

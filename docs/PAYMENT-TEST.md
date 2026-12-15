@@ -60,6 +60,15 @@ After the fixes, the phone ran two one-minute shifts on 5G. Each time the page w
 
 First published 15 December with 9 closed shifts and 4 late cancels: transaction 0x14f5fea436d9ce1f67ea47104972c17a518c6884d82d1cfeef9a50c0f3a53ec8 on CKB testnet. An independent check rebuilt the log and matched the cell. Dropping the late cancels from the log, or renaming one as finished, was caught both times.
 
+## Long test with random failures, first run (15 December)
+
+20 random shifts (full, late cancel, early cancel, no-show, ended early) while the test randomly killed the desk, the backend and the worker's phone.
+
+- **Money was never paid twice or to the wrong side.**
+- **One real bug, now fixed.** Right after the desk was killed, its first payment of trip pay failed because its links were not back yet. The backend marked it for review. The worker's wallet then saw an open invoice it thought was no longer needed and cancelled it, so that $1 could not be paid. Now: a failed payment is retried safely, because nothing reached the worker, and the wallet only clears an invoice whose block went back or was already paid. That one test payment stays marked for review on the proof page, and the firm's $1.03 was returned.
+- The rest of the failures were the test's own measuring: the refill topped up the firm during checks, and the wallet's balance was read while its channel was busy after a restart. Both fixed in the test.
+- The firm's record on CKB stopped updating once, because of how the CKB library picks coins. Fixed. It now holds 29 shifts.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

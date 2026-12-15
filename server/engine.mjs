@@ -65,7 +65,11 @@ export class Engine {
     const p = await payment('D', b.hash);
     if (!p) return void await rpc('D', 'send_payment', { invoice: b.workerInvoice, trampoline_hops: [await lspKey()], tlc_expiry_limit: ms(31 + 40 / 60), max_fee_amount: units(Math.max(1, Math.floor(b.feeCents / 2))) }); // one payment per hash, so a repeat cannot pay twice
     if (p.status === 'Success') { this.set(s, b, 'PAID_WORKER', `Block ${b.i + 1} paid to the worker.`); await this.collect(s, b); }
-    else if (p.status === 'Failed') { b.why = p.failed_error; this.set(s, b, 'REVIEW', 'We are checking this payment.'); }
+    else if (p.status === 'Failed') { // nothing reached the worker, so trying again cannot pay twice
+      b.why = p.failed_error; b.tries = (b.tries || 0) + 1; const hold = await invoice('D', b.hash);
+      if (/InvoiceCancelled|Expired/i.test(p.failed_error || '') || b.tries > 30 || hold?.status !== 'Received' || b.lockedAt + HOLD_LIFE - Date.now() < MIN_LEFT) return this.set(s, b, 'REVIEW', 'We are checking this payment.');
+      if (Date.now() < (b.retryAt || 0)) return; b.retryAt = Date.now() + Math.min(5000 * b.tries, 60000); this.store.save(s);
+      await rpc('D', 'send_payment', { invoice: b.workerInvoice, trampoline_hops: [await lspKey()], tlc_expiry_limit: ms(31 + 40 / 60), max_fee_amount: units(Math.max(1, Math.floor(b.feeCents / 2))) }); }
   }
   async collect(s, b) {
     const i = await invoice('D', b.hash); if (i.status === 'Paid') return this.set(s, b, 'CLAIMED', `Block ${b.i + 1} collected from the firm.`);
