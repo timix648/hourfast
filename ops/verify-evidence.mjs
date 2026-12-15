@@ -43,7 +43,7 @@ if (rec?.typeArgs) {
   }
 }
 console.log(`receipts signed by our pinned key: ${sig} of ${ev.receipts.length}`);
-console.log(`paid blocks with a secret matching their hash: ${paid}, worth $${(cents / 100).toFixed(2)}`);
+console.log(`payments (shift blocks and trip pay) with a secret matching their hash: ${paid}, worth $${(cents / 100).toFixed(2)}`);
 console.log(`firm record on CKB: ${cellLine}`);
 console.log(`record history on CKB: ${matched} of ${versions} versions are a prefix of today's log`);
 note.forEach(n => console.log('NOTE: ' + n));

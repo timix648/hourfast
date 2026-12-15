@@ -187,6 +187,13 @@ The time rule now reads each hold's real expiry from the desk's channel instead 
 - **Dependency warning removed.** The vulnerable `ws` copy inside `ethers` is replaced by our `ws` 8.23.2. Left: 4 low warnings from `elliptic`, which has no fixed version.
 - **Credential timeouts under load.** With the host busy, the hub once answered a wallet with "credential rejected". The wallet now restarts its client by itself when that happens, and the test phone retries. Not forced in a test yet: UNCONFIRMED that the browser restart recovers mid-shift.
 
+## After the judge simulation (15 December)
+
+- **The set-aside window is now 12 hours, not 18.** The hold lasts 63 hours and the desk pays only while 36 h 21 m remain. At 18 hours before an 8-hour shift, the desk had only 39 minutes after the last block to pay it before the money went back. At 12 hours it has 6 h 39 m.
+- **Receipts now carry `startedAt`,** the real clock-in time. Demo shifts start when the worker enters the door code, often before the planned `startsAt`, so 20 of 37 finished shifts looked as if they closed before they started.
+- **The one item in review was settled** with `ops/review.mjs` as returned: the desk's hold was cancelled and the firm's payment had failed, so the firm already had the money; the worker was not paid. `verify-evidence` afterwards: 91 of 91 receipts, 12 of 12 record versions match.
+- **Counted plainly:** 86 payments proven are 65 shift blocks and 21 trip payments. Of 25 late cancels, 21 paid the trip, 3 were not collected because the test phone never came back in time, and 1 is the settled item.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

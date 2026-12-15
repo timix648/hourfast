@@ -128,8 +128,9 @@ const routes = [
     // payWith 'own': the firm pays the desk's hold invoices from any Fiber wallet it runs, not from our demo firm node.
     const own = body.payWith === 'own'; if (own && s.lockMode === 'rolling') throw new Bad(400, 'bad_input', 'Paying from your own wallet needs the whole shift set aside at once.');
     if (own && !s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 12 * 3600000) throw new Bad(409, 'too_early', 'When you pay from your own wallet, set the pay aside within 12 hours of the start.');
-    // 18 h keeps every payment inside the time rule: set aside, plus an 8 h shift, still leaves 36 h 21 m on the firm's hold.
-    if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 18 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 18 hours of the start.');
+    // 12 h: the hold lasts 63 h and the desk pays only while 36 h 21 m remain, so after a 12 h wait and an 8 h shift the desk
+    // still has 6 h 39 m to pay the last block. At 18 h that margin was only 39 minutes of desk downtime.
+    if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 12 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 12 hours of the start.');
     const lockWant = (s.lockMode === 'rolling' ? [s.trip, s.blocks[0]] : items(s)).reduce((a, b) => a + b.payCents + b.feeCents, 0); if (!own && lockedCents() + lockWant > LOCK_CAP) throw new Bad(429, 'busy', 'The demo firm has a lot of pay set aside right now. Please try again in a few minutes.');
     if (own) s.payer = 'own'; s.state = 'SETTING_ASIDE'; s.askedAt = Date.now(); say(s, 'setting_aside', own ? 'Waiting for the firm to pay the hold invoices from its own wallet.' : 'Setting the pay aside.'); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/blocks\/(\d)\/invoice$/, async ([i, n], b, k) => { const s = get(i), x = items(s)[n]; who(s, 'worker', k); if (!x) throw new Bad(404, 'not_found', 'No such block.');

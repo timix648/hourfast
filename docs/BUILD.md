@@ -242,7 +242,7 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 - **Keys.** The real backend returns firmKey when a shift is posted and workerKey when it is accepted. Keep each one on that device. Send it as "Authorization: Bearer KEY" on set-aside, cancel and end-early (firm) and on clock-in (worker). The mock ignores keys, so sending them now is safe.
 - Set demoBlockSeconds (5 to 600) when posting to make short blocks on the real backend. Show that on screen.
 - openBy is the latest time the worker must open the app. It is empty until the first block's clock is known.
-- The pay can be set aside only within 18 hours of the start. A shift nobody funds closes at its start time (demo shifts after 30 minutes).
+- The pay can be set aside only within 12 hours of the start (the desk then has 6 h 39 m to pay the last block even in the worst case). A shift nobody funds closes at its start time (demo shifts after 30 minutes).
 - Cancelling inside the cut-off counts as a late cancel even before the pay was set aside. Nothing is owed then, because nothing was locked, but it shows on the firm's record (lateUnfunded).
 - lockMode "rolling" locks trip pay and block 1 at set-aside, then each next block while the one before it runs. If the firm has not covered a block when it should start, the shift ends after the last covered block, and the worker is paid for every block worked. Show the worker which blocks are covered.
 - Before accept, call wallet.canReceive(shift pay + trip pay). A new wallet can receive $30 in total; if it is full, ask the worker to cash out.
