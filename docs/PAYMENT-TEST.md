@@ -200,6 +200,10 @@ The time rule now reads each hold's real expiry from the desk's channel instead 
 - **Why wallets were sometimes "rejected": our own setting.** The hub T ran at the lowest CPU priority (nice 15, CPU weight 10), chosen to stay out of the way of other work on the server. Its check of each wallet's login runs under a short time limit inside fnn, so when the server was busy the check overran and came back as "credential rejected". T now runs at normal priority, still capped at half a CPU core. With the server at a load average near 8, a full shift on the new address then went through with no rejections.
 - **The wallet now keeps trying** if it is still rejected, shows "Reconnecting" instead of the error, and stops trying if the worker switched it off on purpose.
 
+## The phone window, corrected (15 December)
+
+A timing test showed that the phone prepares a payment only for the block that is running (the wallet can hold one open invoice at a time). So if the phone goes off before the last block starts, that block's payment can only be prepared when the phone returns. The desk then still needs 36 h 21 m on the firm's 63-hour hold. With pay set aside 12 hours ahead of an 8-hour shift, the phone had to return within 6 h 39 m, not the 12 hours we promise. Pay can now be set aside at most **6 hours** before the start (6 + 8 + 12 hours + 36 h 21 m fits inside 63 hours), and a firm's own wallet is refused if its hold cannot cover the same.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

@@ -219,7 +219,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 
 ## Limits
 
-- The desk can stall: it cannot spend the pay, but if it stays down too long, the pay goes back to the firm and the worker is unpaid. It restarts by itself and carries on (20 of 20 shifts correct while we killed it 6 times). In the worst case, pay set aside 12 hours before an 8-hour shift, it has 6 h 39 m after the last block to pay. A firm can set pay aside at most 12 hours before the start for this reason.
+- The desk can stall: it cannot spend the pay, but if it stays down too long, the pay goes back to the firm and the worker is unpaid. It restarts by itself and carries on (20 of 20 shifts correct while we killed it 6 times). A firm can set pay aside at most 6 hours before the start. That keeps the full 12-hour phone window and the desk's safety margin inside the firm's 63-hour hold even for the last block of an 8-hour shift.
 - The desk and a worker together could collect for work that was not done. The signed log is evidence, not prevention.
 - If the phone stays off more than 12 hours after a block ends, that payment fails and goes back to the firm. We tested 10 minutes on our server and 151 seconds on a real phone.
 - A lost phone: with the recovery code the worker still collects every block not yet paid (tested on testnet). Money already received in the old phone's channel is not recovered yet: the full wallet backup was 2.2 to 13 MB in our tests, too big to send after each payment.

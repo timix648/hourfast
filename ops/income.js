@@ -16,7 +16,7 @@ async function show(o = {}) {
     ${tick(r.signed, 'Hourfast\'s signature on it is valid')}
     ${tick(r.matchesHistory, 'The shift list matches the record, so nothing was added, dropped or changed later')}
     ${tick(!r.problems.length, r.problems.length ? 'Pay proof failed: ' + esc(r.problems[0]) : 'Every paid block carries the secret only the worker\'s phone could reveal when it took the pay')}
-    </ul><p class="soft">Record cell: <code>${r.cell.tx_hash}</code> <a href="https://testnet.explorer.nervos.org/transaction/${r.cell.tx_hash}" rel="noopener">view on the explorer</a></p>`;
+    </ul><p><a href="/api/workers/${lock}/statement.csv">Download the income statement (CSV)</a> · <a href="/api/workers/${lock}/statement">signed version</a></p><p class="soft">Record cell: <code>${r.cell.tx_hash}</code> <a href="https://testnet.explorer.nervos.org/transaction/${r.cell.tx_hash}" rel="noopener">view on the explorer</a></p>`;
   return r;
 }
 show();

@@ -70,7 +70,7 @@ export class Engine {
       if (s?.payer === 'own') { // the outside wallet chose the hold's time limit: refuse it if it would end before we could still pay safely
         if (!b.holdExpiresAt) return 'pending';
         const end = Date.parse(s.startsAt) + (b.trip ? 0 : (b.i + 1) * s.blockMs);
-        if (b.holdExpiresAt < end + MIN_LEFT) { await rpc('D', 'cancel_invoice', { payment_hash: b.hash }); s.why = 'Your wallet gave the payment too short a time limit, so it was sent back.'; return 'failed'; }
+        if (b.holdExpiresAt < end + (s.demoBlockSeconds ? 600000 : 12 * H) + MIN_LEFT) { /* must cover the worker's 12 h window too */ await rpc('D', 'cancel_invoice', { payment_hash: b.hash }); s.why = 'Your wallet gave the payment too short a time limit, so it was sent back.'; return 'failed'; }
       }
       return 'held';
     }

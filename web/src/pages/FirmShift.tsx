@@ -192,7 +192,7 @@ function OwnWalletChoice({ shift: s, firmKey, now, onDone }: { shift: Shift; fir
         <div className="stack tight appear">
           <p className="small">Pay these from your own Fiber node (version 0.11, test dollars). Nothing is taken until the work is done, and unused pay goes back to your wallet.</p>
           {tooEarly
-            ? <p className="why">You can choose this from 12 hours before the start.</p>
+            ? <p className="why">You can choose this from 6 hours before the start.</p>
             : <Action kind="ghost" busyText="Asking for invoices" onRun={async () => onDone((await api.setAside(s.id, firmKey, 'own')).shift)}>Show me what to pay</Action>}
         </div>
       )}

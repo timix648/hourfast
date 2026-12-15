@@ -78,6 +78,7 @@ export function createWallet({ api = '', passkey = false } = {}) {
     checkWorker: lockArgs => checkWorker(api || location.origin, lockArgs),
     // Proof of income: a link anyone can check, and a signature on the reader's word that proves the worker holds the key.
     incomeLink: async () => new URL('/income.html?w=' + await this_lock(), api || location.origin).href,
+    statementLink: async () => new URL('/api/workers/' + await this_lock() + '/statement.csv', api || location.origin).href, // for an accountant: every payment, signed by us
     proveIncome: async word => { const sig = await signer().signMessage(challengeText(word)); return btoa(JSON.stringify(sig)); }, // a short code the worker reads out or shows
     checkIncome: (lockArgs, o) => checkIncome(api || location.origin, lockArgs, o),
     checkFirm: firmId => checkFirm(api || location.origin, firmId), // reads CKB directly

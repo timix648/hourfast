@@ -41,6 +41,22 @@ function breakIt(what, shiftId, key, ip) {
   const pid = execFileSync('pgrep', ['-u', 'hourfast', '-f', '-x', '/opt/hourfast/bin/fnn -c /var/lib/hourfast/D/config.yml -d /var/lib/hourfast/D'], { encoding: 'utf8' }).trim().split('\n')[0];
   process.kill(Number(pid), 'SIGKILL'); return { ok: true, stopped: 'desk', note: 'The desk node was killed. It restarts in about 5 seconds.' };
 }
+// An income statement for an accountant: every payment the worker received, by month, signed by us. The JSON can be checked
+// against our published key; the CSV is the same lines for a spreadsheet. Each line carries the secret the worker's phone revealed.
+function statement(w, csv) {
+  const pays = q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.worker?.lock === w).flatMap(s => [...s.blocks, s.trip].filter(b => b?.state === 'CLAIMED' && b.preimage)
+    .map(b => ({ date: (s.events.find(e => e.kind === (b.trip ? 'trip_paid_worker' : 'block_paid_worker') && (b.trip || e.block === b.i))?.at) ?? s.closedAt, shift: s.id, firm: s.firm.id, firmName: s.firm.name,
+      what: b.trip ? 'Trip pay (late cancel)' : `Block ${b.i + 1} of ${s.blocks.length}`, cents: b.payCents, paymentHash: b.hash, secret: b.preimage })))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const months = {}; for (const p of pays) { const m = p.date.slice(0, 7); months[m] = (months[m] || 0) + p.cents; }
+  const st = attest({ kind: 'income-statement', worker: w, network: 'ckb-testnet', currency: 'SUSD (test dollars)', generatedAt: new Date().toISOString(), totalCents: pays.reduce((a, p) => a + p.cents, 0),
+    months: JSON.stringify(months), payments: JSON.stringify(pays) });
+  if (!csv) return { ...st, months, payments: pays, receiptKey: publicKey, howToCheck: 'Ed25519 over the canonical JSON of every field except signature, with months and payments as the JSON strings; key in docs/receipt-key.json. sha256(secret) equals paymentHash for each payment.' };
+  const esc = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const lines = [['date', 'shift', 'firm', 'what', 'amount_usd', 'payment_hash', 'secret'].join(','), ...pays.map(p => [p.date, p.shift, p.firmName || p.firm, p.what, (p.cents / 100).toFixed(2), p.paymentHash, p.secret].map(esc).join(','))];
+  lines.push('', `total,,,,${(st.totalCents / 100).toFixed(2)}`, `# Test money on CKB testnet. Signed version: /api/workers/${w}/statement (signature ${st.signature})`);
+  return { __raw: { type: 'text/csv; charset=utf-8', body: lines.join('\n') + '\n', filename: `hourfast-income-${w.slice(0, 10)}.csv` } };
+}
 // A worker's history from closed shifts they accepted with their wallet's lock. Same hash chain as the firm record.
 function workerRecord(w) {
   const mine = q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.worker?.lock === w && s.closedAt).sort((a, b) => a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id));
@@ -127,10 +143,11 @@ const routes = [
   ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], body, k) => { const s = get(i); who(s, 'firm', k); need(s, 'ACCEPTED');
     // payWith 'own': the firm pays the desk's hold invoices from any Fiber wallet it runs, not from our demo firm node.
     const own = body.payWith === 'own'; if (own && s.lockMode === 'rolling') throw new Bad(400, 'bad_input', 'Paying from your own wallet needs the whole shift set aside at once.');
-    if (own && !s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 12 * 3600000) throw new Bad(409, 'too_early', 'When you pay from your own wallet, set the pay aside within 12 hours of the start.');
-    // 12 h: the hold lasts 63 h and the desk pays only while 36 h 21 m remain, so after a 12 h wait and an 8 h shift the desk
-    // still has 6 h 39 m to pay the last block. At 18 h that margin was only 39 minutes of desk downtime.
-    if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 12 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 12 hours of the start.');
+    if (own && !s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'When you pay from your own wallet, set the pay aside within 6 hours of the start.');
+    // 6 h: the hold lasts 63 h and the desk pays only while 36 h 21 m remain. The phone can prepare only the running block's
+    // payment, so a phone that goes off early needs the full 12 h promise on the last block: 6 + 8 + 12 + 36 h 21 m = 62 h 21 m.
+    // At 12 h the real window for the last block was only 6 h 39 m.
+    if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 6 hours of the start.');
     const lockWant = (s.lockMode === 'rolling' ? [s.trip, s.blocks[0]] : items(s)).reduce((a, b) => a + b.payCents + b.feeCents, 0); if (!own && lockedCents() + lockWant > LOCK_CAP) throw new Bad(429, 'busy', 'The demo firm has a lot of pay set aside right now. Please try again in a few minutes.');
     if (own) s.payer = 'own'; s.state = 'SETTING_ASIDE'; s.askedAt = Date.now(); say(s, 'setting_aside', own ? 'Waiting for the firm to pay the hold invoices from its own wallet.' : 'Setting the pay aside.'); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/blocks\/(\d)\/invoice$/, async ([i, n], b, k) => { const s = get(i), x = items(s)[n]; who(s, 'worker', k); if (!x) throw new Bad(404, 'not_found', 'No such block.');
@@ -154,6 +171,7 @@ const routes = [
   ['GET', /^\/api\/receipts\/key$/, () => ({ alg: 'Ed25519', x: publicKey })],
   ['GET', /^\/api\/shifts\/(\w+)\/receipt$/, ([i]) => receipt(get(i))],
   ['GET', /^\/api\/workers\/(0x[0-9a-f]{40})\/record$/, ([w]) => workerRecord(w)],
+  ['GET', /^\/api\/workers\/(0x[0-9a-f]{40})\/statement(\.csv)?$/, ([w, csv]) => statement(w, csv)],
   ['GET', /^\/api\/evidence$/, () => ({ app: 'hourfast', exportedAt: new Date().toISOString(), receiptKey: { alg: 'Ed25519', x: publicKey }, summary: summary(), firmRecord: { ...record.state, typeId: TYPE_ID }, receipts: q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.closedAt).map(receipt) })],
   ['POST', /^\/api\/wallet\/cashout$/, async (_, b) => { if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
     const { invoice_address } = await rpc('T', 'new_invoice', { amount: units(b.cents), currency: 'Fibt', payment_preimage: '0x' + randomBytes(32).toString('hex'), hash_algorithm: 'sha256', udt_type_script: UDT, expiry: '0x258', description: 'Hourfast test cash out' }); return { invoice: invoice_address }; }],
@@ -169,7 +187,7 @@ const server = http.createServer(async (rq, r) => {
   try { let raw = ''; for await (const d of rq) { raw += d; if (raw.length > 2e4) throw new Bad(413, 'too_big', 'Too much data.'); }
     let body = {}; if (raw) try { body = JSON.parse(raw) ?? {}; } catch { throw new Bad(400, 'bad_json', 'That is not valid JSON.'); }
     const key = /^Bearer (\S+)$/.exec(rq.headers.authorization || '')?.[1];
-    for (const [m, re, f] of routes) { const x = u.pathname.match(re); if (x && m === rq.method) return send(200, await f(x.slice(1), body, key, rq.headers['x-real-ip'] || 'local')); }
+    for (const [m, re, f] of routes) { const x = u.pathname.match(re); if (x && m === rq.method) { const out = await f(x.slice(1), body, key, rq.headers['x-real-ip'] || 'local'); if (out?.__raw) { r.writeHead(200, { 'content-type': out.__raw.type, 'content-disposition': `attachment; filename="${out.__raw.filename}"` }); return r.end(out.__raw.body); } return send(200, out); } }
     throw new Bad(404, 'not_found', 'No such route.');
   } catch (e) { if (!e.error) console.error(e.message); send(e.error ? e.code : 500, { error: e.error || 'server', message: e.error ? e.message : 'Something went wrong. Please try again.' }); }
 });

@@ -67,7 +67,7 @@ Both answered in writing and agreed to be quoted without their names.
 ## What we change, or say plainly, because of round 2
 | Worry | Answer |
 |---|---|
-| Cash tied up while clients pay late | Pay is set aside at most 12 hours before the start, and "one block at a time" locks only trip pay and the next block. This does not fix clients who pay a month late; a funding partner is on the roadmap |
+| Cash tied up while clients pay late | Pay is set aside at most 6 hours before the start, and "one block at a time" locks only trip pay and the next block. This does not fix clients who pay a month late; a funding partner is on the roadmap |
 | Moving money to a bank at once, no hidden fees | Not possible with test money. Real cash out needs the licensed payroll partner in our roadmap. The worker pays nothing to us |
 | "Who decides if the supervisor says I was late?" | Nobody has to: a block starts when the worker enters the door code, and every started block is paid. A worker kept at the door still gets trip pay |
 | Basic phones, no heavy apps, no long ID checks | Hourfast is a web link: nothing to download and no ID check in this version. A phone without a modern browser cannot hold the wallet; that is a limit |
