@@ -73,6 +73,7 @@ Earned-wage apps pay you faster for work you have done. Hourfast shows the money
 | Receipts that prove payment | Each paid block carries the secret the phone revealed when it took the pay | sha256(secret) equals the block's hash, which only the phone could make true |
 | Phone lock | The wallet can be unlocked by the phone's fingerprint, face or PIN | WebAuthn PRF, so no password sits beside the keys |
 | Cash out | Test money goes back to us, freeing receiving room | A payment from the worker's hosted wallet |
+| Speed (new wallet, phone online) | Pay set aside in 1.4 s; a finished block reaches the worker's wallet in 10.5 s (median of 12); the desk collects from the firm in 1 s. A wallet with 100+ payments takes 71 s (Fiber issue #1834); [details](docs/PAYMENT-TEST.md#speed-15-december) |
 | Lost phone | A new phone with the worker's recovery code still collects every block not yet paid | Payment secrets are derived from the code; our server keeps only a sealed list of shifts it cannot open |
 | Proof of income | A landlord or lender opens a link and checks the worker's earnings in their own browser, and that the person in front of them holds the worker's key | The work record cell on CKB, our pinned signing key, the payment secrets, and a signed word the reader picks |
 | Pay from your own Fiber wallet | A firm sets pay aside from any Fiber node it runs, not ours | The desk's hold invoices are paid over the public network; each hold's real expiry is read from the channel |

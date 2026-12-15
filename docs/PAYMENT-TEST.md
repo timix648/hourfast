@@ -204,6 +204,21 @@ The time rule now reads each hold's real expiry from the desk's channel instead 
 
 A timing test showed that the phone prepares a payment only for the block that is running (the wallet can hold one open invoice at a time). So if the phone goes off before the last block starts, that block's payment can only be prepared when the phone returns. The desk then still needs 36 h 21 m on the firm's 63-hour hold. With pay set aside 12 hours ahead of an 8-hour shift, the phone had to return within 6 h 39 m, not the 12 hours we promise. Pay can now be set aside at most **6 hours** before the start (6 + 8 + 12 hours + 36 h 21 m fits inside 63 hours), and a firm's own wallet is refused if its hold cannot cover the same.
 
+## Speed (15 December)
+
+`server/test/speed.mjs`: two-block demo shifts with the worker's phone online the whole time, times taken from the engine's own event log. Two test wallets: one new, one that has taken over 100 payments.
+
+| Step | New wallet (12 blocks) | Wallet with 100+ payments, 3.2 MB (12 blocks) |
+|---|---|---|
+| Firm sets pay aside (all holds received) | median 1.4 s, worst 1.7 s | median 1.7 s, worst 2.6 s |
+| Desk sends pay, worker's wallet has it | median 9.5 s, worst 17 s | median 30 s, worst 44 s |
+| Block ends, worker's wallet has it | median 10.5 s, worst 19 s | median 71 s, worst 87 s |
+| Worker paid, desk collects from the firm | median 1.0 s | median 1.0 s |
+
+On the new wallet the time per payment grew from 6.9 s to about 10 s within its first 12 payments (6.9, 7.0, 7.8, 7.8, 9.0, 10.4, 10.0, 9.4, 17.0, 9.9, 11.1, 9.5). This is Fiber issue #1834: hosted signing slows as a channel's history grows. On the older wallet the second block also waits for the first block's invoice to clear, because a hosted wallet can have only one open invoice.
+
+**Why we are slower than entries that settle in milliseconds:** their worker or seller runs a node, or the platform holds the keys. Ours keeps the keys on the worker's phone and signs through the hosted LSP, which takes several round trips per payment. That is the price of a wallet the worker owns and of pay that waits while the phone is off. Seconds are fine for shift pay; the growth with history is what matters, and it is upstream's to fix.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.
