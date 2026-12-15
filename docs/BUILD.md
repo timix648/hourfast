@@ -205,6 +205,8 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 | GET /api/firms/:id/record | nothing | the firm's closed-shift log, its counts, and where its record lives on CKB |
 | GET /api/proof | nothing | every run |
 | GET /api/proof/summary | nothing | counts and timings for the proof page |
+| GET /api/shifts/:id/receipt | nothing | signed receipt with proof of each payment |
+| GET /api/evidence | nothing | every receipt, for the "check it yourself" link |
 | POST /api/demo/break | what: desk or backend | stops that part for real. Once a minute at most |
 | POST /api/demo/:id/phone | online true or false | shift. **Mock only** |
 

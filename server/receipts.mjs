@@ -1,0 +1,16 @@
+// Signed receipts and the evidence file. A paid block carries the secret the worker's phone revealed when it took the pay:
+// sha256(secret) = the block's hash, which only the phone could make true. Our signature then says which shift it belongs to.
+import { generateKeyPairSync, createPrivateKey, createPublicKey, sign, createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+const DIR = process.env.HOURFAST_NODES || '/var/lib/hourfast', KEY = DIR + '/secrets/receipt.key';
+if (!existsSync(KEY)) writeFileSync(KEY, generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 });
+const priv = createPrivateKey(readFileSync(KEY));
+export const publicKey = createPublicKey(priv).export({ format: 'jwk' }).x; // base64url, Ed25519
+export const canonical = o => JSON.stringify(o, Object.keys(o).sort());
+export function receipt(s) {
+  const items = [...s.blocks, s.trip].filter(Boolean).map(b => ({ kind: b.trip ? 'trip' : 'block', i: b.i, cents: b.payCents, hash: b.hash, state: b.state, preimage: b.state === 'CLAIMED' ? b.preimage ?? null : null }));
+  const body = { app: 'hourfast', network: 'ckb-testnet', shift: s.id, firm: s.firm.id, state: s.state, startsAt: s.startsAt, closedAt: s.closedAt ?? null,
+    paidCents: items.filter(x => x.state === 'CLAIMED').reduce((a, x) => a + x.cents, 0), items: JSON.stringify(items) };
+  return { ...body, items, signature: sign(null, Buffer.from(canonical(body)), priv).toString('base64url') };
+}
+export const sha = h => createHash('sha256').update(Buffer.from(h.slice(2), 'hex')).digest('hex');

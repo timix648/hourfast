@@ -74,7 +74,7 @@ export class Engine {
   async collect(s, b) {
     const i = await invoice('D', b.hash); if (i.status === 'Paid') return this.set(s, b, 'CLAIMED', `Block ${b.i + 1} collected from the firm.`);
     if (i.status !== 'Received') throw Error('cannot collect ' + i.status);
-    if (b.collecting) return; const p = await payment('D', b.hash);
+    if (b.collecting) return; const p = await payment('D', b.hash); b.preimage = p.payment_preimage; // the phone revealed this when it took the pay
     await rpc('D', 'settle_invoice', { payment_hash: b.hash, payment_preimage: p.payment_preimage }); b.collecting = true;
   }
   settleState(s) {

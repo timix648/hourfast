@@ -1,6 +1,6 @@
 // Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
 import http from 'node:http'; import { execFileSync } from 'node:child_process'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
-import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts } from './record.mjs'; import { rpc, units, UDT } from './nodes.mjs';
+import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts } from './record.mjs'; import { receipt, publicKey } from './receipts.mjs'; import { rpc, units, UDT } from './nodes.mjs';
 const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/var/lib/hourfast/hourfast.db';
 const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT)');
 const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200'), everything: db.prepare('SELECT body FROM shifts'), byHash: db.prepare('SELECT body FROM shifts WHERE body LIKE ? LIMIT 1') };
@@ -73,6 +73,9 @@ const routes = [
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'IN_PROGRESS'); s.endedEarlyAt ??= Date.now(); say(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.'); engine.one(s.id); return { shift: view(s) }; }],
   ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const entries = record.log(f), st = record.state, on = st.data?.firm === f; return { firmId: f, ...counts(entries), entries, cellTxHash: on ? st.txHash : null, cell: on ? { type: { code_hash: TYPE_ID, hash_type: 'type', args: st.typeArgs }, publishedAt: st.at, shiftsOnChain: st.data.shifts } : null }; }],
   ['GET', /^\/api\/proof\/summary$/, () => summary()],
+  ['GET', /^\/api\/receipts\/key$/, () => ({ alg: 'Ed25519', x: publicKey })],
+  ['GET', /^\/api\/shifts\/(\w+)\/receipt$/, ([i]) => receipt(get(i))],
+  ['GET', /^\/api\/evidence$/, () => ({ app: 'hourfast', exportedAt: new Date().toISOString(), receiptKey: { alg: 'Ed25519', x: publicKey }, summary: summary(), firmRecord: { ...record.state, typeId: TYPE_ID }, receipts: q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.closedAt).map(receipt) })],
   ['POST', /^\/api\/wallet\/cashout$/, async (_, b) => { if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
     const { invoice_address } = await rpc('T', 'new_invoice', { amount: units(b.cents), currency: 'Fibt', payment_preimage: '0x' + randomBytes(32).toString('hex'), hash_algorithm: 'sha256', udt_type_script: UDT, expiry: '0x258', description: 'Hourfast test cash out' }); return { invoice: invoice_address }; }],
   ['POST', /^\/api\/demo\/break$/, (_, b) => breakIt(b.what)],

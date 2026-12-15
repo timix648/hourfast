@@ -73,6 +73,12 @@ First published 15 December with 9 closed shifts and 4 late cancels: transaction
 
 20 random shifts in 28 minutes: 8 full, 3 ended early, 5 late cancels, 3 early cancels, 1 no-show. The test killed the desk 6 times, the backend 5 times and the worker's phone mid-shift 7 times. **All 20 passed to the cent**, nothing went to review, and the firm's record on CKB updated after every few shifts (49 shifts by the end).
 
+## Evidence anyone can check
+
+`GET /api/evidence` exports every closed shift as a signed receipt. Each paid block carries the secret the worker's phone revealed when it took the pay, and sha256 of that secret equals the block's hash. Only the phone could make that true, so it proves payment without trusting us. `node ops/verify-evidence.mjs` checks every signature, every payment proof, and the firm's record cell read straight from CKB.
+
+On 15 December: 49 receipts signed correctly, 53 paid blocks proven ($59.00), and the firm's record on CKB matched. Changing an amount, or swapping in a fake secret, was caught. A copy is saved in docs/evidence/.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.
