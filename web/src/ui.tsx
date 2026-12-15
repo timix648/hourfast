@@ -1,21 +1,90 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { api, ApiError, Shift, watchShift } from './api';
 
+export const GITHUB = 'https://github.com/timix648/hourfast';
+
+/** Wide pages (overviews, the firm) get the menu and footer. Narrow ones (the worker's phone) keep to one job. */
 export function Page({ children, wide, mock, title }: { children: ReactNode; wide?: boolean; mock?: boolean; title?: string }) {
-  useEffect(() => { document.title = title ? `${title} · Hourfast` : 'Hourfast'; }, [title]);
+  useEffect(() => { document.title = title ? `${title}, Hourfast` : 'Hourfast'; }, [title]);
   return (
     <div className={wide ? 'page wide' : 'page'}>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <Link to="/" className="mark" aria-label="Hourfast home">Hourfast</Link>
-        <span className="tags">
-          {mock && <span className="tag">Demo data</span>}
-          <span className="tag">Test money</span>
-        </span>
+        <Link to="/" className="mark">Hourfast</Link>
+        {wide && (
+          <nav className="nav" aria-label="Main">
+            <NavLink to="/proof">Every run</NavLink>
+            <NavLink to="/break">Try to break it</NavLink>
+            <NavLink to="/firm/new">Post a shift</NavLink>
+            <span className="tags">
+              {mock && <span className="tag">Demo data</span>}
+              <span className="tag">Test money</span>
+            </span>
+          </nav>
+        )}
+        {!wide && (
+          <span className="tags">
+            {mock && <span className="tag">Demo data</span>}
+            <span className="tag">Test money</span>
+          </span>
+        )}
       </header>
       <main id="main" tabIndex={-1}>{children}</main>
+      {wide && (
+        <footer className="foot">
+          <span className="mark">Hourfast</span>
+          <a href={GITHUB} rel="noreferrer">Code on GitHub</a>
+          <a href="/api/evidence">Evidence file</a>
+          <a href="/judge.html">Judge page</a>
+          <Link to="/proof">Every run</Link>
+          <span className="note-end">Test money only. Nothing here has value.</span>
+        </footer>
+      )}
     </div>
+  );
+}
+
+export const prefersStill = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Counts a number up from where it was to where it is now, so a change in money is seen, not just shown. */
+export function useCountUp(target: number, ms = 900) {
+  const [n, setN] = useState(() => (prefersStill() ? target : 0));
+  const from = useRef(n);
+  useEffect(() => {
+    if (prefersStill()) { setN(target); return; }
+    const start = performance.now(), a = from.current;
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / ms), v = Math.round(a + (target - a) * (1 - Math.pow(1 - k, 3)));
+      from.current = v; setN(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return n;
+}
+
+/** A "+$24 paid" note that rises once when money lands, then goes. */
+export function useLanded() {
+  const [note, setNote] = useState<{ text: string; key: number } | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 3300);
+    return () => clearTimeout(t);
+  }, [note]);
+  const show = (text: string) => setNote({ text, key: Date.now() });
+  const el = note ? <p key={note.key} className="landed" role="status">{note.text}</p> : null;
+  return { show, el };
+}
+
+/** An arrow for main buttons, drawn, not a font glyph. */
+export function Arrow() {
+  return (
+    <span className="arrow" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    </span>
   );
 }
 
