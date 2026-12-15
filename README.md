@@ -49,6 +49,7 @@ Earned-wage apps pay you faster for work you have done. Hourfast shows the money
 | Nobody turns up | Everything goes back to the firm | Cancel all holds |
 | Worker starts with nothing | No coins, no seed phrase, nothing to buy | We sponsor 1 test dollar and channel reserves. The LSP adds $30 of receiving room |
 | A record the firm cannot edit | The worker sees the firm's history of late cancels, checked on CKB | One CKB cell, unique by Type ID, holds the hash of every closed shift |
+| A work record the worker owns | Shifts worked, no-shows, late cancels suffered, which a worker can show any firm | A cell locked by the worker's own key, holding our signed statement of their history. Only they can change it; nobody can fake it |
 | Receipts that prove payment | Each paid block carries the secret the phone revealed when it took the pay | sha256(secret) equals the block's hash, which only the phone could make true |
 | Phone lock | The wallet can be unlocked by the phone's fingerprint, face or PIN | WebAuthn PRF, so no password sits beside the keys |
 | Cash out | Test money goes back to us, freeing receiving room | A payment from the worker's hosted wallet |
@@ -66,6 +67,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 | LSP killed while pay waited for the phone | Paid 8.4 s after the phone came back |
 | 20 random shifts while the desk was killed 6 times, the backend 5 times and the phone 7 times | 20 of 20 correct to the cent |
 | Two workers at once while 30 simulated judges read the site | 8 of 8 shifts correct; 16,067 requests, median 4 ms, 95% under 72 ms, no errors |
+| Worker's own record | Published from the worker's own key (4 shifts); a firm's check confirmed our signature and the history |
 | Evidence check | 62 of 62 receipts valid; 72 paid blocks proven, $84.00; firm record matches CKB |
 | Tampering with the evidence | Changing an amount, faking a secret, hiding or renaming a late cancel: all caught |
 

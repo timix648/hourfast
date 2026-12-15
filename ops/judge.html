@@ -82,6 +82,8 @@
         <div class="row"><button id="accept" disabled>Accept the shift</button></div>
         <div class="row"><button id="power" class="quiet" disabled>Switch the phone off</button></div>
         <div class="check" id="firmcheck"></div>
+        <div class="row"><button id="publish" class="quiet" disabled>Save my work record on CKB</button></div>
+        <div class="check" id="mine"></div>
       </div>
       <div class="offnote">Phone off. Pay that is sent now waits for it.</div>
     </div>
@@ -116,7 +118,7 @@ async function refresh() {
   else if (s.state === 'CANCELLED_EARLY') say('They cancelled in time', 'Nothing is owed.');
   else if (s.state === 'DONE') say(owe ? 'Your pay is on its way' : `Finished. ${usd(s.totals.paidCents)} paid.`, '');
   if (done && !S.receipted && ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW'].includes(s.state)) { S.receipted = true; save(); showReceipt(); }
-  $('p-bal').textContent = usd(await w.balanceCents());
+  $('p-bal').textContent = usd(await w.balanceCents()); enable(['publish'], done && !!S.receipted);
 }
 async function showReceipt() {
   const r = await api(`/shifts/${S.id}/receipt`), key = await api('/receipts/key'); const out = [];
@@ -133,7 +135,7 @@ async function showReceipt() {
 $('post').onclick = async () => { enable(['post'], false); $('log').innerHTML = ''; seen = 0; $('proof').innerHTML = '';
   const a = await api('/shifts', { firmName: 'Demo Catering', title: 'Waiter', blocks: 2, payPerBlockCents: 200, tripPayCents: 100, demoBlockSeconds: 30, cutoffMinutes: 120, startsAt: new Date(Date.now() + 60 * 60000).toISOString() });
   S = { ...S, id: a.shift.id, f: a.firmKey, door: a.doorCode, receipted: false }; save(); refresh(); };
-$('accept').onclick = async () => { enable(['accept'], false); const hashes = await w.makeHashes(S.id, 3), x = await api(`/shifts/${S.id}/accept`, { workerName: 'You', hashes }); S.w = x.workerKey; save(); w.startReceiving(S.id, S.w); refresh(); };
+$('accept').onclick = async () => { enable(['accept'], false); const hashes = await w.makeHashes(S.id, 3), x = await api(`/shifts/${S.id}/accept`, { workerName: 'You', hashes, workerLock: await w.workerLock() }); S.w = x.workerKey; save(); w.startReceiving(S.id, S.w); refresh(); };
 $('aside').onclick = async () => { enable(['aside'], false); await api(`/shifts/${S.id}/set-aside`, {}, S.f); refresh(); };
 $('clock').onclick = async () => { await api(`/shifts/${S.id}/clock-in`, { doorCode: S.door }, S.w); refresh(); };
 $('late').onclick = async () => { await api(`/shifts/${S.id}/cancel`, {}, S.f); refresh(); };
@@ -141,6 +143,10 @@ $('end').onclick = async () => { await api(`/shifts/${S.id}/end-early`, {}, S.f)
 $('power').onclick = async () => { phoneOn = !phoneOn; $('phone').classList.toggle('off', !phoneOn); $('power').textContent = phoneOn ? 'Switch the phone off' : 'Switch the phone on';
   $('power').disabled = true; if (phoneOn) { await w.startReceiving(S.id, S.w); log('Phone switched on.'); } else { await w.stop(); log('Phone switched off. Its wallet is shut down: it cannot sign or receive.'); } $('power').disabled = false; refresh(); };
 for (const [id, what] of [['kill-desk', 'desk'], ['kill-api', 'backend']]) $(id).onclick = async () => { try { const r = await api('/demo/break', { what }); log(r.note); } catch (e) { log(e.message); } };
+$('publish').onclick = async () => { enable(['publish'], false); $('mine').textContent = 'Saving your record with your own key. About a minute.';
+  try { const r = await w.publishRecord(); const lock = await w.workerLock();
+    for (let i = 0; i < 40; i++) { const c = await w.checkWorker(lock); if (c.ok) { $('mine').innerHTML = `<span class="ok">Your record on CKB, checked:</span> ${c.onChain.shifts} shifts, ${c.onChain.worked} worked, ${c.onChain.noShows} no-shows. Only your key can change this cell, and our signature on it is valid.`; return; } await sleep(4000); }
+    $('mine').textContent = 'Saved, but CKB has not shown it yet. Try again in a minute.'; } catch (e) { $('mine').textContent = e.message; } enable(['publish']); };
 const firmCheck = async () => { try { const c = await w.checkFirm('firm_demo'); $('firmcheck').innerHTML = c.ok ? `<span class="ok">Firm record checked on CKB:</span> ${c.onChain.shifts} shifts, ${c.onChain.cancelledLate} cancelled late.` : `Firm record: ${c.why}`; } catch { } };
 (async () => {
   firmCheck(); setInterval(() => refresh().catch(() => {}), 1500);

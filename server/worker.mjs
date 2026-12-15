@@ -54,5 +54,8 @@ if (cmd === 'open') {
   log('phone off');
 } else if (cmd === 'cashout') { const x = await ch(), { invoice } = await (await fetch(a[1] + '/api/wallet/cashout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cents: +a[0] }) })).json(), t = Date.now();
   const p = await c.payInvoice({ channelId: x.channelId, invoice, maxFee: 1000000n }); for (let i = 0; i < 60; i++) { const y = await c.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (y?.complete) { log('cash out', y.status, ((Date.now() - t) / 1000).toFixed(1) + 's'); break; } await sleep(1000); }
+} else if (cmd === 'lock') { console.log(JSON.stringify((await wallet(name)).lock.args));
+} else if (cmd === 'publish') { const { publishWorkerRecord, checkWorker } = await import('../wallet/worker-record.mjs'), w = await wallet(name); console.log(JSON.stringify(await publishWorkerRecord(a[0], w.signer)));
+} else if (cmd === 'checkworker') { const { checkWorker } = await import('../wallet/worker-record.mjs'); console.log(JSON.stringify(await checkWorker(a[0], (await wallet(name)).lock.args)));
 } else if (cmd === 'balance') { /* the channel is briefly busy after our side restarts */ let x; for (let i = 0; i < 40 && !(x = await ch()); i++) await sleep(1500); console.log(JSON.stringify({ own: usd(x.localBalance), room: usd(x.remoteBalance) })); }
 await lsp.cleanup(t.tenantId); process.exit(0);

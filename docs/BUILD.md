@@ -196,7 +196,7 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 |---|---|---|
 | POST /api/shifts | firmName, title, place, startsAt, blocks, blockMinutes, payPerBlockCents, tripPayCents, cutoffMinutes | shift, doorCode, inviteUrl |
 | GET /api/shifts/:id | nothing | shift |
-| POST /api/shifts/:id/accept | workerName, hashes (one per block, plus one last for trip pay) | shift |
+| POST /api/shifts/:id/accept | workerName, hashes (one per block, plus one last for trip pay), workerLock (optional) | shift |
 | POST /api/shifts/:id/set-aside | nothing | shift, then updates |
 | POST /api/shifts/:id/clock-in | doorCode | shift |
 | POST /api/shifts/:id/cancel | nothing | shift |
@@ -206,6 +206,7 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 | GET /api/proof | nothing | every run |
 | GET /api/proof/summary | nothing | counts and timings for the proof page |
 | GET /api/shifts/:id/receipt | nothing | signed receipt with proof of each payment |
+| GET /api/workers/:lock/record | nothing | the worker's history and our signed statement of it |
 | GET /api/evidence | nothing | every receipt, for the "check it yourself" link |
 | POST /api/demo/break | what: desk or backend | stops that part for real. Once a minute at most |
 | POST /api/demo/:id/phone | online true or false | shift. **Mock only** |
@@ -249,6 +250,9 @@ The worker's keys stay on the phone, so part of the payment code runs inside da-
 
 | Function | When the screen calls it |
 |---|---|
+| workerLock() | Before accept. Send it as workerLock, so the shift counts toward the worker's own record |
+| publishRecord() | A "Save my work record" button. The worker's own key writes the cell; about a minute |
+| checkWorker(lockArgs) | For a firm: checks a worker's record on CKB, including our signature |
 | makeHashes(shiftId, count) | When the worker taps Accept. It is immediate. Count is the number of blocks plus one. Send the result to accept |
 | join() | Straight after accept, in the background. **The first time takes about two minutes**, so never make the worker wait on it |
 | startReceiving(shiftId, workerKey) | After join, when the shift page opens, and when the phone wakes |

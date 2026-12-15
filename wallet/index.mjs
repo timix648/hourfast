@@ -3,7 +3,7 @@
 // so this protects against our server, not against someone holding the unlocked phone.
 import { BrowserStorage, fiberlsp, FiberLspEvent } from 'fiber-lsp-sdk';
 import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
-import { step, finished } from './core.mjs'; import { checkFirm } from './check.mjs'; import { unlock, supported, inUse } from './passkey.mjs';
+import { step, finished } from './core.mjs'; import { checkFirm } from './check.mjs'; import { publishWorkerRecord, checkWorker } from './worker-record.mjs'; import { unlock, supported, inUse } from './passkey.mjs';
 const CKB = 'https://testnet.ckb.dev/rpc', K = 'hourfast.', hex = u => [...u].map(b => b.toString(16).padStart(2, '0')).join(''), rand = () => hex(crypto.getRandomValues(new Uint8Array(32))), bytes = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16)), sleep = ms => new Promise(r => setTimeout(r, ms));
 const keep = k => { let v = localStorage.getItem(K + k); if (!v) { v = rand(); localStorage.setItem(K + k, v); } return v; };
 const again = async (f, n = 6) => { for (let i = 1; ; i++) try { return await f(); } catch (e) { if (i >= n || !(e instanceof TypeError || ['TimeoutError', 'AbortError'].includes(e.name))) throw e; await sleep(Math.min(1000 * i, 4000)); } }; // phones lose signal, so every request here is safe to repeat
@@ -53,6 +53,9 @@ export function createWallet({ api = '', passkey = false } = {}) {
       const { invoice } = await call('/wallet/cashout', { cents }), c = await ready(), p = await client.payInvoice({ channelId: c.channelId, invoice, maxFee: 1000000n });
       for (let i = 0; i < 60; i++) { const x = await client.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (x?.complete) { if (x.status !== 'Success') throw Error('Cash out did not go through. Nothing was taken.'); return true; } await sleep(1000); } throw Error('Cash out is taking long. Check again later.'); },
     lockedByPhone: () => inUse(),
+    workerLock: async () => (await new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet({ url: CKB }), '0x' + keep('ckb')).getRecommendedAddressObj()).script.args, // send as workerLock on accept
+    publishRecord: () => publishWorkerRecord(api || location.origin, new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet({ url: CKB }), '0x' + keep('ckb'))), // signed by the worker's own key
+    checkWorker: lockArgs => checkWorker(api || location.origin, lockArgs),
     checkFirm: firmId => checkFirm(api || location.origin, firmId), // reads CKB directly
     // Like switching the phone off: stops signing and receiving completely. Pay sent meanwhile waits at the LSP.
     async stop() { loop++; const l = lspRef, id = tenant; client = undefined; lspRef = undefined; joining = undefined; if (l && id) await l.cleanup(id).catch(() => {}); say('offline'); }, onStatus(cb) { subs.add(cb); cb(status); return () => subs.delete(cb); },

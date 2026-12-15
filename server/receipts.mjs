@@ -13,4 +13,6 @@ export function receipt(s) {
     paidCents: items.filter(x => x.state === 'CLAIMED').reduce((a, x) => a + x.cents, 0), items: JSON.stringify(items) };
   return { ...body, items, signature: sign(null, Buffer.from(canonical(body)), priv).toString('base64url') };
 }
+// Our signed statement of a worker's history. The worker stores it in a cell only their own key can change.
+export function attest(o) { const body = { app: 'hourfast-worker', ...o }; return { ...body, signature: sign(null, Buffer.from(canonical(body)), priv).toString('base64url') }; }
 export const sha = h => createHash('sha256').update(Buffer.from(h.slice(2), 'hex')).digest('hex');

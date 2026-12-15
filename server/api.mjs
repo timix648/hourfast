@@ -1,6 +1,6 @@
 // Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
 import http from 'node:http'; import { execFileSync } from 'node:child_process'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
-import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts } from './record.mjs'; import { receipt, publicKey } from './receipts.mjs'; import { rpc, units, UDT } from './nodes.mjs';
+import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts } from './record.mjs'; import { receipt, publicKey, attest } from './receipts.mjs'; import { chain } from './record.mjs'; import { rpc, units, UDT } from './nodes.mjs';
 const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/var/lib/hourfast/hourfast.db';
 const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT)');
 const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200'), everything: db.prepare('SELECT body FROM shifts'), byHash: db.prepare('SELECT body FROM shifts WHERE body LIKE ? LIMIT 1') };
@@ -29,6 +29,13 @@ function breakIt(what) {
   if (what === 'backend') { setTimeout(() => process.kill(process.pid, 'SIGKILL'), 300); return { ok: true, stopped: 'backend', note: 'The backend stops now and restarts in about 3 seconds.' }; }
   const pid = execFileSync('pgrep', ['-u', 'hourfast', '-f', '-x', '/opt/hourfast/bin/fnn -c /var/lib/hourfast/D/config.yml -d /var/lib/hourfast/D'], { encoding: 'utf8' }).trim().split('\n')[0];
   process.kill(Number(pid), 'SIGKILL'); return { ok: true, stopped: 'desk', note: 'The desk node was killed. It restarts in about 5 seconds.' };
+}
+// A worker's history from closed shifts they accepted with their wallet's lock. Same hash chain as the firm record.
+function workerRecord(w) {
+  const mine = q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.worker?.lock === w && s.closedAt).sort((a, b) => a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id));
+  const entries = mine.map(s => ({ shift: s.id, firm: s.firm.id, state: s.state, closedAt: s.closedAt, blocksPaid: s.blocks.filter(b => b.state === 'CLAIMED').length, tripPaid: s.trip?.state === 'CLAIMED', paidCents: [...s.blocks, s.trip].filter(b => b?.state === 'CLAIMED').reduce((a, b) => a + b.payCents, 0) }));
+  const counts = { shifts: entries.length, worked: entries.filter(e => e.blocksPaid > 0).length, noShows: entries.filter(e => e.state === 'NO_SHOW').length, cancelledLateOnThem: entries.filter(e => e.state === 'CANCELLED_LATE').length, paidCents: entries.reduce((a, e) => a + e.paidCents, 0) };
+  return { worker: w, entries, counts, statement: attest({ worker: w, head: chain(entries), ...counts, at: new Date().toISOString() }), receiptKey: publicKey };
 }
 const median = a => { a = a.filter(x => x >= 0).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
 function summary() {
@@ -62,7 +69,7 @@ const routes = [
   ['GET', /^\/api\/hashes\/(0x[0-9a-f]{64})$/, ([h]) => { const r = q.byHash.get('%' + h + '%'); if (!r) throw new Bad(404, 'not_found', 'Unknown payment.'); return { shift: view(JSON.parse(r.body)) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');
     if (!text(b.workerName, 40) || !Array.isArray(b.hashes) || b.hashes.length !== items(s).length || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name, one different hash per block, and one more for trip pay.');
-    const key = randomBytes(24).toString('base64url'); s.worker = { name: text(b.workerName, 40) }; s.workerKey = sha(key); items(s).forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; say(s, 'shift_accepted', `${s.worker.name} accepted.`); return { shift: view(s), workerKey: key }; }],
+    const key = randomBytes(24).toString('base64url'); s.worker = { name: text(b.workerName, 40), ...(/^0x[0-9a-f]{40}$/.test(b.workerLock || '') ? { lock: b.workerLock } : {}) }; s.workerKey = sha(key); items(s).forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; say(s, 'shift_accepted', `${s.worker.name} accepted.`); return { shift: view(s), workerKey: key }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'ACCEPTED');
     if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 6 hours of the start.');
     const lockWant = items(s).reduce((a, b) => a + b.payCents + b.feeCents, 0); if (lockedCents() + lockWant > LOCK_CAP) throw new Bad(429, 'busy', 'The demo firm has a lot of pay set aside right now. Please try again in a few minutes.');
@@ -83,6 +90,7 @@ const routes = [
   ['GET', /^\/api\/proof\/summary$/, () => summary()],
   ['GET', /^\/api\/receipts\/key$/, () => ({ alg: 'Ed25519', x: publicKey })],
   ['GET', /^\/api\/shifts\/(\w+)\/receipt$/, ([i]) => receipt(get(i))],
+  ['GET', /^\/api\/workers\/(0x[0-9a-f]{40})\/record$/, ([w]) => workerRecord(w)],
   ['GET', /^\/api\/evidence$/, () => ({ app: 'hourfast', exportedAt: new Date().toISOString(), receiptKey: { alg: 'Ed25519', x: publicKey }, summary: summary(), firmRecord: { ...record.state, typeId: TYPE_ID }, receipts: q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.closedAt).map(receipt) })],
   ['POST', /^\/api\/wallet\/cashout$/, async (_, b) => { if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
     const { invoice_address } = await rpc('T', 'new_invoice', { amount: units(b.cents), currency: 'Fibt', payment_preimage: '0x' + randomBytes(32).toString('hex'), hash_algorithm: 'sha256', udt_type_script: UDT, expiry: '0x258', description: 'Hourfast test cash out' }); return { invoice: invoice_address }; }],
