@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import qrcode from 'qrcode-generator';
 import { api, ApiError, Shift, watchShift } from './api';
 
 export const GITHUB = 'https://github.com/timix648/hourfast';
@@ -104,7 +105,7 @@ export function Problem({ error, retry }: { error: Error | string; retry?: () =>
 
 /** A button that runs an async action, shows it is busy, and reports the error beside it. */
 export function Action({ onRun, children, kind = 'main', disabled, busyText }:
-  { onRun: () => Promise<unknown>; children: ReactNode; kind?: 'main' | 'ghost' | 'danger'; disabled?: boolean; busyText?: string }) {
+  { onRun: () => Promise<unknown>; children: ReactNode; kind?: 'main' | 'go' | 'ghost' | 'danger'; disabled?: boolean; busyText?: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const live = useRef(true);
@@ -163,4 +164,16 @@ export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
   return now;
+}
+
+/** A QR code drawn as SVG, so it needs no image permission from the site's content policy. */
+export function QR({ text, label }: { text: string; label: string }) {
+  const q = qrcode(0, 'L'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  return (
+    <svg className="qr" viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label={label} shapeRendering="crispEdges">
+      <rect x="-2" y="-2" width={n + 4} height={n + 4} fill="#fff" /><path d={d} fill="#161513" />
+    </svg>
+  );
 }
