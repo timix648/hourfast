@@ -179,6 +179,14 @@ The time rule now reads each hold's real expiry from the desk's channel instead 
 
 **Regression after this change (worker ada): 11 of 11 exact by the firm node's own payment records** (618, 103, 0, 0, 0, 206, 412, 103, 0, 618, 103 cents). Two cases first read wrong by balance, because other settlements and the refill loop moved the firm's balance during the check. The suite now judges by payment records and pauses the refill loop.
 
+## Hardening (15 December)
+
+- **Rate limits survive a restart.** Post, backup and "stop a service" limits are kept in the database. Tested on a copy of the live data: the 11th post from one address got 429, still 429 after a restart, while another address got 200.
+- **Settling a payment stuck in review.** `ops/review.mjs` lists them and settles one, through a route that answers only on the server itself and only with the operator token (both checked: an outside address and a missing token were refused). It acts only on what the nodes' records show. Tested on the one item in review (sh_198bb733, trip pay): hold Cancelled, payment to the worker Failed, firm payment Failed, so it can be marked returned. The live item is left as it is.
+- **Published history cannot change.** Each closed shift's line in the firm and worker records is now frozen when it closes. After settling the review item on the copy, the firm record was identical (88 shifts, same hash). `verify-evidence` on the live site after this change: all checks passed, 9 of 9 record versions match.
+- **Dependency warning removed.** The vulnerable `ws` copy inside `ethers` is replaced by our `ws` 8.23.2. Left: 4 low warnings from `elliptic`, which has no fixed version.
+- **Credential timeouts under load.** With the host busy, the hub once answered a wallet with "credential rejected". The wallet now restarts its client by itself when that happens, and the test phone retries. Not forced in a test yet: UNCONFIRMED that the browser restart recovers mid-shift.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

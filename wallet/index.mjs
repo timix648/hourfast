@@ -19,6 +19,11 @@ export function createWallet({ api = '', passkey = false } = {}) {
   const say = (s, m) => { status = s; subs.forEach(f => f(s, m)); };
   const call = (path, body, key) => again(async () => { const r = await fetch(api + '/api' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) } : { signal: AbortSignal.timeout(20000) }); const d = await r.json(); if (!r.ok) throw Error(d.message); return d; });
   const ready = async () => (await client.listChannels()).find(c => c.ready && !c.closed);
+  let healing = false;
+  async function heal() { if (healing) return; healing = true; say('starting', 'Reconnecting');
+    try { const l = lspRef, id = tenant; client = undefined; lspRef = undefined; if (l && id) await l.cleanup(id).catch(() => {});
+      for (let i = 1; i <= 6 && !client; i++) { await sleep(2000 * i); await connect().catch(e => console.warn('wallet reconnect', e.message)); } }
+    finally { healing = false; } }
   async function connect() {
     if (client) return; conf = await call('/wallet/config'); const at = new URL(api || location.origin, location.href), ws = new URL('/lsp/ws', at); ws.protocol = ws.protocol.replace('http', 'ws');
     // passkey: true asks for the phone's lock instead of keeping a password beside the keys. Existing wallets keep their method.
@@ -29,6 +34,9 @@ export function createWallet({ api = '', passkey = false } = {}) {
     const old = (await lsp.listTenants())[0]; // an existing wallet keeps the settings it was made with, so our updates cannot lock anyone out
     const t = await lsp.setup({ tenantId: old?.tenantId, fiberLsp: old?.fiberLsp ?? fiberLsp, registration: { register: p => call('/wallet/register', p) } });
     lspRef = lsp; tenant = t.tenantId; client = lsp.createClient(t.tenantId); client.on(FiberLspEvent.Error, e => console.warn('wallet', e.code || '', e.message));
+    // A busy LSP can time out its credential check and answer "rejected". The SDK then pauses this wallet and marks the
+    // credential for renewal. Restart the client after a short wait: setup() renews it with the same keys, and pay carries on.
+    client.on(FiberLspEvent.ConnectionChanged, e => { if (e.state === 'paused') heal(); });
   }
   async function open() {
     const cc = new ccc.ClientPublicTestnet({ url: CKB }), priv = '0x' + keep('ckb'), me = new ccc.SignerCkbPrivateKey(cc, priv), a = await me.getRecommendedAddressObj(), lock = { code_hash: a.script.codeHash, hash_type: a.script.hashType, args: a.script.args };

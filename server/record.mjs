@@ -2,8 +2,13 @@
 // Anyone can rebuild the log from /api/firms/:id/record and compare its hash with the cell. We cannot quietly drop a bad week.
 import { ccc } from '@ckb-ccc/core'; import { createHash } from 'node:crypto'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { wallet } from './wallet-key.mjs';
 const DIR = process.env.HOURFAST_NODES || '/var/lib/hourfast', FILE = DIR + '/firm-record.json', MIN_GAP = 120000;
-export const entry = s => ({ shift: s.id, state: s.state, startsAt: s.startsAt, setAside: !!s.setAsideAt, closedAt: s.closedAt,
+// A closed shift's line is frozen when it closes (s.rec), so a later fix by the operator adds events but never edits published history.
+export const entry = s => s.rec ?? liveEntry(s);
+export const liveEntry = s => ({ shift: s.id, state: s.state, startsAt: s.startsAt, setAside: !!s.setAsideAt, closedAt: s.closedAt,
   blocksPaid: s.blocks.filter(b => b.state === 'CLAIMED').length, blocksReturned: s.blocks.filter(b => b.state === 'RETURNED').length, tripPaid: s.trip?.state === 'CLAIMED', ...(s.notLetIn ? { notLetIn: true } : {}), ...(s.lateUnfunded ? { lateUnfunded: true } : {}) }); // flags only when true, so older entries hash the same
+export const workerEntry = s => s.wrec ?? liveWorkerEntry(s);
+export const liveWorkerEntry = s => ({ shift: s.id, firm: s.firm.id, state: s.state, closedAt: s.closedAt, blocksPaid: s.blocks.filter(b => b.state === 'CLAIMED').length, tripPaid: s.trip?.state === 'CLAIMED', paidCents: [...s.blocks, s.trip].filter(b => b?.state === 'CLAIMED').reduce((a, b) => a + b.payCents, 0) });
+export const freeze = s => { s.rec ??= liveEntry(s); s.wrec ??= liveWorkerEntry(s); };
 export const chain = es => es.reduce((h, e) => createHash('sha256').update(h + JSON.stringify(e)).digest('hex'), '0'.repeat(64)); // same rule as wallet/check.mjs
 export const counts = es => ({ shifts: es.length, setAside: es.filter(e => e.setAside).length, cancelledLate: es.filter(e => e.state === 'CANCELLED_LATE').length, noShows: es.filter(e => e.state === 'NO_SHOW').length });
 export class Record {

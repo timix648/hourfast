@@ -1,6 +1,6 @@
 // Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
 import http from 'node:http'; import { execFileSync } from 'node:child_process'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
-import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts } from './record.mjs'; import { receipt, publicKey, attest } from './receipts.mjs'; import { chain } from './record.mjs'; import { rpc, units, UDT } from './nodes.mjs';
+import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts, workerEntry, freeze } from './record.mjs'; import { receipt, publicKey, attest } from './receipts.mjs'; import { chain } from './record.mjs'; import { rpc, units, UDT, invoice, payment } from './nodes.mjs'; import { readFileSync as readSecret } from 'node:fs';
 const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/var/lib/hourfast/hourfast.db';
 const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT); CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY, box TEXT, at INT)');
 const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200'), everything: db.prepare('SELECT body FROM shifts'), byHash: db.prepare('SELECT body FROM shifts WHERE body LIKE ? LIMIT 1') };
@@ -9,6 +9,8 @@ const store = { get(id) { if (!live.has(id)) { const r = q.get.get(id); if (!r) 
 const clients = new Set(), sha = x => createHash('sha256').update(x).digest('hex');
 const say = (s, kind, text, extra = {}) => { const e = { seq: s.events.length + 1, shiftId: s.id, kind, text, at: new Date().toISOString(), ...extra }; s.events.push(e); store.save(s); for (const c of clients) if (!c.shift || c.shift === s.id) c.res.write(`id: ${e.seq}\nevent: update\ndata: ${JSON.stringify(e)}\n\n`); };
 const engine = new Engine(store, say);
+// Freeze the record line of every shift that closed before lines were frozen. Their states have not changed since, so this matches what is on CKB.
+for (const r of q.everything.all()) { const x = JSON.parse(r.body); if (x.closedAt && (!x.rec || !x.wrec)) { freeze(x); q.put.run(x.id, x.closed ? 1 : 0, JSON.stringify(x)); } }
 class Bad extends Error { constructor(code, error, message) { super(message); this.code = code; this.error = error; } }
 const pub = b => ({ i: b.i, payCents: b.payCents, hash: b.hash, state: b.state, hasInvoice: !!b.workerInvoice });
 const view = s => { const sum = f => s.blocks.filter(f).reduce((a, b) => a + b.payCents, 0);
@@ -23,10 +25,10 @@ const text = (v, n) => String(v ?? '').trim().slice(0, n), int = (v, lo, hi) => 
 const onboard = new Onboard(db, Bad), TYPE_ID = '0x00000000000000000000000000000000000000000000000000545950455f4944';
 const record = new Record(() => q.everything.all().map(r => JSON.parse(r.body)));
 if (process.env.PUBLISH_RECORD === '1') setInterval(() => record.tick(), 15000); // only the live service writes the firm record; test copies never do
-let lastBreak = 0, lastWhat = null; // judges may stop our own services on purpose, at most once a minute
+let lastBreak = 0, lastWhat = null; // loaded from the database below, so a restart does not reopen the window // judges may stop our own services on purpose, at most once a minute
 function breakIt(what) {
   if (!['desk', 'backend'].includes(what)) throw new Bad(400, 'bad_input', 'You can stop the desk or the backend.');
-  if (Date.now() - lastBreak < 60000) throw new Bad(429, 'wait', 'Something was just stopped. Try again in a minute.'); lastBreak = Date.now(); lastWhat = what;
+  lastBreak = Math.max(lastBreak, lastStop()?.at ?? 0); if (Date.now() - lastBreak < 60000) throw new Bad(429, 'wait', 'Something was just stopped. Try again in a minute.'); lastBreak = Date.now(); lastWhat = what; hit('break', what); 
   if (what === 'backend') { setTimeout(() => process.kill(process.pid, 'SIGKILL'), 300); return { ok: true, stopped: 'backend', note: 'The backend stops now and restarts in about 3 seconds.' }; }
   const pid = execFileSync('pgrep', ['-u', 'hourfast', '-f', '-x', '/opt/hourfast/bin/fnn -c /var/lib/hourfast/D/config.yml -d /var/lib/hourfast/D'], { encoding: 'utf8' }).trim().split('\n')[0];
   process.kill(Number(pid), 'SIGKILL'); return { ok: true, stopped: 'desk', note: 'The desk node was killed. It restarts in about 5 seconds.' };
@@ -34,7 +36,7 @@ function breakIt(what) {
 // A worker's history from closed shifts they accepted with their wallet's lock. Same hash chain as the firm record.
 function workerRecord(w) {
   const mine = q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.worker?.lock === w && s.closedAt).sort((a, b) => a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id));
-  const entries = mine.map(s => ({ shift: s.id, firm: s.firm.id, state: s.state, closedAt: s.closedAt, blocksPaid: s.blocks.filter(b => b.state === 'CLAIMED').length, tripPaid: s.trip?.state === 'CLAIMED', paidCents: [...s.blocks, s.trip].filter(b => b?.state === 'CLAIMED').reduce((a, b) => a + b.payCents, 0) }));
+  const entries = mine.map(workerEntry);
   const counts = { shifts: entries.length, worked: entries.filter(e => e.blocksPaid > 0).length, noShows: entries.filter(e => e.state === 'NO_SHOW').length, cancelledLateOnThem: entries.filter(e => e.state === 'CANCELLED_LATE').length, paidCents: entries.reduce((a, e) => a + e.paidCents, 0) };
   return { worker: w, entries, counts, statement: attest({ worker: w, head: chain(entries), ...counts, at: new Date().toISOString() }), receiptKey: publicKey };
 }
@@ -51,15 +53,48 @@ function summary() {
       beforePayWasSetAside: l.filter(s => s.lateUnfunded).length, review: l.filter(s => s.trip.state === 'REVIEW').length, stillOpen: l.filter(s => !s.closedAt).length }))(all.filter(s => s.state === 'CANCELLED_LATE')),
     secondsToSetAsideMedian: median(aside) === null ? null : median(aside) / 1000, secondsPayWaitedMedian: median(wait) === null ? null : median(wait) / 1000, secondsPayWaitedLongest: wait.length ? Math.max(...wait) / 1000 : null, since: all.at(-1)?.createdAt ?? null }; }
 // Abuse limits for the public demo: anyone can post shifts, and every set-aside locks some of the demo firm's test money.
-const LOCK_CAP = Number(process.env.FIRM_LOCK_CAP || 8000), posts = new Map(), PER_HOUR = 10, PER_DAY = 40;
-function limitPosts(ip) { if (ip === 'local') return; const now = Date.now(), a = (posts.get(ip) || []).filter(t => now - t < 864e5);
-  if (a.filter(t => now - t < 36e5).length >= PER_HOUR || a.length >= PER_DAY) throw new Bad(429, 'limit', 'You have posted a lot of test shifts. Please wait a while.'); a.push(now); posts.set(ip, a); }
+// Limits are kept in the database, so stopping the backend (which judges may do on purpose) does not reset them.
+db.exec('CREATE TABLE IF NOT EXISTS hits(kind TEXT, who TEXT, at INT); CREATE INDEX IF NOT EXISTS hits_k ON hits(kind, who, at)');
+const hitCount = db.prepare('SELECT count(*) n FROM hits WHERE kind = ? AND who = ? AND at > ?'), hitAdd = db.prepare('INSERT INTO hits VALUES(?, ?, ?)'), hitPrune = db.prepare('DELETE FROM hits WHERE at < ?');
+const hits = (kind, who, ms) => hitCount.get(kind, who, Date.now() - ms).n, hit = (kind, who) => hitAdd.run(kind, who, Date.now());
+setInterval(() => hitPrune.run(Date.now() - 2 * 864e5), 36e5).unref();
+const lastStop = () => db.prepare("SELECT who, at FROM hits WHERE kind = 'break' ORDER BY at DESC LIMIT 1").get();
+{ const l = lastStop(); if (l) { lastBreak = l.at; lastWhat = l.who; } }
+const LOCK_CAP = Number(process.env.FIRM_LOCK_CAP || 8000), PER_HOUR = 10, PER_DAY = 40;
+function limitPosts(ip) { if (ip === 'local') return;
+  if (hits('post', ip, 36e5) >= PER_HOUR || hits('post', ip, 864e5) >= PER_DAY) throw new Bad(429, 'limit', 'You have posted a lot of test shifts. Please wait a while.'); hit('post', ip); }
 const lockedCents = () => store.active().map(id => store.get(id)).filter(s => ['SETTING_ASIDE', 'SET_ASIDE', 'IN_PROGRESS', 'CANCELLED_LATE'].includes(s.state))
   .reduce((a, s) => a + items(s).filter(b => !['CLAIMED', 'RETURNED', 'PROPOSED'].includes(b.state) || s.state === 'SETTING_ASIDE').reduce((x, b) => x + b.payCents + b.feeCents, 0), 0);
 // Lost-phone backups: a sealed box under a name derived from the worker's recovery code. We cannot open or link it.
-const saves = new Map(), putBackup = db.prepare('INSERT INTO backups(id, box, at) VALUES(?, ?, ?) ON CONFLICT(id) DO UPDATE SET box = excluded.box, at = excluded.at'), getBackup = db.prepare('SELECT box, at FROM backups WHERE id = ?'), countBackups = db.prepare('SELECT count(*) n FROM backups');
-function limitSaves(ip) { if (ip === 'local') return; const now = Date.now(), a = (saves.get(ip) || []).filter(t => now - t < 36e5); if (a.length >= 120) throw new Bad(429, 'limit', 'Too many backups. Please wait a while.'); a.push(now); saves.set(ip, a); }
+const putBackup = db.prepare('INSERT INTO backups(id, box, at) VALUES(?, ?, ?) ON CONFLICT(id) DO UPDATE SET box = excluded.box, at = excluded.at'), getBackup = db.prepare('SELECT box, at FROM backups WHERE id = ?'), countBackups = db.prepare('SELECT count(*) n FROM backups');
+function limitSaves(ip) { if (ip === 'local') return; if (hits('backup', ip, 36e5) >= 120) throw new Bad(429, 'limit', 'Too many backups. Please wait a while.'); hit('backup', ip); }
+// Settling a payment stuck in REVIEW. Only from this server (nginx always sets x-real-ip, so 'local' cannot come from outside)
+// and only with the operator token. It acts only when the nodes' own records make the answer clear, and logs what it did.
+async function resolveReview(id, n, action, ip, key) {
+  const tok = readSecret('/var/lib/hourfast/secrets/operator.token', 'utf8').trim();
+  if (ip !== 'local' || !key || key.length !== tok.length || !timingSafeEqual(Buffer.from(key), Buffer.from(tok))) throw new Bad(403, 'forbidden', 'Not allowed.');
+  const s = get(id), b = items(s)[n]; if (!b || b.state !== 'REVIEW') throw new Bad(409, 'wrong_state', 'That item is not in review.');
+  const hold = await invoice('D', b.hash), toWorker = await payment('D', b.hash), fromFirm = s.payer === 'own' ? null : await payment('E', b.hash);
+  const facts = { hold: hold?.status ?? 'none', toWorker: toWorker?.status ?? 'none', fromFirm: s.payer === 'own' ? 'outside wallet' : fromFirm?.status ?? 'none' };
+  const what = b.trip ? 'Trip pay' : `Block ${b.i + 1}`;
+  if (toWorker?.status === 'Success') { // the worker was paid: collect from the firm if the hold is still there
+    if (hold?.status !== 'Received' && hold?.status !== 'Paid') return { done: false, facts, why: 'The worker was paid but the firm hold is gone. Needs a person.' };
+    s.closed = false; engine.set(s, b, 'PAID_WORKER', `${what}: checked by the operator, the worker was paid.`); engine.one(s.id); return { done: 'PAID_WORKER', facts };
+  }
+  if (toWorker?.status === 'Inflight') return { done: false, facts, why: 'A payment to the worker is still in flight. Wait.' };
+  if (action === 'return') { // give the money back to the firm; the worker was not paid
+    if (hold && !['Cancelled', 'Paid'].includes(hold.status)) await rpc('D', 'cancel_invoice', { payment_hash: b.hash });
+    if (hold?.status === 'Paid') return { done: false, facts, why: 'The hold was already settled.' };
+    engine.set(s, b, 'RETURNED', `${what}: checked by the operator and sent back to the firm. The worker was not paid.`); return { done: 'RETURNED', facts };
+  }
+  if (action === 'retry') { // pay the worker again on a fresh invoice from their phone
+    if (hold?.status !== 'Received') return { done: false, facts, why: 'The firm hold is not there any more, so there is nothing to pay from.' };
+    b.workerInvoice = undefined; b.tries = 0; b.why = undefined; s.closed = false; engine.set(s, b, 'DUE', `${what}: checked by the operator, paying again when the phone is back.`); return { done: 'DUE', facts };
+  }
+  return { done: false, facts, why: 'Choose return or retry.' };
+}
 const routes = [
+  ['POST', /^\/api\/admin\/review\/(\w+)\/(\d)$/, ([i, n], b, k, ip) => resolveReview(i, +n, b.action, ip, k)],
   ['POST', /^\/api\/wallet\/backup$/, (_, b, _k, ip) => { limitSaves(ip); if (!/^[0-9a-f]{64}$/.test(b.id || '') || typeof b.box !== 'string' || b.box.length > 16000 || !/^[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+$/.test(b.box)) throw new Bad(400, 'bad_input', 'Not a backup.');
     if (!getBackup.get(b.id) && countBackups.get().n >= 20000) throw new Bad(503, 'full', 'Backups are full right now. Your code still rebuilds your pay secrets.');
     putBackup.run(b.id, b.box, Date.now()); return { saved: true }; }],
@@ -131,5 +166,5 @@ const server = http.createServer(async (rq, r) => {
 });
 server.keepAliveTimeout = 75000; server.headersTimeout = 80000; // longer than the web server in front of us
 server.listen(PORT, '127.0.0.1', () => console.log('Hourfast API on', PORT));
-setInterval(() => engine.tick(), 1000);
+if (!process.env.NO_ENGINE) setInterval(() => engine.tick(), 1000); // NO_ENGINE=1 for a copy of the live database: never two engines on the same nodes
 if (process.env.ACCEPT_WALLETS) { let on = false; setInterval(async () => { if (on) return; on = true; await onboard.accept().catch(e => console.error('accept', e.message)); on = false; }, 1500); }

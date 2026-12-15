@@ -1,5 +1,5 @@
 // The only code that moves money. Every step asks the nodes what is true, so it can stop and restart anywhere.
-import { rpc, invoice, payment, units, ms, lspKey, UDT } from './nodes.mjs';
+import { rpc, invoice, payment, units, ms, lspKey, UDT } from './nodes.mjs'; import { freeze } from './record.mjs';
 const H = 3600000, HOLD_LIFE = 63 * H, MIN_LEFT = 36 * H + 21 * 60000; // see docs/BUILD.md, "Numbers that must not drift"
 export const items = s => [...s.blocks, s.trip]; // trip pay is its own hold: paid only on a late cancel
 // 'rolling': the firm locks trip pay and the first block, then each next block while the one before it runs. Less cash tied up.
@@ -111,7 +111,7 @@ export class Engine {
   settleState(s) {
     if (s.state === 'IN_PROGRESS' && items(s).every(b => ['CLAIMED', 'RETURNED', 'REVIEW'].includes(b.state))) { s.state = 'DONE'; this.say(s, 'shift_done', 'Shift finished.'); }
     s.closed = ['DONE', 'NO_SHOW', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) && items(s).every(b => ['CLAIMED', 'RETURNED', 'REVIEW'].includes(b.state) || (b.state === 'PROPOSED' && !b.lockedAt));
-    if (s.closed && !s.closedAt) s.closedAt = new Date().toISOString();
+    if (s.closed && !s.closedAt) { s.closedAt = new Date().toISOString(); freeze(s); } // the record line is fixed from here on
     this.store.save(s);
   }
 }
