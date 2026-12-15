@@ -5,5 +5,5 @@ mkdir -p /opt/hourfast
 rsync -a server wallet ops /opt/hourfast/
 chown -R root:root /opt/hourfast; chmod -R go=rX /opt/hourfast
 (cd wallet && node build.mjs /var/www/hourfast/wallet)
-cp ops/wallet-test.html /var/www/hourfast/
+cp ops/wallet-test.html ops/judge.html /var/www/hourfast/
 systemctl restart hourfast-api

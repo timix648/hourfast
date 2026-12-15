@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hourfast: try it yourself</title>
+<style>
+  :root { --ink:#16201b; --soft:#5d6a63; --line:#d9ded9; --green:#155e3b; --amber:#8a5a00; --paper:#fbfaf6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+  header { padding:28px 24px 8px; max-width:1180px; margin:auto; }
+  h1 { font:600 clamp(1.6rem,3vw,2.3rem)/1.15 Georgia, "Times New Roman", serif; margin:0 0 8px; }
+  header p { margin:0; color:var(--soft); max-width:60ch; }
+  main { display:grid; grid-template-columns:1.25fr 1fr; gap:28px; max-width:1180px; margin:auto; padding:20px 24px 48px; }
+  @media (max-width:880px) { main { grid-template-columns:1fr; } }
+  h2 { font:600 1.15rem Georgia, serif; margin:0 0 6px; }
+  .who { font-size:.85rem; color:var(--soft); margin-bottom:14px; }
+  .phone { border:1px solid var(--line); border-radius:28px; padding:22px 20px; background:#fff; min-height:520px; position:relative; }
+  .phone.off { background:#e9ece9; }
+  .phone.off .screen { opacity:.25; }
+  .offnote { display:none; position:absolute; inset:auto 20px 24px 20px; text-align:center; color:var(--soft); }
+  .phone.off .offnote { display:block; }
+  .big { font:600 1.7rem/1.2 Georgia, serif; margin:6px 0 4px; }
+  .sub { color:var(--soft); min-height:1.5em; }
+  button { font:inherit; font-weight:600; border:0; border-radius:10px; padding:11px 15px; margin:4px 6px 4px 0; cursor:pointer; background:var(--green); color:#fff; }
+  button.quiet { background:transparent; color:var(--green); border:1px solid var(--green); }
+  button.warn { background:var(--amber); }
+  button:disabled { opacity:.35; cursor:default; }
+  .row { margin:10px 0 18px; }
+  .money { display:flex; gap:28px; margin:14px 0; flex-wrap:wrap; }
+  .money div span { display:block; font:600 1.35rem Georgia, serif; }
+  .money div { color:var(--soft); font-size:.85rem; }
+  ol#log { list-style:none; padding:0; margin:12px 0 0; max-height:300px; overflow:auto; border-top:1px solid var(--line); }
+  ol#log li { padding:6px 0; border-bottom:1px solid var(--line); font-size:.92rem; }
+  ol#log time { color:var(--soft); margin-right:10px; font-variant-numeric:tabular-nums; }
+  .check { margin-top:14px; font-size:.92rem; }
+  .ok { color:var(--green); } .no { color:#a32020; }
+  footer { max-width:1180px; margin:auto; padding:0 24px 40px; color:var(--soft); font-size:.9rem; }
+  a { color:var(--green); }
+  .sr { position:absolute; left:-9999px; }
+</style>
+<header>
+  <h1>Your pay is set aside before you leave home.</h1>
+  <p>Play both sides on one screen: the firm on the left, the worker's phone on the right. Everything below is real Fiber testnet money with no value. The worker's keys are made in this browser and never leave it.</p>
+</header>
+<main>
+  <section aria-labelledby="firm-h">
+    <h2 id="firm-h">The firm</h2>
+    <div class="who">Demo Catering. Runs our test node and pays a 3% fee.</div>
+    <div class="row">
+      <button id="post" disabled>Post a shift: 2 blocks of $2, $1 trip pay</button>
+      <button id="aside" disabled>Set the pay aside</button>
+    </div>
+    <div class="row" id="choices" aria-label="What happens next">
+      <button id="clock" disabled title="The worker types the door code">Worker arrives</button>
+      <button id="late" class="warn" disabled>Cancel late</button>
+      <button id="end" class="quiet" disabled>End the shift early</button>
+    </div>
+    <div class="money" aria-live="polite">
+      <div><span id="m-aside">$0.00</span>set aside</div>
+      <div><span id="m-paid">$0.00</span>paid to the worker</div>
+      <div><span id="m-back">$0.00</span>back to the firm</div>
+    </div>
+    <h2>What happened</h2>
+    <ol id="log" aria-live="polite"></ol>
+    <div class="row" style="margin-top:22px">
+      <h2>Try to break it</h2>
+      <div class="who">These really stop our services. Once a minute at most.</div>
+      <button id="kill-desk" class="quiet">Kill the payment desk</button>
+      <button id="kill-api" class="quiet">Kill the backend</button>
+    </div>
+    <div class="check" id="proof"></div>
+  </section>
+  <section aria-labelledby="phone-h">
+    <h2 id="phone-h">The worker's phone</h2>
+    <div class="who">A wallet made just for you. Blocks last 30 seconds here.</div>
+    <div class="phone" id="phone">
+      <div class="screen">
+        <div class="sub" id="p-status">Opening your wallet</div>
+        <div class="big" id="p-big">Getting ready</div>
+        <div class="sub" id="p-sub">The first time takes about two minutes. You can read below while you wait.</div>
+        <div class="money"><div><span id="p-bal">$0.00</span>in your wallet</div></div>
+        <div class="row"><button id="accept" disabled>Accept the shift</button></div>
+        <div class="row"><button id="power" class="quiet" disabled>Switch the phone off</button></div>
+        <div class="check" id="firmcheck"></div>
+      </div>
+      <div class="offnote">Phone off. Pay that is sent now waits for it.</div>
+    </div>
+  </section>
+</main>
+<footer>
+  Check our work without trusting us: <a href="/api/evidence">all receipts</a> and <code>node ops/verify-evidence.mjs</code> in the repository. Test money only.
+</footer>
+<script type="module">
+import { createWallet } from '/wallet/wallet.js';
+const $ = id => document.getElementById(id), usd = c => '$' + (c / 100).toFixed(2), sleep = ms => new Promise(r => setTimeout(r, ms));
+const w = window.wallet = createWallet(); let S = JSON.parse(sessionStorage.judge || '{}'), shift = null, phoneOn = true, seen = 0;
+const save = () => sessionStorage.judge = JSON.stringify(S);
+const api = async (path, body, key) => { for (let i = 0; ; i++) try { const r = await fetch('/api' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}) }, body: JSON.stringify(body) } : {}); const d = await r.json(); if (!r.ok) throw Object.assign(Error(d.message), { soft: true }); return d; } catch (e) { if (e.soft || i > 6) throw e; await sleep(1500); } };
+const say = (big, sub = '') => { $('p-big').textContent = big; $('p-sub').textContent = sub; };
+const log = (t, at = new Date()) => { const li = document.createElement('li'); li.innerHTML = `<time>${new Date(at).toTimeString().slice(0, 8)}</time>`; li.append(t); $('log').prepend(li); };
+w.onStatus((s, m) => { $('p-status').textContent = s === 'online' ? 'Wallet ready' : (m || s); });
+const enable = (ids, on = true) => ids.forEach(id => $(id).disabled = !on);
+async function refresh() {
+  if (!S.id) { enable(['post'], !!S.ready); return; } const { shift: s } = await api('/shifts/' + S.id); shift = s;
+  for (const e of s.events.slice(seen)) log(e.text, e.at); seen = s.events.length;
+  $('m-aside').textContent = usd(s.totals.setAsideCents); $('m-paid').textContent = usd(s.totals.paidCents); $('m-back').textContent = usd(s.totals.returnedCents);
+  enable(['aside'], s.state === 'ACCEPTED'); enable(['clock', 'late'], s.state === 'SET_ASIDE'); enable(['end'], s.state === 'IN_PROGRESS');
+  enable(['accept'], s.state === 'PROPOSED' && !!S.ready); enable(['post'], !!S.ready && (['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(s.state)));
+  const owe = [...s.blocks, s.trip].some(b => ['DUE', 'PAYING'].includes(b.state)), done = [...s.blocks, s.trip].every(b => ['CLAIMED', 'RETURNED', 'REVIEW', 'PROPOSED'].includes(b.state));
+  if (!phoneOn) return say('', '');
+  if (s.state === 'PROPOSED') say(usd(s.blocks.length * s.payPerBlockCents) + ' for this shift', 'Nothing is set aside yet.');
+  else if (s.state === 'ACCEPTED') say('Accepted', "Waiting for the firm to set your pay aside. Don't travel yet.");
+  else if (s.state === 'SET_ASIDE') say(usd(s.blocks.length * s.payPerBlockCents) + ' set aside', `If they cancel late, ${usd(s.trip.payCents)} is yours for the trip.`);
+  else if (s.state === 'IN_PROGRESS') say(`Block ${Math.min(s.blocks.filter(b => b.state !== 'SET_ASIDE').length, s.blocks.length)} of ${s.blocks.length}`, s.blocks.some(b => b.state === 'STARTED' && !b.hasInvoice) ? 'Getting your pay ready. Keep this open.' : 'You can put the phone away. Try switching it off.');
+  else if (s.state === 'CANCELLED_LATE') say(done ? `They cancelled. ${usd(s.trip.payCents)}, for the trip.` : 'They cancelled late', done ? 'Paid to your wallet.' : 'Your trip pay is on its way.');
+  else if (s.state === 'CANCELLED_EARLY') say('They cancelled in time', 'Nothing is owed.');
+  else if (s.state === 'DONE') say(owe ? 'Your pay is on its way' : `Finished. ${usd(s.totals.paidCents)} paid.`, '');
+  if (done && !S.receipted && ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW'].includes(s.state)) { S.receipted = true; save(); showReceipt(); }
+  $('p-bal').textContent = usd(await w.balanceCents());
+}
+async function showReceipt() {
+  const r = await api(`/shifts/${S.id}/receipt`), key = await api('/receipts/key'); const out = [];
+  const pub = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: key.x }, { name: 'Ed25519' }, false, ['verify']);
+  const { signature, items, ...body } = r, flat = { ...body, items: JSON.stringify(items) }, canon = JSON.stringify(flat, Object.keys(flat).sort());
+  const sigOk = await crypto.subtle.verify('Ed25519', pub, Uint8Array.from(atob(signature.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), new TextEncoder().encode(canon)).catch(() => false);
+  out.push(`<b>Receipt checked in this browser.</b> Our signature: <span class="${sigOk ? 'ok' : 'no'}">${sigOk ? 'valid' : 'not valid'}</span>.`);
+  for (const x of items.filter(x => x.state === 'CLAIMED')) {
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', Uint8Array.from(x.preimage.slice(2).match(/../g), b => parseInt(b, 16))))].map(b => b.toString(16).padStart(2, '0')).join('');
+    out.push(`${x.kind === 'trip' ? 'Trip pay' : 'Block ' + (x.i + 1)} ${usd(x.cents)}: the phone's secret matches the payment, <span class="${'0x' + h === x.hash ? 'ok' : 'no'}">${'0x' + h === x.hash ? 'proven paid' : 'does not match'}</span>.`);
+  }
+  $('proof').innerHTML = out.join('<br>');
+}
+$('post').onclick = async () => { enable(['post'], false); $('log').innerHTML = ''; seen = 0; $('proof').innerHTML = '';
+  const a = await api('/shifts', { firmName: 'Demo Catering', title: 'Waiter', blocks: 2, payPerBlockCents: 200, tripPayCents: 100, demoBlockSeconds: 30, cutoffMinutes: 120, startsAt: new Date(Date.now() + 60 * 60000).toISOString() });
+  S = { ...S, id: a.shift.id, f: a.firmKey, door: a.doorCode, receipted: false }; save(); refresh(); };
+$('accept').onclick = async () => { enable(['accept'], false); const hashes = await w.makeHashes(S.id, 3), x = await api(`/shifts/${S.id}/accept`, { workerName: 'You', hashes }); S.w = x.workerKey; save(); w.startReceiving(S.id, S.w); refresh(); };
+$('aside').onclick = async () => { enable(['aside'], false); await api(`/shifts/${S.id}/set-aside`, {}, S.f); refresh(); };
+$('clock').onclick = async () => { await api(`/shifts/${S.id}/clock-in`, { doorCode: S.door }, S.w); refresh(); };
+$('late').onclick = async () => { await api(`/shifts/${S.id}/cancel`, {}, S.f); refresh(); };
+$('end').onclick = async () => { await api(`/shifts/${S.id}/end-early`, {}, S.f); refresh(); };
+$('power').onclick = () => { phoneOn = !phoneOn; $('phone').classList.toggle('off', !phoneOn); $('power').textContent = phoneOn ? 'Switch the phone off' : 'Switch the phone on';
+  if (phoneOn) { w.startReceiving(S.id, S.w); log('Phone switched on.'); } else { w.stop(); log('Phone switched off. It cannot sign or receive.'); } refresh(); };
+for (const [id, what] of [['kill-desk', 'desk'], ['kill-api', 'backend']]) $(id).onclick = async () => { try { const r = await api('/demo/break', { what }); log(r.note); } catch (e) { log(e.message); } };
+const firmCheck = async () => { try { const c = await w.checkFirm('firm_demo'); $('firmcheck').innerHTML = c.ok ? `<span class="ok">Firm record checked on CKB:</span> ${c.onChain.shifts} shifts, ${c.onChain.cancelledLate} cancelled late.` : `Firm record: ${c.why}`; } catch { } };
+(async () => {
+  firmCheck(); setInterval(() => refresh().catch(() => {}), 1500);
+  for (let i = 0; ; i++) try { await w.join(); break; } catch (e) { $('p-status').textContent = 'Retrying: ' + e.message; if (i > 5) return say('This did not work', e.message); await sleep(4000); }
+  S.ready = true; save(); enable(['power']); if (S.id && S.w) w.startReceiving(S.id, S.w);
+  say('Your wallet is ready', 'Now post a shift as the firm, on the left.'); $('p-bal').textContent = usd(await w.balanceCents()); refresh();
+})();
+</script>
+</html>
