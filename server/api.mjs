@@ -93,7 +93,7 @@ const routes = [
     if (x.workerInvoice === b.invoice) return { shift: view(s) }; if (!['SET_ASIDE', 'STARTED', 'DUE'].includes(x.state)) throw new Bad(409, 'wrong_state', 'This block does not need an invoice now.');
     const { invoice: v } = await rpc('D', 'parse_invoice', { invoice: text(b.invoice, 4000) }).catch(() => { throw new Bad(400, 'bad_invoice', 'That is not a valid invoice.'); }), at = t => v.data.attrs.map(o => o[t]).find(y => y !== undefined);
     if (v.data.payment_hash !== x.hash || BigInt(v.amount ?? 0) !== BigInt(units(x.payCents)) || v.currency !== 'Fibt' || !at('udt_script')?.includes(UDT.args.slice(2))) throw new Bad(400, 'bad_invoice', 'That invoice does not match this block.');
-    x.workerInvoice = b.invoice; store.save(s); engine.one(s.id); return { shift: view(s) }; }],
+    x.workerInvoice = b.invoice; say(s, 'invoice_ready', x.trip ? 'Trip pay is ready on the phone.' : `Block ${x.i + 1} pay is ready on the phone.`, x.trip ? {} : { block: x.i }); engine.one(s.id); return { shift: view(s) }; }], // the event lets screens say "you can put your phone away" at once
   ['POST', /^\/api\/shifts\/(\w+)\/arrived$/, ([i], _, k) => { const s = get(i); who(s, 'worker', k); need(s, 'SET_ASIDE');
     if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 3600000) throw new Bad(409, 'too_early', 'You can say you have arrived from an hour before the start.');
     if (!s.arrivedAt) { s.arrivedAt = Date.now(); say(s, 'arrived', 'The worker says they are at the door.'); } return { shift: view(s) }; }],

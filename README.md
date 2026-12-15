@@ -20,6 +20,8 @@ Open **https://hourfast.144-91-116-230.sslip.io/judge.html** in Chrome or Edge. 
 
 Then try to break it: **Kill the payment desk** and **Kill the backend** really stop our services.
 
+**The app itself**, as a firm and a worker would use it: open **https://hourfast.144-91-116-230.sslip.io/break** and use a second phone as the worker. It walks you through a late cancel, a phone switched off, a worker kept out at the door and stopping our services. A firm posts real shifts at `/firm/new`, and `/proof` lists every run, failures included.
+
 Check our numbers without trusting us, from a fresh clone:
 
 ```sh
@@ -98,6 +100,7 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 | What to check | How | Time |
 |---|---|---|
 | See it work | The judge page above | About 5 minutes |
+| Use the app on two phones | [/break](https://hourfast.144-91-116-230.sslip.io/break) | About 5 minutes |
 | Check our numbers | `node ops/verify-evidence.mjs` from a fresh clone | 10 seconds |
 | A saved copy of the evidence | [docs/evidence/](docs/evidence/) | |
 | Every test and its result | [docs/PAYMENT-TEST.md](docs/PAYMENT-TEST.md) | |
@@ -168,6 +171,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 |---|---|
 | `server/` | Backend, payment engine, firm record, receipts, onboarding |
 | `wallet/` | The worker's wallet for the browser, the firm-record check, the phone lock |
+| `web/` | The screens: home, post a shift, the firm's and the worker's shift, proof, try to break it |
 | `mock/` | A mock backend with the same routes, for building screens |
 | `ops/` | Deploy, services, web server settings, judge page, checker, watch |
 | `docs/` | Build plan, test results, interviews, evidence, images |

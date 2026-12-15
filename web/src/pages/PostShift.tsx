@@ -1,0 +1,131 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api, saved } from '../api';
+import { Action, Copy, Page } from '../ui';
+import { feeFor, lockFor, money, SET_ASIDE_HOURS } from '../words';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const localInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const toCents = (v: string) => Math.round(Number(v) * 100);
+
+const FEE_PERCENT = 3;
+
+export default function PostShift() {
+  const soon = new Date(Date.now() + 3 * 3600e3); soon.setMinutes(0, 0, 0);
+  const [f, setF] = useState({
+    firmName: saved.firmName(), title: 'Waiter', place: '', startsAt: localInput(soon),
+    blocks: 3, blockMinutes: 90, pay: '24', trip: '6', cutoffHours: '2', demo: false, demoSeconds: '60',
+  });
+  const [touchedTrip, setTouchedTrip] = useState(false);
+  const [posted, setPosted] = useState<{ id: string; url: string } | null>(null);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const v = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
+    setF(o => {
+      const n = { ...o, [k]: v } as typeof f;
+      // A demo shift must start within 2 hours, so move the start close when demo is switched on.
+      if (k === 'demo' && v && Date.parse(o.startsAt) - Date.now() > 2 * 3600e3) n.startsAt = localInput(new Date(Date.now() + 30 * 60e3));
+      // Suggest a quarter of a block for the trip pay until the firm picks its own.
+      if (k === 'pay' && !touchedTrip) n.trip = String(Math.max(1, Math.round(Number(v) / 4)));
+      return n;
+    });
+    if (k === 'trip') setTouchedTrip(true);
+  };
+
+  const pay = toCents(f.pay), trip = toCents(f.trip), wages = pay * f.blocks;
+  const problems = useMemo(() => {
+    const p: string[] = [];
+    if (!f.firmName.trim()) p.push('Add your firm\'s name.');
+    if (!f.title.trim()) p.push('Add a job title.');
+    if (!(pay >= 100 && pay <= 10000)) p.push('Pay per block must be from $1 to $100.');
+    if (!(trip >= 100 && trip <= pay)) p.push('Trip pay must be from $1 up to the pay for one block.');
+    if (!f.startsAt || isNaN(Date.parse(f.startsAt))) p.push('Pick a start time.');
+    else if (Date.parse(f.startsAt) < Date.now() - 60e3) p.push('The start time has passed.');
+    if (f.demo && !(Number(f.demoSeconds) >= 5 && Number(f.demoSeconds) <= 600)) p.push('Demo blocks must last 5 to 600 seconds.');
+    if (f.demo && Date.parse(f.startsAt) - Date.now() > 2 * 3600e3) p.push('A demo shift must start within 2 hours.');
+    if (!f.demo && f.blocks * f.blockMinutes > 480) p.push('A shift is at most 8 hours.');
+    return p;
+  }, [f, pay, trip]);
+
+  if (posted) {
+    const text = `${f.title} shift, ${f.blocks} × ${money(pay)}. Pay set aside before you travel: ${posted.url}`;
+    return (
+      <Page wide title="Share your shift">
+        <section className="stack narrow">
+          <h1 className="title">Share this link in your group</h1>
+          <p>The first person to accept gets the shift. You set the pay aside after they accept.</p>
+          <div className="share">
+            <code className="link" tabIndex={0}>{posted.url}</code>
+            <div className="row">
+              <Copy text={posted.url} label="Copy link" />
+              <a className="btn ghost small" href={'https://wa.me/?text=' + encodeURIComponent(text)} target="_blank" rel="noreferrer">Share on WhatsApp</a>
+            </div>
+          </div>
+          <Link className="btn main" to={'/firm/s/' + posted.id}>Go to your shift</Link>
+        </section>
+      </Page>
+    );
+  }
+
+  return (
+    <Page wide title="Post a shift">
+      <form className="post" onSubmit={e => e.preventDefault()} noValidate>
+        <div className="post-fields">
+          <h1 className="title">Post a shift</h1>
+          <label className="field"><span>Your firm</span><input value={f.firmName} onChange={set('firmName')} autoComplete="organization" maxLength={60} /></label>
+          <label className="field"><span>Job</span><input value={f.title} onChange={set('title')} maxLength={60} /></label>
+          <label className="field"><span>Place <em>(optional)</em></span><input value={f.place} onChange={set('place')} maxLength={80} /></label>
+          <label className="field"><span>Starts</span><input type="datetime-local" value={f.startsAt} onChange={set('startsAt')} /></label>
+          <div className="pair">
+            <label className="field"><span>Blocks</span>
+              <select value={f.blocks} onChange={e => setF(o => ({ ...o, blocks: Number(e.target.value) }))}>
+                <option value={1}>1</option><option value={2}>2</option><option value={3}>3</option>
+              </select>
+            </label>
+            <label className="field"><span>Minutes each</span>
+              <select value={f.blockMinutes} onChange={e => setF(o => ({ ...o, blockMinutes: Number(e.target.value) }))}>
+                {[30, 60, 90, 120, 150].map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="pair">
+            <label className="field"><span>Pay per block ($)</span><input type="number" inputMode="decimal" min={1} max={100} step="0.01" value={f.pay} onChange={set('pay')} /></label>
+            <label className="field"><span>Trip pay if you cancel late ($)</span><input type="number" inputMode="decimal" min={1} step="0.01" value={f.trip} onChange={set('trip')} aria-describedby="trip-help" /></label>
+          </div>
+          <p id="trip-help" className="quiet small">From $1 up to one block's pay. We suggest a quarter of a block.</p>
+          <label className="field"><span>A cancel is late if it comes less than</span>
+            <select value={f.cutoffHours} onChange={set('cutoffHours')}>
+              {['1', '2', '4', '6', '12', '24'].map(h => <option key={h} value={h}>{h} hour{h === '1' ? '' : 's'} before the start</option>)}
+            </select>
+          </label>
+          <label className="check"><input type="checkbox" checked={f.demo} onChange={set('demo')} /> <span>Demo: make each block short</span></label>
+          {f.demo && (
+            <label className="field"><span>Seconds per block</span><input type="number" min={5} max={600} value={f.demoSeconds} onChange={set('demoSeconds')} /></label>
+          )}
+        </div>
+
+        <aside className="total" aria-live="polite">
+          <p className="quiet">You set aside</p>
+          <p className="amount">{money(lockFor(f.blocks, pay, trip))}</p>
+          <dl className="sum">
+            <div><dt>Wages, {f.blocks} × {money(pay)}</dt><dd>{money(wages)}</dd></div>
+            <div><dt>Trip pay</dt><dd>{money(trip)}</dd></div>
+            <div><dt>Our fee, {FEE_PERCENT}%</dt><dd>{money(f.blocks * feeFor(pay) + feeFor(trip))}</dd></div>
+          </dl>
+          <p className="quiet small">Nothing is taken now. You set it aside after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
+          {problems.length > 0 && <ul className="err-list" role="alert">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
+          <Action disabled={problems.length > 0} busyText="Posting" onRun={async () => {
+            const r = await api.post({
+              firmName: f.firmName.trim(), title: f.title.trim(), place: f.place.trim(),
+              startsAt: new Date(f.startsAt).toISOString(), blocks: f.blocks, blockMinutes: f.blockMinutes,
+              payPerBlockCents: pay, tripPayCents: trip, cutoffMinutes: Number(f.cutoffHours) * 60,
+              ...(f.demo ? { demoBlockSeconds: Number(f.demoSeconds) } : {}),
+            });
+            saved.setFirmName(f.firmName.trim());
+            saved.setFirm(r.shift.id, { firmKey: r.firmKey, doorCode: r.doorCode });
+            setPosted({ id: r.shift.id, url: new URL(r.inviteUrl || '/s/' + r.shift.id, location.origin).href });
+          }}>Post and get the link</Action>
+        </aside>
+      </form>
+    </Page>
+  );
+}

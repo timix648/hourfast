@@ -13,27 +13,30 @@ const log = (s, kind, text, extra = {}) => {
 };
 const view = s => {
   const sum = f => s.blocks.filter(f).reduce((a, b) => a + b.payCents, 0);
-  const { doorCode, timers, ...pub } = s; const trip = ['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0;
+  const { doorCode, timers, ...pub } = s; const clean = h => { const { readying, ...o } = h; return o; }; pub.blocks = s.blocks.map(clean); pub.trip = clean(s.trip); const trip = ['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0;
   return { ...pub, mock: true, arrivedAt: s.arrivedAt ?? null, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded, payer: s.payer || 'demo', payTheseInvoices: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? [...s.blocks, s.trip].map(b => ({ item: b.trip ? 'trip' : 'block ' + (b.i + 1), cents: b.payCents + Math.ceil(b.payCents * 0.03), invoice: 'fibt_mock_' + (b.trip ? 'trip' : b.i) })) : [], totals: {
     setAsideCents: sum(b => ['SET_ASIDE', 'STARTED', 'DUE', 'PAYING'].includes(b.state)),
     paidCents: sum(b => ['PAID_WORKER', 'CLAIMED'].includes(b.state)) + trip, returnedCents: sum(b => b.state === 'RETURNED') } };
 };
 const get = i => { const s = shifts.get(i); if (!s) throw new Bad(404, 'not_found', 'That shift does not exist.'); return s; };
 const need = (s, ...st) => { if (!st.includes(s.state)) throw new Bad(409, 'wrong_state', `Not possible while the shift is ${s.state}.`); };
+const T = s => s.demoBlockSeconds ? s.demoBlockSeconds * 1000 : TICK;
+// The simulated phone makes a payment ready about 1.5 s after it is wanted, while it is on, like the real wallet. Screens wait for hasInvoice.
+const ready = (s, b) => { if (!b || b.hasInvoice || !s.phoneOnline || b.readying) return; b.readying = true; setTimeout(() => { b.readying = false; if (b.hasInvoice || !s.phoneOnline || ['RETURNED', 'CLAIMED', 'PAID_WORKER'].includes(b.state)) return; b.hasInvoice = true; log(s, 'invoice_ready', (b.trip ? 'Trip pay' : `Block ${b.i + 1} pay`) + ' is ready on the phone.', b.trip ? {} : { block: b.i }); }, 1500); };
 const finish = s => { if (s.state === 'IN_PROGRESS' && s.blocks.every(b => ['CLAIMED', 'RETURNED'].includes(b.state))) { s.state = 'DONE'; log(s, 'shift_done', 'Shift finished.'); } };
 function pay(s, b) { // the worker's phone must be on for the money to land
   if (b.state !== 'DUE' && b.state !== 'PAYING') return;
   if (b.state === 'DUE') { b.state = 'PAYING'; log(s, b.trip ? 'trip_paying' : 'block_paying', (b.trip ? 'Trip pay' : `Block ${b.i + 1} pay`) + ' sent. Waiting for the phone.', b.trip ? {} : { block: b.i }); }
   if (!s.phoneOnline) return;
   setTimeout(() => { if (b.state !== 'PAYING') return; b.state = 'PAID_WORKER'; log(s, b.trip ? 'trip_paid' : 'block_paid', (b.trip ? 'Trip pay' : `Block ${b.i + 1}`) + ' paid to the worker.', b.trip ? {} : { block: b.i });
-    setTimeout(() => { b.state = 'CLAIMED'; log(s, b.trip ? 'trip_claimed' : 'block_claimed', (b.trip ? 'Trip pay' : `Block ${b.i + 1}`) + ' collected from the firm.', b.trip ? {} : { block: b.i }); finish(s); const n = s.blocks.find(x => x.state === 'DUE'); if (n) pay(s, n); }, 600); }, 1500);
+    setTimeout(() => { b.state = 'CLAIMED'; log(s, b.trip ? 'trip_claimed' : 'block_claimed', (b.trip ? 'Trip pay' : `Block ${b.i + 1}`) + ' collected from the firm.', b.trip ? {} : { block: b.i }); finish(s); const n = s.blocks.find(x => x.state === 'DUE'); if (n) pay(s, n); ready(s, s.blocks.find(x => ['SET_ASIDE', 'STARTED', 'DUE'].includes(x.state))); }, 600); }, 1500);
 }
 function run(s, i) {
   const b = s.blocks[i]; if (!b || s.state !== 'IN_PROGRESS' || s.endedEarly) return;
-  b.state = 'STARTED'; log(s, 'block_started', `Block ${i + 1} started.`, { block: i });
+  b.state = 'STARTED'; log(s, 'block_started', `Block ${i + 1} started.`, { block: i }); if (!s.blocks.some(x => x.i < i && !['CLAIMED', 'RETURNED'].includes(x.state))) ready(s, b);
   const nx = s.blocks[i + 1]; if (s.lockMode === 'rolling' && nx?.state === 'PROPOSED') setTimeout(() => { nx.state = 'SET_ASIDE'; log(s, 'block_set_aside', `Block ${i + 2} pay set aside.`, { block: i + 1 }); }, 1500);
   s.timers.push(setTimeout(() => { b.state = 'DUE'; log(s, 'block_due', `Block ${i + 1} finished.`, { block: i });
-    if (!s.blocks.some(x => x.state === 'PAYING')) pay(s, b); run(s, i + 1); }, TICK));
+    if (!s.blocks.some(x => x.state === 'PAYING')) pay(s, b); run(s, i + 1); }, T(s)));
 }
 const routes = [
   ['POST', /^\/api\/shifts$/, (_, b) => {
@@ -41,22 +44,23 @@ const routes = [
     if (!b.title || !(n >= 1 && n <= 3) || !Number.isInteger(p) || p < 100 || p > 10000) throw new Bad(400, 'bad_input', 'Need a title, 1 to 3 blocks, and pay per block from $1 to $100.');
     if (!Number.isInteger(t) || t < 100 || t > p) throw new Bad(400, 'bad_input', 'Trip pay must be from $1 up to the pay for one block.');
     const s = { id: id('sh'), firm: { id: 'firm_demo', name: b.firmName || 'Demo Catering' }, title: b.title, place: b.place || '', startsAt: b.startsAt || now(),
-      blockMinutes: Number(b.blockMinutes) || 90, cutoffMinutes: Number(b.cutoffMinutes) || 120, payPerBlockCents: p, feeCents: n * Math.ceil(p * 0.03), lockMode: b.lockMode === 'rolling' ? 'rolling' : 'all', lockCents: n * (p + Math.ceil(p * 0.03)) + t + Math.ceil(t * 0.03), trip: { i: n, trip: true, payCents: t, hash: null, state: 'PROPOSED' },
+      blockMinutes: Number(b.blockMinutes) || 90, cutoffMinutes: Number(b.cutoffMinutes) || 120, payPerBlockCents: p, feeCents: n * Math.ceil(p * 0.03), lockMode: b.lockMode === 'rolling' ? 'rolling' : 'all', lockCents: n * (p + Math.ceil(p * 0.03)) + t + Math.ceil(t * 0.03), trip: { i: n, trip: true, payCents: t, hash: null, state: 'PROPOSED', hasInvoice: false }, demoBlockSeconds: b.demoBlockSeconds ?? null, openBy: null,
       worker: null, state: 'PROPOSED', phoneOnline: true, doorCode: String(1000 + Math.floor(Math.random() * 9000)),
-      blocks: Array.from({ length: n }, (_, i) => ({ i, payCents: p, hash: null, state: 'PROPOSED' })), events: [], timers: [], createdAt: now() };
-    shifts.set(s.id, s); log(s, 'shift_posted', 'Shift posted.'); return { shift: view(s), doorCode: s.doorCode, inviteUrl: `/s/${s.id}` }; }],
+      blocks: Array.from({ length: n }, (_, i) => ({ i, payCents: p, hash: null, state: 'PROPOSED', hasInvoice: false })), events: [], timers: [], createdAt: now() };
+    shifts.set(s.id, s); log(s, 'shift_posted', 'Shift posted.'); return { shift: view(s), doorCode: s.doorCode, firmKey: randomBytes(24).toString('base64url'), inviteUrl: `/s/${s.id}` }; }],
   ['GET', /^\/api\/shifts\/(\w+)$/, ([i]) => ({ shift: view(get(i)) })],
   ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');
     if (!b.workerName || !Array.isArray(b.hashes) || b.hashes.length !== s.blocks.length + 1 || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name, one different hash per block, and one more for trip pay.');
-    s.worker = { name: b.workerName }; [...s.blocks, s.trip].forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; log(s, 'shift_accepted', `${b.workerName} accepted.`); return { shift: view(s) }; }],
+    s.worker = { name: b.workerName }; [...s.blocks, s.trip].forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; log(s, 'shift_accepted', `${b.workerName} accepted.`); return { shift: view(s), workerKey: randomBytes(24).toString('base64url') }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], body = {}) => { const s = get(i); need(s, 'ACCEPTED'); s.state = 'SETTING_ASIDE'; s.payer = body.payWith === 'own' ? 'own' : 'demo'; log(s, 'setting_aside', s.payer === 'own' ? 'Waiting for the firm to pay the hold invoices from its own wallet.' : 'Setting the pay aside.');
     setTimeout(() => { (s.lockMode === 'rolling' ? [s.blocks[0], s.trip] : [...s.blocks, s.trip]).forEach(b => b.state = 'SET_ASIDE'); s.state = 'SET_ASIDE'; log(s, 'set_aside', s.lockMode === 'rolling' ? 'Trip pay and block 1 set aside. Each next block is set aside while the one before it runs.' : 'Pay set aside.');
-      s.timers.push(setTimeout(() => { if (s.state !== 'SET_ASIDE') return; s.state = 'NO_SHOW'; [...s.blocks, s.trip].forEach(b => b.state = 'RETURNED'); log(s, 'no_show', 'Nobody clocked in. Everything went back to the firm.'); }, Math.max(0, Date.parse(s.startsAt) - Date.now()) + TICK)); }, s.payer === 'own' ? 8000 : 2500); return { shift: view(s) }; }], // mock: an own-wallet firm "pays" after 8 s
+      s.timers.push(setTimeout(() => { if (s.state !== 'SET_ASIDE') return; s.state = 'NO_SHOW'; [...s.blocks, s.trip].forEach(b => b.state = 'RETURNED'); log(s, 'no_show', 'Nobody clocked in. Everything went back to the firm.'); }, Math.max(0, Date.parse(s.startsAt) - Date.now()) + T(s))); ready(s, s.trip); }, s.payer === 'own' ? 8000 : 2500); return { shift: view(s) }; }], // mock: an own-wallet firm "pays" after 8 s
+  ['POST', /^\/api\/shifts\/(\w+)\/blocks\/(\d)\/invoice$/, ([i, n]) => { const s = get(i), x = [...s.blocks, s.trip][n]; if (!x) throw new Bad(404, 'not_found', 'No such block.'); if (!x.hasInvoice) { x.hasInvoice = true; log(s, 'invoice_ready', (x.trip ? 'Trip pay' : `Block ${x.i + 1} pay`) + ' is ready on the phone.', x.trip ? {} : { block: x.i }); } return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/arrived$/, ([i]) => { const s = get(i); need(s, 'SET_ASIDE'); if (s.arrivedAt) return { shift: view(s) }; s.arrivedAt = now(); log(s, 'arrived', 'The worker says they are at the door.');
     s.timers.push(setTimeout(() => { if (s.state !== 'SET_ASIDE') return; s.state = 'CANCELLED_LATE'; s.notLetIn = true; log(s, 'not_let_in', 'The worker was at the door and the shift did not start. Trip pay is owed.');
-      s.blocks.forEach(x => x.state = 'RETURNED'); s.trip.state = 'DUE'; pay(s, s.trip); }, TICK)); return { shift: view(s) }; }],
+      s.blocks.forEach(x => x.state = 'RETURNED'); s.trip.state = 'DUE'; pay(s, s.trip); }, Math.max(0, Date.parse(s.startsAt) - Date.now()) + (s.demoBlockSeconds ? 60000 : 15 * 60000))); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/clock-in$/, ([i], b) => { const s = get(i); need(s, 'SET_ASIDE'); if (String(b.doorCode) !== s.doorCode) throw new Bad(403, 'wrong_code', 'That door code is not right.');
-    s.state = 'IN_PROGRESS'; s.trip.state = 'RETURNED'; log(s, 'clocked_in', 'Worker clocked in.'); run(s, 0); return { shift: view(s) }; }],
+    s.state = 'IN_PROGRESS'; s.trip.state = 'RETURNED'; s.openBy = new Date(Date.now() + T(s) + 12 * 3600000).toISOString(); log(s, 'clocked_in', 'Worker clocked in.'); run(s, 0); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/cancel$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED', 'ACCEPTED', 'SET_ASIDE');
     const late = b.demoLate ?? (Date.parse(s.startsAt) - Date.now() < s.cutoffMinutes * 60000); if (late && s.state !== 'SET_ASIDE') { s.state = 'CANCELLED_LATE'; s.lateUnfunded = true; log(s, 'cancelled', 'Firm cancelled late, before the pay was set aside. Nothing was locked, so nothing is owed, but it counts on the firm\'s record.', { late }); return { shift: view(s) }; }
     s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; log(s, 'cancelled', late ? 'Firm cancelled late.' : 'Firm cancelled in time.', { late });
@@ -68,7 +72,7 @@ const routes = [
   ['GET', /^\/api\/demo\/status$/, () => ({ mock: true, lastBreak: null })],
   ['POST', /^\/api\/demo\/break$/, (_, b) => { if (!['desk', 'backend'].includes(b.what)) throw new Bad(400, 'bad_input', 'You can stop the desk or the backend.'); return { mock: true, ok: true, stopped: b.what, note: 'Mock: nothing was stopped.' }; }],
   ['GET', /^\/api\/proof$/, () => ({ mock: true, shifts: [...shifts.values()].map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, events: s.events })) })],
-  ['POST', /^\/api\/demo\/(\w+)\/phone$/, ([i], b) => { const s = get(i); s.phoneOnline = !!b.online; log(s, b.online ? 'phone_on' : 'phone_off', b.online ? 'Phone is back on.' : 'Phone is off.'); if (b.online) [...s.blocks, s.trip].filter(x => x.state === 'PAYING').forEach(x => pay(s, x)); return { shift: view(s) }; }],
+  ['POST', /^\/api\/demo\/(\w+)\/phone$/, ([i], b) => { const s = get(i); s.phoneOnline = !!b.online; log(s, b.online ? 'phone_on' : 'phone_off', b.online ? 'Phone is back on.' : 'Phone is off.'); if (b.online) { [...s.blocks, s.trip].filter(x => x.state === 'PAYING').forEach(x => pay(s, x)); ready(s, ['SET_ASIDE', 'CANCELLED_LATE'].includes(s.state) ? s.trip : s.blocks.find(x => ['SET_ASIDE', 'STARTED', 'DUE'].includes(x.state))); } return { shift: view(s) }; }],
 ];
 http.createServer(async (q, r) => {
   const u = new URL(q.url, 'http://x'); r.setHeader('Access-Control-Allow-Origin', '*'); r.setHeader('Access-Control-Allow-Headers', 'content-type,authorization'); r.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
