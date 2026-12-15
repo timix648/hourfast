@@ -22,6 +22,8 @@ npm run dev        # http://localhost:5173, using the live backend
 
 `npm run dev` sends `/api`, `/wallet` and `/lsp` to the live backend. To use another one: `HOURFAST_API=http://127.0.0.1:4601 npm run dev`.
 
+Without the live backend: run `node mock/server.mjs` from the repository root, then `npm run dev:mock`. A pretend wallet stands in for the real one, and "Pretend this phone is off" switches the mock's phone.
+
 `npm run build` writes `dist/`. `ops/deploy.sh` copies it into `/var/www/hourfast`, beside the judge page.
 
 ## Rules the screens keep
