@@ -69,6 +69,10 @@ First published 15 December with 9 closed shifts and 4 late cancels: transaction
 - The rest of the failures were the test's own measuring: the refill topped up the firm during checks, and the wallet's balance was read while its channel was busy after a restart. Both fixed in the test.
 - The firm's record on CKB stopped updating once, because of how the CKB library picks coins. Fixed. It now holds 29 shifts.
 
+## Long test, second run after the fixes
+
+20 random shifts in 28 minutes: 8 full, 3 ended early, 5 late cancels, 3 early cancels, 1 no-show. The test killed the desk 6 times, the backend 5 times and the worker's phone mid-shift 7 times. **All 20 passed to the cent**, nothing went to review, and the firm's record on CKB updated after every few shifts (49 shifts by the end).
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.
