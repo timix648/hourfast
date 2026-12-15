@@ -60,7 +60,7 @@ export default function WorkerShift() {
   return (
     <Page title={shift.title} mock={shift.mock}>
       <article className="worker" aria-labelledby="headline">
-        <p className="eyebrow-line rise">{shift.title} for {shift.firm.name}, {when(shift.startsAt)}.</p>
+        <p className="eyebrow-line rise">{shift.title} for {shift.firm.name}, <span style={{ whiteSpace: 'nowrap' }}>{when(shift.startsAt)}.</span></p>
 
         {takenByOther ? (
           <h1 id="headline" className="hero muted">Someone else has taken this shift.</h1>
@@ -125,7 +125,11 @@ function Hero({ shift, tone }: { shift: Shift; tone: string }) {
     <div className={'hero-wrap ' + tone} aria-live="polite">
       {big !== null && <Amount cents={big} />}
       {s.state === 'IN_PROGRESS' && <Progress shift={s} />}
-      <h1 id="headline" className="hero rise d2">{s.state === 'IN_PROGRESS' ? <BlockLine shift={s} /> : workerHeadline(s)}</h1>
+      <h1 id="headline" className="hero rise d2">
+        {s.state === 'IN_PROGRESS' ? <BlockLine shift={s} />
+          : s.state === 'SET_ASIDE' && tripCents(s) ? <>{money(shiftPayCents(s))} set aside. If they cancel late, <span className="it">{money(tripCents(s))} is yours</span> for the trip.</>
+          : workerHeadline(s)}
+      </h1>
     </div>
   );
 }

@@ -274,7 +274,7 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .recovery { margin-top: 10px; }
 .recovery summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 10px 0; min-height: 44px; }
 .recovery-code { font: 600 20px/1.6 ui-monospace, monospace; letter-spacing: 0.04em; background: var(--sheet); border: 1.5px solid var(--line); padding: 14px 16px; border-radius: 12px; word-spacing: 0.3em; }
-.recovery-once { margin: 24px 0; padding: 20px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); }
+.recovery-once { margin: 24px 0 0; padding: 20px 0 0; border-top: 2px solid var(--ink); }
 .stack.tight { margin: 10px 0 0; gap: 8px; }
 .menu { margin-top: 6px; }
 .menu summary { cursor: pointer; font-weight: 600; padding: 10px 0; min-height: 44px; }
