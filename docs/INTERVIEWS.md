@@ -112,5 +112,19 @@ All three answered in writing, in their own time, and agreed to be quoted withou
 | Light on data, works on weak networks | It is a web page, nothing to install. The first visit downloads about 2 MB (mostly the wallet engine), then it is cached. Pay waits for the phone if the network drops |
 | Few buttons, little reading | One job per screen before the shift: the door code. Being worked on |
 
+## Round 4: a worker in another country (15 December)
+
+**Worker 5: independent plumber in the United States.** Service calls, helper days for larger commercial firms that are behind schedule, and weekend emergency cover. Work comes from a group text with other independent plumbers, supply house notice boards and contractors he knows. Trade apps he tried were aimed at general labour, not licensed trades. Agreed to be quoted without his name.
+- **Cancelled on the street.** Took a Saturday emergency job 40 minutes away for a property management company, bought a part on the way, and was pulling onto the street when the dispatcher said the building's own handyman had fixed it. Nothing paid: "sorry for the inconvenience, we'll keep you in mind."
+- **What it cost:** fuel, an hour and a half of driving, food, and a restocking fee on the part. He had turned down a drain-cleaning call closer to home worth about ten times his fuel.
+- **Late pay:** with property managers and bigger contractors, payment 30 days after the job is normal and stretches to 45 or 60. One contractor took almost two months, until he threatened a lien.
+- **On Hourfast:** "If I knew a dispatch fee or half-day minimum was already locked in before I put the van in drive, I'd take jobs further out without sweating it." He would pick a contractor using it "over someone who just says 'trust me, we'll take care of you.'"
+- **Worries:** fees or a 3 to 5 day wait to move his own money to his bank; and clean records for his accountant at tax time.
+
+## What round 4 adds
+- **The same story in a second country and a skilled trade:** travel to a job, cancelled on arrival, nothing paid, a better job turned down, then weeks of chasing pay.
+- **Locked pay would widen how far he will travel for work.** That is a reason for firms to use it: more workers will say yes to distant jobs.
+- **Records matter as much as speed.** Every Hourfast payment already has a signed receipt, and the proof of income page sums them by month. An export for an accountant is a small step from there.
+
 ## Still to ask
-One more worker, and at least one person in another country.
+Workers in more countries, and the pilot agency's own workers after their test shift.
