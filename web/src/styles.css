@@ -261,7 +261,7 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .steps > li::before { content: counter(s); position: absolute; left: -16px; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--paper-2); display: grid; place-items: center; font-weight: 650; transition: background-color .3s, color .3s; }
 .steps > li.now::before { background: var(--ink); color: var(--paper); }
 .steps > li.past::before { background: var(--money); color: #fff; }
-.steps h3 { font-size: 22px; letter-spacing: -0.025em; line-height: 30px; margin-bottom: 6px; }
+.steps h2 { font-size: 22px; letter-spacing: -0.025em; line-height: 30px; margin-bottom: 6px; }
 .tries { list-style: none; padding: 0; margin: 8px 0 0; }
 .tries > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; padding: 14px 0; border-top: 1px solid var(--line); }
 .tries > li > div:first-child { flex: 1 1 14rem; }
