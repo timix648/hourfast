@@ -245,3 +245,7 @@ Samuel ([timix648](https://github.com/timix648)): payments, wallet and backend. 
 Thanks to the Fiber team for Hosted LSP and fiber-lsp-sdk (joii2020), to truthixify for SUSD and its faucet, and to quake for the fiber-demo examples.
 
 Test money only. Not for real funds.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

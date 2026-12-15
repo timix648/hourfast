@@ -9,7 +9,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@biscuit-auth/biscuit-wasm": "0.7.0",
     "@ckb-ccc/core": "1.25.0",
