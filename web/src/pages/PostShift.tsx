@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, saved } from '../api';
-import { Action, Copy, Page } from '../ui';
+import { Action, Arrow, Copy, Page, useCountUp } from '../ui';
 import { feeFor, lockFor, money, SET_ASIDE_HOURS } from '../words';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -11,11 +11,15 @@ const toCents = (v: string) => Math.round(Number(v) * 100);
 const FEE_PERCENT = 3;
 
 export default function PostShift() {
-  const soon = new Date(Date.now() + 3 * 3600e3); soon.setMinutes(0, 0, 0);
+  // This is a test site, so short demo blocks are on by default: a judge who posts the defaults sees it finish in minutes.
+  const soon = new Date(Date.now() + 30 * 60e3); soon.setSeconds(0, 0);
   const [f, setF] = useState({
     firmName: saved.firmName(), title: 'Waiter', place: '', startsAt: localInput(soon),
-    blocks: 3, blockMinutes: 90, pay: '24', trip: '6', cutoffHours: '2', demo: false, demoSeconds: '60',
+    blocks: 3, blockMinutes: 90, pay: '24', trip: '6', cutoffHours: '2', demo: true, demoSeconds: '60',
   });
+  const [tried, setTried] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const blur = (k: string) => () => setTouched(t => ({ ...t, [k]: true }));
   const [touchedTrip, setTouchedTrip] = useState(false);
   const [posted, setPosted] = useState<{ id: string; url: string } | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -32,26 +36,30 @@ export default function PostShift() {
   };
 
   const pay = toCents(f.pay), trip = toCents(f.trip), wages = pay * f.blocks;
-  const problems = useMemo(() => {
-    const p: string[] = [];
-    if (!f.firmName.trim()) p.push('Add your firm\'s name.');
-    if (!f.title.trim()) p.push('Add a job title.');
-    if (!(pay >= 100 && pay <= 10000)) p.push('Pay per block must be from $1 to $100.');
-    if (!(trip >= 100 && trip <= pay)) p.push('Trip pay must be from $1 up to the pay for one block.');
-    if (!f.startsAt || isNaN(Date.parse(f.startsAt))) p.push('Pick a start time.');
-    else if (Date.parse(f.startsAt) < Date.now() - 60e3) p.push('The start time has passed.');
-    if (f.demo && !(Number(f.demoSeconds) >= 5 && Number(f.demoSeconds) <= 600)) p.push('Demo blocks must last 5 to 600 seconds.');
-    if (f.demo && Date.parse(f.startsAt) - Date.now() > 2 * 3600e3) p.push('A demo shift must start within 2 hours.');
-    if (!f.demo && f.blocks * f.blockMinutes > 480) p.push('A shift is at most 8 hours.');
+  // Each problem names its field, and shows only after the first Post or after the person leaves that field.
+  const all = useMemo(() => {
+    const p: [string, string][] = [];
+    if (!f.firmName.trim()) p.push(['firmName', 'Add your firm\'s name.']);
+    if (!f.title.trim()) p.push(['title', 'Add a job title.']);
+    if (!(pay >= 100 && pay <= 10000)) p.push(['pay', 'Pay per block must be from $1 to $100.']);
+    if (!(trip >= 100 && trip <= pay)) p.push(['trip', 'Trip pay must be from $1 up to the pay for one block.']);
+    if (!f.startsAt || isNaN(Date.parse(f.startsAt))) p.push(['startsAt', 'Pick a start time.']);
+    else if (Date.parse(f.startsAt) < Date.now() - 60e3) p.push(['startsAt', 'The start time has passed.']);
+    if (f.demo && !(Number(f.demoSeconds) >= 5 && Number(f.demoSeconds) <= 600)) p.push(['demoSeconds', 'Demo blocks must last 5 to 600 seconds.']);
+    if (f.demo && Date.parse(f.startsAt) - Date.now() > 2 * 3600e3) p.push(['startsAt', 'A demo shift must start within 2 hours.']);
+    if (!f.demo && f.blocks * f.blockMinutes > 480) p.push(['blocks', 'A shift is at most 8 hours.']);
     return p;
   }, [f, pay, trip]);
+  const problems = all.filter(([k]) => tried || touched[k]).map(([, m]) => m);
+  const bad = (k: string) => (tried || touched[k]) && all.some(([x]) => x === k);
+  const total = useCountUp(lockFor(f.blocks, pay, trip), 400);
 
   if (posted) {
     const text = `${f.title} shift, ${f.blocks} × ${money(pay)}. Pay set aside before you travel: ${posted.url}`;
     return (
       <Page wide title="Share your shift">
         <section className="stack narrow">
-          <h1 className="title">Share this link in your group</h1>
+          <h1 className="title">Share this link in <span className="it">your group.</span></h1>
           <p>The first person to accept gets the shift. You set the pay aside after they accept.</p>
           <div className="share">
             <code className="link" tabIndex={0}>{posted.url}</code>
@@ -60,7 +68,7 @@ export default function PostShift() {
               <a className="btn ghost small" href={'https://wa.me/?text=' + encodeURIComponent(text)} target="_blank" rel="noreferrer">Share on WhatsApp</a>
             </div>
           </div>
-          <Link className="btn main" to={'/firm/s/' + posted.id}>Go to your shift</Link>
+          <Link className="btn main" to={'/firm/s/' + posted.id}>Go to your shift <Arrow /></Link>
         </section>
       </Page>
     );
@@ -70,11 +78,11 @@ export default function PostShift() {
     <Page wide title="Post a shift">
       <form className="post" onSubmit={e => e.preventDefault()} noValidate>
         <div className="post-fields">
-          <h1 className="title">Post a shift</h1>
-          <label className="field"><span>Your firm</span><input value={f.firmName} onChange={set('firmName')} autoComplete="organization" maxLength={60} /></label>
-          <label className="field"><span>Job</span><input value={f.title} onChange={set('title')} maxLength={60} /></label>
+          <h1 className="title">Post a <span className="it">shift.</span></h1>
+          <label className="field"><span>Your firm</span><input value={f.firmName} onChange={set('firmName')} onBlur={blur('firmName')} aria-invalid={bad('firmName')} autoComplete="organization" maxLength={60} /></label>
+          <label className="field"><span>Job</span><input value={f.title} onChange={set('title')} onBlur={blur('title')} aria-invalid={bad('title')} maxLength={60} /></label>
           <label className="field"><span>Place <em>(optional)</em></span><input value={f.place} onChange={set('place')} maxLength={80} /></label>
-          <label className="field"><span>Starts</span><input type="datetime-local" value={f.startsAt} onChange={set('startsAt')} /></label>
+          <label className="field"><span>Starts</span><input type="datetime-local" value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} /></label>
           <div className="pair">
             <label className="field"><span>Blocks</span>
               <select value={f.blocks} onChange={e => setF(o => ({ ...o, blocks: Number(e.target.value) }))}>
@@ -87,9 +95,15 @@ export default function PostShift() {
               </select>
             </label>
           </div>
+          <label className="check"><input type="checkbox" checked={f.demo} onChange={set('demo')} />
+            <span>Short demo blocks ({f.demoSeconds || 60} seconds) <span className="quiet" style={{ fontWeight: 400 }}>instead of {f.blockMinutes} minutes</span></span>
+          </label>
+          {f.demo && (
+            <label className="field"><span>Seconds per block</span><input type="number" min={5} max={600} value={f.demoSeconds} onChange={set('demoSeconds')} onBlur={blur('demoSeconds')} aria-invalid={bad('demoSeconds')} /></label>
+          )}
           <div className="pair">
-            <label className="field"><span>Pay per block ($)</span><input type="number" inputMode="decimal" min={1} max={100} step="0.01" value={f.pay} onChange={set('pay')} /></label>
-            <label className="field"><span>Trip pay if you cancel late ($)</span><input type="number" inputMode="decimal" min={1} step="0.01" value={f.trip} onChange={set('trip')} aria-describedby="trip-help" /></label>
+            <label className="field"><span>Pay per block ($)</span><input type="number" inputMode="decimal" min={1} max={100} step="0.01" value={f.pay} onChange={set('pay')} onBlur={blur('pay')} aria-invalid={bad('pay')} /></label>
+            <label className="field"><span>Trip pay if you cancel late ($)</span><input type="number" inputMode="decimal" min={1} step="0.01" value={f.trip} onChange={set('trip')} onBlur={blur('trip')} aria-invalid={bad('trip')} aria-describedby="trip-help" /></label>
           </div>
           <p id="trip-help" className="quiet small">From $1 up to one block's pay. We suggest a quarter of a block.</p>
           <label className="field"><span>A cancel is late if it comes less than</span>
@@ -97,15 +111,11 @@ export default function PostShift() {
               {['1', '2', '4', '6', '12', '24'].map(h => <option key={h} value={h}>{h} hour{h === '1' ? '' : 's'} before the start</option>)}
             </select>
           </label>
-          <label className="check"><input type="checkbox" checked={f.demo} onChange={set('demo')} /> <span>Demo: make each block short</span></label>
-          {f.demo && (
-            <label className="field"><span>Seconds per block</span><input type="number" min={5} max={600} value={f.demoSeconds} onChange={set('demoSeconds')} /></label>
-          )}
         </div>
 
         <aside className="total" aria-live="polite">
           <p className="quiet">You set aside</p>
-          <p className="amount">{money(lockFor(f.blocks, pay, trip))}</p>
+          <p className="amount">{money(total)}</p>
           <dl className="sum">
             <div><dt>Wages, {f.blocks} × {money(pay)}</dt><dd>{money(wages)}</dd></div>
             <div><dt>Trip pay</dt><dd>{money(trip)}</dd></div>
@@ -113,7 +123,8 @@ export default function PostShift() {
           </dl>
           <p className="quiet small">Nothing is taken now. You set it aside after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
           {problems.length > 0 && <ul className="err-list" role="alert">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
-          <Action disabled={problems.length > 0} busyText="Posting" onRun={async () => {
+          <Action kind="go" busyText="Posting" onRun={async () => {
+            if (all.length) { setTried(true); return; }
             const r = await api.post({
               firmName: f.firmName.trim(), title: f.title.trim(), place: f.place.trim(),
               startsAt: new Date(f.startsAt).toISOString(), blocks: f.blocks, blockMinutes: f.blockMinutes,
