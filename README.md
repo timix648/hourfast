@@ -72,6 +72,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 | Outside Fiber nodes | Our hub opened a $2 SUSD channel with a public 0.11 node it does not run and paid it in 1.26 s; 0.10 nodes refuse |
 | Lost phone | Phone killed after block 1 was paid; a second phone typed the recovery code and collected block 2 (+$2.00). Our server stores only a 149-character sealed box |
 | Proof of income | A landlord's browser checked a worker's $4.00 against CKB, and that the person showing it holds the worker's key; a lying server was caught 5 of 5 ways |
+| Firm pays from its own Fiber wallet | Full shift paid from a separate node's own payments; a part-paid, cancelled shift gave every hold back |
 | Tampering with the evidence | Changing an amount, faking a secret, hiding or renaming a late cancel: all caught |
 
 **A finding we fixed.** The long failure test found that after the desk was killed, a payment could fail before its links were back, and the worker's wallet then cancelled the invoice it thought was no longer needed. Failed payments are now retried safely, and the wallet only clears an invoice whose pay was already made or went back. The second run passed 20 of 20.

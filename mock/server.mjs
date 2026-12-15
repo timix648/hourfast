@@ -14,7 +14,7 @@ const log = (s, kind, text, extra = {}) => {
 const view = s => {
   const sum = f => s.blocks.filter(f).reduce((a, b) => a + b.payCents, 0);
   const { doorCode, timers, ...pub } = s; const trip = ['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0;
-  return { ...pub, mock: true, arrivedAt: s.arrivedAt ?? null, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded, totals: {
+  return { ...pub, mock: true, arrivedAt: s.arrivedAt ?? null, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded, payer: s.payer || 'demo', payTheseInvoices: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? [...s.blocks, s.trip].map(b => ({ item: b.trip ? 'trip' : 'block ' + (b.i + 1), cents: b.payCents + Math.ceil(b.payCents * 0.03), invoice: 'fibt_mock_' + (b.trip ? 'trip' : b.i) })) : [], totals: {
     setAsideCents: sum(b => ['SET_ASIDE', 'STARTED', 'DUE', 'PAYING'].includes(b.state)),
     paidCents: sum(b => ['PAID_WORKER', 'CLAIMED'].includes(b.state)) + trip, returnedCents: sum(b => b.state === 'RETURNED') } };
 };
@@ -49,9 +49,9 @@ const routes = [
   ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');
     if (!b.workerName || !Array.isArray(b.hashes) || b.hashes.length !== s.blocks.length + 1 || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name, one different hash per block, and one more for trip pay.');
     s.worker = { name: b.workerName }; [...s.blocks, s.trip].forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; log(s, 'shift_accepted', `${b.workerName} accepted.`); return { shift: view(s) }; }],
-  ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i]) => { const s = get(i); need(s, 'ACCEPTED'); s.state = 'SETTING_ASIDE'; log(s, 'setting_aside', 'Setting the pay aside.');
+  ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], body = {}) => { const s = get(i); need(s, 'ACCEPTED'); s.state = 'SETTING_ASIDE'; s.payer = body.payWith === 'own' ? 'own' : 'demo'; log(s, 'setting_aside', s.payer === 'own' ? 'Waiting for the firm to pay the hold invoices from its own wallet.' : 'Setting the pay aside.');
     setTimeout(() => { (s.lockMode === 'rolling' ? [s.blocks[0], s.trip] : [...s.blocks, s.trip]).forEach(b => b.state = 'SET_ASIDE'); s.state = 'SET_ASIDE'; log(s, 'set_aside', s.lockMode === 'rolling' ? 'Trip pay and block 1 set aside. Each next block is set aside while the one before it runs.' : 'Pay set aside.');
-      s.timers.push(setTimeout(() => { if (s.state !== 'SET_ASIDE') return; s.state = 'NO_SHOW'; [...s.blocks, s.trip].forEach(b => b.state = 'RETURNED'); log(s, 'no_show', 'Nobody clocked in. Everything went back to the firm.'); }, Math.max(0, Date.parse(s.startsAt) - Date.now()) + TICK)); }, 2500); return { shift: view(s) }; }],
+      s.timers.push(setTimeout(() => { if (s.state !== 'SET_ASIDE') return; s.state = 'NO_SHOW'; [...s.blocks, s.trip].forEach(b => b.state = 'RETURNED'); log(s, 'no_show', 'Nobody clocked in. Everything went back to the firm.'); }, Math.max(0, Date.parse(s.startsAt) - Date.now()) + TICK)); }, s.payer === 'own' ? 8000 : 2500); return { shift: view(s) }; }], // mock: an own-wallet firm "pays" after 8 s
   ['POST', /^\/api\/shifts\/(\w+)\/arrived$/, ([i]) => { const s = get(i); need(s, 'SET_ASIDE'); if (s.arrivedAt) return { shift: view(s) }; s.arrivedAt = now(); log(s, 'arrived', 'The worker says they are at the door.');
     s.timers.push(setTimeout(() => { if (s.state !== 'SET_ASIDE') return; s.state = 'CANCELLED_LATE'; s.notLetIn = true; log(s, 'not_let_in', 'The worker was at the door and the shift did not start. Trip pay is owed.');
       s.blocks.forEach(x => x.state = 'RETURNED'); s.trip.state = 'DUE'; pay(s, s.trip); }, TICK)); return { shift: view(s) }; }],
