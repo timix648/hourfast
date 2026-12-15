@@ -1,0 +1,9 @@
+[Unit]
+Description=Hourfast watch: tells the owner on Telegram when something breaks
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/hourfast/ops/alert.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/hourfast-alert
+PrivateTmp=yes

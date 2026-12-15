@@ -39,13 +39,20 @@ function summary() {
   return { shifts: all.length, byState: all.reduce((o, s) => (o[s.state] = (o[s.state] || 0) + 1, o), {}), blocksPaid: paid.length, paidCents: paid.reduce((a, x) => a + x.b.payCents, 0),
     returned: blocks.filter(x => x.b.state === 'RETURNED').length, review: blocks.filter(x => x.b.state === 'REVIEW').length,
     secondsToSetAsideMedian: median(aside) === null ? null : median(aside) / 1000, secondsPayWaitedMedian: median(wait) === null ? null : median(wait) / 1000, secondsPayWaitedLongest: wait.length ? Math.max(...wait) / 1000 : null, since: all.at(-1)?.createdAt ?? null }; }
+// Abuse limits for the public demo: anyone can post shifts, and every set-aside locks some of the demo firm's test money.
+const LOCK_CAP = Number(process.env.FIRM_LOCK_CAP || 8000), posts = new Map(), PER_HOUR = 10, PER_DAY = 40;
+function limitPosts(ip) { if (ip === 'local') return; const now = Date.now(), a = (posts.get(ip) || []).filter(t => now - t < 864e5);
+  if (a.filter(t => now - t < 36e5).length >= PER_HOUR || a.length >= PER_DAY) throw new Bad(429, 'limit', 'You have posted a lot of test shifts. Please wait a while.'); a.push(now); posts.set(ip, a); }
+const lockedCents = () => store.active().map(id => store.get(id)).filter(s => ['SETTING_ASIDE', 'SET_ASIDE', 'IN_PROGRESS', 'CANCELLED_LATE'].includes(s.state))
+  .reduce((a, s) => a + items(s).filter(b => !['CLAIMED', 'RETURNED', 'PROPOSED'].includes(b.state) || s.state === 'SETTING_ASIDE').reduce((x, b) => x + b.payCents + b.feeCents, 0), 0);
 const routes = [
   ['GET', /^\/api\/wallet\/config$/, () => walletConfig],
   ['POST', /^\/api\/wallet\/register$/, (_, b) => onboard.register(b)],
   ['POST', /^\/api\/wallet\/sponsor$/, (_, b, _k, ip) => onboard.sponsor(b, ip)],
-  ['POST', /^\/api\/shifts$/, (_, b) => {
+  ['POST', /^\/api\/shifts$/, (_, b, _k, ip) => { limitPosts(ip);
     const starts = b.startsAt ? Date.parse(b.startsAt) : Date.now(), mins = b.blockMinutes ?? 90, cut = b.cutoffMinutes ?? 120, demo = b.demoBlockSeconds ?? null, trip = b.tripPayCents ?? Math.max(100, Math.round(b.payPerBlockCents / 400) * 100);
     if (!text(b.title, 80) || !int(b.blocks, 1, 3) || !int(b.payPerBlockCents, 100, 10000)) throw new Bad(400, 'bad_input', 'Need a title, 1 to 3 blocks, and pay per block from $1 to $100.');
+    if (demo !== null && starts - Date.now() > 2 * 3600000) throw new Bad(400, 'bad_input', 'A demo shift must start within 2 hours.');
     if (!int(trip, 100, b.payPerBlockCents)) throw new Bad(400, 'bad_input', 'Trip pay must be from $1 up to the pay for one block.');
     if (!Number.isFinite(starts) || !int(mins, 15, 480) || mins * b.blocks > 480 || !int(cut, 0, 1440) || (demo !== null && !int(demo, 5, 600))) throw new Bad(400, 'bad_input', 'Check the start time, block length (a shift is at most 8 hours) and cut-off.');
     const key = randomBytes(24).toString('base64url'), fee = Math.ceil(b.payPerBlockCents * 0.03);
@@ -58,6 +65,7 @@ const routes = [
     const key = randomBytes(24).toString('base64url'); s.worker = { name: text(b.workerName, 40) }; s.workerKey = sha(key); items(s).forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; say(s, 'shift_accepted', `${s.worker.name} accepted.`); return { shift: view(s), workerKey: key }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'ACCEPTED');
     if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 6 hours of the start.');
+    const lockWant = items(s).reduce((a, b) => a + b.payCents + b.feeCents, 0); if (lockedCents() + lockWant > LOCK_CAP) throw new Bad(429, 'busy', 'The demo firm has a lot of pay set aside right now. Please try again in a few minutes.');
     s.state = 'SETTING_ASIDE'; s.askedAt = Date.now(); say(s, 'setting_aside', 'Setting the pay aside.'); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/blocks\/(\d)\/invoice$/, async ([i, n], b, k) => { const s = get(i), x = items(s)[n]; who(s, 'worker', k); if (!x) throw new Bad(404, 'not_found', 'No such block.');
     if (x.workerInvoice === b.invoice) return { shift: view(s) }; if (!['SET_ASIDE', 'STARTED', 'DUE'].includes(x.state)) throw new Bad(409, 'wrong_state', 'This block does not need an invoice now.');

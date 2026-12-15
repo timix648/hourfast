@@ -11,18 +11,22 @@ export class Engine {
     catch (e) { const s = this.store.get(id), m = String(e.message).slice(0, 200); if (s.lastError !== m) { s.lastError = m; this.store.save(s); console.error(new Date().toISOString(), id, m); } }
     finally { this.busy.delete(id); }
   }
-  set(s, b, state, text) { b.state = state; this.say(s, (b.trip ? 'trip_' : 'block_') + state.toLowerCase(), b.trip ? text.replace(/^Block \d+( pay)?/, 'Trip pay') : text, b.trip ? {} : { block: b.i }); }
+  set(s, b, state, text) { b.state = state; if (state === 'DUE') b.dueAt ??= Date.now(); this.say(s, (b.trip ? 'trip_' : 'block_') + state.toLowerCase(), b.trip ? text.replace(/^Block \d+( pay)?/, 'Trip pay') : text, b.trip ? {} : { block: b.i }); }
   clock(s) { // time and rules only, no money
     const now = Date.now(), len = s.blockMs;
+    if (['PROPOSED', 'ACCEPTED'].includes(s.state) && now - Date.parse(s.createdAt) > 30 * 60000) { s.state = 'CANCELLED_EARLY'; this.say(s, 'expired', 'Nobody set the pay aside within 30 minutes, so the shift was closed.'); }
     if (s.state === 'SET_ASIDE' && now > Math.max(Date.parse(s.startsAt), s.setAsideAt) + len) { s.state = 'NO_SHOW'; this.say(s, 'no_show', 'Nobody clocked in. Everything goes back to the firm.'); }
     if (s.state === 'IN_PROGRESS') for (const b of s.blocks) {
       const start = s.clockedInAt + b.i * len;
-      if (b.state === 'SET_ASIDE' && now >= start && !(s.endedEarlyAt && s.endedEarlyAt < start)) this.set(s, b, 'STARTED', `Block ${b.i + 1} started.`);
+      if (b.state === 'SET_ASIDE' && !b.lapsed && now >= start && !(s.endedEarlyAt && s.endedEarlyAt < start)) this.set(s, b, 'STARTED', `Block ${b.i + 1} started.`);
       if (b.state === 'STARTED' && now >= start + len) this.set(s, b, 'DUE', `Block ${b.i + 1} finished.`);
     }
-    if (s.state === 'CANCELLED_LATE' && s.trip.state === 'SET_ASIDE') this.set(s, s.trip, 'DUE', 'Trip pay is owed.');
+    // Pay the worker never asked for (no invoice from their phone) goes back once the promised window has passed: 12 hours, or 10 minutes on demo shifts.
+    for (const b of items(s)) if (b.state === 'DUE' && !b.workerInvoice && b.dueAt && now - b.dueAt > (s.demoBlockSeconds ? 600000 : 12 * 3600000)) { b.lapsed = true; this.set(s, b, 'SET_ASIDE', b.trip ? 'Trip pay was not collected in time.' : `Block ${b.i + 1} pay was not collected in time.`); }
+    if (s.state === 'CANCELLED_LATE' && s.trip.state === 'SET_ASIDE' && !s.trip.lapsed) this.set(s, s.trip, 'DUE', 'Trip pay is owed.');
   }
-  goesBack(s, b) { if (b.trip) return b.state === 'SET_ASIDE' && !['SET_ASIDE', 'CANCELLED_LATE'].includes(s.state);
+  goesBack(s, b) { if (b.lapsed) return b.state === 'SET_ASIDE';
+    if (b.trip) return b.state === 'SET_ASIDE' && !['SET_ASIDE', 'CANCELLED_LATE'].includes(s.state);
     return b.state === 'SET_ASIDE' && (['NO_SHOW', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) || (s.endedEarlyAt && s.endedEarlyAt < s.clockedInAt + b.i * s.blockMs)); }
   async money(s) {
     if (s.state === 'SETTING_ASIDE') return this.setAside(s);
