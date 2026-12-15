@@ -1,12 +1,209 @@
-# Hourfast starter
+# Hourfast
 
-1. Read docs/Hourfast-Build-Document.docx. da-b0s: start with "The screens" and "The contract between us".
-2. Run `node mock/server.mjs` (Node 20 or newer). It listens on http://localhost:4600.
-3. Use `wallet/mock.ts` until the real wallet import is ready.
-4. Put the app in `web/`.
+**Casual workers see their shift pay set aside before they leave home. If the firm cancels late, they still get paid for the trip.**
 
-`BLOCK_SECONDS=5 node mock/server.mjs` makes shift blocks shorter while you design.
+Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for the "Show Me the Use Case" hackathon. Everything here runs on testnet with test dollars (SUSD) that have no value.
 
-Live test site: https://hourfast.144-91-116-230.sslip.io (test money only). The real backend is in `server/`, the worker wallet in `wallet/`, and results in `docs/PAYMENT-TEST.md`.
+![The judge page during a real shift: the worker's phone is switched off, block 1 has been sent and is waiting for it, and nothing has been paid to it yet.](docs/images/judge-phone-off.png)
 
-Running it: `ops/deploy.sh` copies the app to /opt/hourfast. Services are in `ops/systemd/`. Data and keys live in /var/lib/hourfast, outside the repository.
+*Above: a real shift on testnet. The worker's phone is switched off. Block 1's pay has been sent and waits for the phone. Switched back on, it was paid 9 seconds later.*
+
+## Try it in 60 seconds
+
+Open **https://hourfast.144-91-116-230.sslip.io/judge.html** in Chrome or Edge. No account, no wallet to install.
+
+1. The worker's phone, on the right, opens a wallet for you. The first time takes about two minutes. Its keys are made in your browser and never leave it.
+2. As the firm, tap **Post a shift**. As the worker, tap **Accept the shift**. As the firm, tap **Set the pay aside**. The phone now says **"$4.00 set aside. If they cancel late, $1.00 is yours for the trip."**
+3. Tap **Worker arrives**, then **Switch the phone off**. Blocks last 30 seconds here. Watch the pay wait for the phone, then switch it back on.
+4. When the shift ends, the page checks your receipt itself: our signature, and the secret your phone revealed when it took each payment.
+5. Post another shift and tap **Cancel late** this time. The trip pay arrives and the shift pay goes back to the firm.
+
+Then try to break it: **Kill the payment desk** and **Kill the backend** really stop our services.
+
+Check our numbers without trusting us, from a fresh clone:
+
+```sh
+git clone https://github.com/timix648/hourfast.git && cd hourfast
+node ops/verify-evidence.mjs          # Node 20 or newer, no install needed
+```
+
+![Output of the evidence check: 62 of 62 receipts signed correctly, 72 paid blocks proven by the worker's own secret worth $84.00, and the firm's record on CKB matching.](docs/images/verify-evidence.png)
+
+## The problem
+
+Someone travels an hour to a one-off shift and it is cancelled on the way. In the UK, a government study of 2,381 people in insecure work found that **44% of hospitality workers** had shifts cancelled with a week's notice or less, and **59% of insecure workers usually get nothing** when it happens, rising to 71% on zero-hours contracts ([Ipsos for the UK government, May 2026](https://assets.publishing.service.gov.uk/media/6a7af526bbafcd1db3b6e3d1/experiences-of-workers-in-insecure-work-research-paper.pdf), pages 6 and 9). In the US, **15% of service workers** had a whole shift cancelled in the past month ([Harvard Shift Project, July 2026](https://shift.hks.harvard.edu/wp-content/uploads/2026/07/fww_factsheet_report_final.pdf), page 2).
+
+Governments are starting to require pay for late cancellations: the UK's Employment Rights Act from 2027, and some employers in Oregon, Seattle and Chicago already. Hourfast makes that payment happen by itself, and shows the worker the money is there before they travel.
+
+Earned-wage apps pay you faster for work you have done. Hourfast shows the money is committed before you go.
+
+## What it does
+
+| Feature | What happens | How Fiber or CKB makes it work |
+|---|---|---|
+| Pay set aside before travel | The firm locks every block of pay, plus trip pay, before the shift | One hold invoice per block, in SUSD |
+| Nobody can take the pay early | The desk holds the money but cannot spend it | Each hold is on a hash made by the worker's phone. Only the phone knows the secret |
+| Paid while the phone is off | A finished block's pay waits for the phone and lands when it comes back | Hosted LSP keeps the worker's channel online; keys stay on the phone |
+| Late cancel pays the trip | Trip pay goes to the worker, everything else back to the firm | Trip pay is its own hold |
+| Firm ends the shift early | The current block is paid, later ones go back | Cancel the unused holds |
+| Nobody turns up | Everything goes back to the firm | Cancel all holds |
+| Worker starts with nothing | No coins, no seed phrase, nothing to buy | We sponsor 1 test dollar and channel reserves. The LSP adds $30 of receiving room |
+| A record the firm cannot edit | The worker sees the firm's history of late cancels, checked on CKB | One CKB cell, unique by Type ID, holds the hash of every closed shift |
+| Receipts that prove payment | Each paid block carries the secret the phone revealed when it took the pay | sha256(secret) equals the block's hash, which only the phone could make true |
+| Phone lock | The wallet can be unlocked by the phone's fingerprint, face or PIN | WebAuthn PRF, so no password sits beside the keys |
+| Cash out | Test money goes back to us, freeing receiving room | A payment from the worker's hosted wallet |
+
+## Results
+
+All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](docs/PAYMENT-TEST.md).
+
+| Test | Result |
+|---|---|
+| Real phone, Android on 5G, page closed mid-shift | Paid after the phone was away 151 s and 96 s |
+| Phone off for 10 minutes | Paid 12.6 s after it came back |
+| Desk killed after paying the worker, before collecting | Recovered and collected, 2 of 2 |
+| Firm offline while the worker is paid | Worker paid; desk collected once the firm was back |
+| LSP killed while pay waited for the phone | Paid 8.4 s after the phone came back |
+| 20 random shifts while the desk was killed 6 times, the backend 5 times and the phone 7 times | 20 of 20 correct to the cent |
+| Two workers at once while 30 simulated judges read the site | 8 of 8 shifts correct; 16,067 requests, median 4 ms, 95% under 72 ms, no errors |
+| Evidence check | 62 of 62 receipts valid; 72 paid blocks proven, $84.00; firm record matches CKB |
+| Tampering with the evidence | Changing an amount, faking a secret, hiding or renaming a late cancel: all caught |
+
+**A finding we fixed.** The long failure test found that after the desk was killed, a payment could fail before its links were back, and the worker's wallet then cancelled the invoice it thought was no longer needed. Failed payments are now retried safely, and the wallet only clears an invoice whose pay was already made or went back. The second run passed 20 of 20.
+
+![The judge page after the shift: the receipt is checked in the browser, the signature is valid and both blocks are proven paid by the phone's own secret.](docs/images/judge-paid-receipt.png)
+
+## How it works
+
+![The firm locks pay at the desk on a hash made by the worker's phone. When a block ends the desk pays the worker through the LSP on the same hash. The phone's secret then lets the desk collect from the firm.](docs/images/how-it-works.svg)
+
+One block of pay, step by step:
+
+1. The worker accepts. Their phone makes one secret per block, plus one for trip pay, and shares only the hashes.
+2. The firm's node pays the desk a hold invoice on each hash (final expiry 59 h, limit 64 h).
+3. When a block ends, the desk pays the worker's own invoice on the same hash, through the LSP (limit 31 h 40 m). If the phone is off, the payment waits.
+4. The phone signs, takes the pay, and so reveals the secret.
+5. The desk uses that secret to settle the firm's hold. It never held a secret of its own, so it could not have taken the money early.
+
+The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it can always collect after paying. These numbers come from reading the Fiber source; see the build document.
+
+## For judges
+
+| What to check | How | Time |
+|---|---|---|
+| See it work | The judge page above | About 5 minutes |
+| Check our numbers | `node ops/verify-evidence.mjs` from a fresh clone | 10 seconds |
+| A saved copy of the evidence | [docs/evidence/](docs/evidence/) | |
+| Every test and its result | [docs/PAYMENT-TEST.md](docs/PAYMENT-TEST.md) | |
+| The firm's record on CKB | Transaction in the evidence file, on [the testnet explorer](https://pudge.explorer.nervos.org) | |
+| The payment engine | [server/engine.mjs](server/engine.mjs): the only code that moves money | |
+| The worker's wallet | [wallet/](wallet/): runs in the phone's browser | |
+
+**Real or mocked**
+
+| Real | Mocked or limited |
+|---|---|
+| Holds, cancels and payments on Fiber testnet, in SUSD | All money is test money |
+| Worker keys made and kept on the phone | We run the firm's, the desk's and the LSP's nodes |
+| Pay reaching a phone that was off, on a real Android phone | Demo blocks last 30 seconds |
+| Killing and restarting our own services | The firm's top-up from a bank is a refill between our nodes |
+| The firm's record cell on CKB | The door code is weak proof that the worker arrived |
+| Two interviews with people who hire | Tax, payslips, identity and wage law |
+
+## Run it yourself
+
+**Screens against the mock backend** (no Fiber needed):
+
+```sh
+node mock/server.mjs                  # http://localhost:4600, same routes as the real backend
+BLOCK_SECONDS=5 node mock/server.mjs  # shorter blocks while designing
+```
+
+**The full system** needs three Fiber nodes on CKB testnet. What we run:
+
+| Part | Where | Notes |
+|---|---|---|
+| Fiber v0.11.0-rc2 nodes T (LSP), D (desk), E (firm) | `ops/systemd/hourfast-{T,D,E}.service` | T runs with `lsp` enabled and a Biscuit key |
+| Backend | `server/api.mjs` on port 4601 | Node 24 (fiber-lsp-sdk needs it) |
+| Link keeper and refill | `ops/links.py` | Reconnects nodes after a restart |
+| Web server | `ops/nginx-hourfast.conf` | Serves the site, `/api`, and the LSP's RPC and WebSocket |
+| Watch | `ops/alert.py` | Telegram alert when something breaks |
+
+Setup in order: `server/setup-network.mjs` writes the contract settings; `server/lsp-keys.mjs` makes the LSP's token key; fund each node from the [CKB faucet](https://faucet.nervos.org/) and the [SUSD faucet](https://susd.truthixify.dev/); open SUSD channels E to D and D to T; then `ops/deploy.sh`. `cd server && npm install` applies our one SDK change through `patch-sdk.mjs`.
+
+**Tests**, run against your own nodes:
+
+```sh
+node server/test/e2e.mjs <worker>       # seven shift cases, balances to the cent
+node server/test/soak.mjs <worker> 20   # random shifts while killing the desk, backend and phone
+node server/test/load.mjs <w1> <w2>     # two workers at once plus 30 simulated readers
+```
+
+## API
+
+The screens and the backend agree on these routes. The mock in `mock/server.mjs` answers the same way.
+
+| Call | Does |
+|---|---|
+| `POST /api/shifts` | Post a shift: title, blocks (1 to 3), pay per block, trip pay, start time |
+| `POST /api/shifts/:id/accept` | The worker accepts with one hash per block, plus one for trip pay |
+| `POST /api/shifts/:id/set-aside` | The firm locks the pay |
+| `POST /api/shifts/:id/clock-in` | The worker types the door code |
+| `POST /api/shifts/:id/cancel` | Late or early, decided by the time left |
+| `POST /api/shifts/:id/end-early` | Pay the current block, return the rest |
+| `GET /api/shifts/:id/receipt` | Signed receipt with proof of each payment |
+| `GET /api/firms/:id/record` | The firm's closed-shift log and its CKB cell |
+| `GET /api/evidence` | Every receipt, for the checker |
+| `POST /api/demo/break` | Really stop the desk or the backend |
+
+## Repository
+
+| Path | What is in it |
+|---|---|
+| `server/` | Backend, payment engine, firm record, receipts, onboarding |
+| `wallet/` | The worker's wallet for the browser, the firm-record check, the phone lock |
+| `mock/` | A mock backend with the same routes, for building screens |
+| `ops/` | Deploy, services, web server settings, judge page, checker, watch |
+| `docs/` | Build plan, test results, interviews, evidence, images |
+
+## Problems we hit
+
+| Problem | What we did |
+|---|---|
+| A phone on 5G dropped a 40-second request while we sent its test funds | The server answers at once and funds in the background; the wallet repeats failed requests |
+| Changing a network setting locked an existing wallet out | Existing wallets keep the settings they were made with |
+| Our nodes did not reconnect after a crash, because they use private addresses | `ops/links.py` reconnects them every few seconds |
+| Payments only flow from firm to worker, so test dollars piled up at the LSP | A refill sends them back round, standing in for a firm's bank top-up |
+| A worker's wallet can receive only as much room as the LSP gave it | Cash out frees room |
+| A firm cancels late on a worker who never collects | Uncollected pay goes back after 12 hours, or 10 minutes on demo shifts |
+
+## Limits
+
+- The desk can stall: it cannot spend the pay, but if it stops before paying, the money goes back to the firm and the worker is unpaid.
+- The desk and a worker together could collect for work that was not done. The signed log is evidence, not prevention.
+- If the phone stays off more than 12 hours after a block ends, that payment fails. We tested 10 minutes on our server and 151 seconds on a real phone.
+- A lost phone or cleared browser loses the worker's secrets. There is no recovery yet.
+- Paying wages in a token is restricted in many places. Real use needs a licensed payroll partner.
+- Two interviews: one firm said no, one said yes with conditions ([docs/INTERVIEWS.md](docs/INTERVIEWS.md)). That is not proof of a market.
+
+## What we learned about the Fiber tools
+
+- **Hosted LSP made this possible.** Keys on the phone, and pay that waits while the phone is off, are the product.
+- **The same-hash desk pattern** from the LSP's own tests (`lsp/tests/same_hash.rs`, in CKB) worked in SUSD on testnet.
+- **We changed one line in fiber-lsp-sdk 0.1.1** so an invoice can use a secret the app already made. The signer's checks are untouched. See `server/patch-sdk.mjs`.
+- **The SDK allows one open payment or invoice per wallet**, has no cancel method (we call the tenant RPC directly), and has no watchtower support yet.
+
+## Roadmap
+
+1. **January:** a pilot with 3 to 5 event and catering firms, measuring shifts filled, late cancels and how fast pay arrives.
+2. **February to March:** a licensed payroll partner, wage-law checks, real money in and out, wallet recovery, a security review of the desk.
+3. **Mainnet**, once Fiber's hosted LSP is ready for it: a real dollar token, the desk run by the payroll partner, firms on their own nodes.
+4. **Later 2027:** agencies and venues, workers' records usable across firms, late-cancel pay matched to each country's law.
+
+## Team and credits
+
+Samuel ([timix648](https://github.com/timix648)): payments, wallet and backend. da-b0s: screens, interviews and video.
+
+Thanks to the Fiber team for Hosted LSP and fiber-lsp-sdk (joii2020), to truthixify for SUSD and its faucet, and to quake for the fiber-demo examples.
+
+Test money only. Not for real funds.
