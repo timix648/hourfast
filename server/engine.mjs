@@ -66,7 +66,7 @@ export class Engine {
     b.lockedAt ??= Date.now(); // after a crash the hold exists but its time was not saved: the earlier time is safer, so never move it later
     b.holdInvoice ??= i.invoice_address;
     if (i.status === 'Received') {
-      b.holdExpiresAt ??= await tlcExpiry(b.hash) ?? undefined;
+      b.heldAt ??= Date.now(); b.holdExpiresAt ??= await tlcExpiry(b.hash) ?? undefined;
       if (s?.payer === 'own') { // the outside wallet chose the hold's time limit: refuse it if it would end before we could still pay safely
         if (!b.holdExpiresAt) return 'pending';
         const end = Date.parse(s.startsAt) + (b.trip ? 0 : (b.i + 1) * s.blockMs);

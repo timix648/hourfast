@@ -14,7 +14,7 @@ const log = (s, kind, text, extra = {}) => {
 const view = s => {
   const sum = f => s.blocks.filter(f).reduce((a, b) => a + b.payCents, 0);
   const { doorCode, timers, ...pub } = s; const clean = h => { const { readying, ...o } = h; return o; }; pub.blocks = s.blocks.map(clean); pub.trip = clean(s.trip); const trip = ['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0;
-  return { ...pub, mock: true, arrivedAt: s.arrivedAt ?? null, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded, payer: s.payer || 'demo', payTheseInvoices: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? [...s.blocks, s.trip].map(b => ({ item: b.trip ? 'trip' : 'block ' + (b.i + 1), cents: b.payCents + Math.ceil(b.payCents * 0.03), invoice: 'fibt_mock_' + (b.trip ? 'trip' : b.i) })) : [], totals: {
+  return { ...pub, mock: true, arrivedAt: s.arrivedAt ?? null, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded, payer: s.payer || 'demo', payTheseInvoices: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? [...s.blocks, s.trip].map(b => ({ item: b.trip ? 'trip' : 'block ' + (b.i + 1), cents: b.payCents + Math.ceil(b.payCents * 0.03), invoice: 'fibt_mock_' + (b.trip ? 'trip' : b.i), paid: false })) : [], payBy: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? new Date(Date.now() + 30 * 60000).toISOString() : null, totals: {
     setAsideCents: sum(b => ['SET_ASIDE', 'STARTED', 'DUE', 'PAYING'].includes(b.state)),
     paidCents: sum(b => ['PAID_WORKER', 'CLAIMED'].includes(b.state)) + trip, returnedCents: sum(b => b.state === 'RETURNED') } };
 };
