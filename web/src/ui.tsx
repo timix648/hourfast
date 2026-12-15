@@ -18,18 +18,12 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
             <NavLink to="/proof">Every run</NavLink>
             <NavLink to="/break">Try to break it</NavLink>
             <NavLink to="/firm/new">Post a shift</NavLink>
-            <span className="tags">
-              {mock && <span className="tag">Demo data</span>}
-              <span className="tag">Test money</span>
-            </span>
           </nav>
         )}
-        {!wide && (
-          <span className="tags">
-            {mock && <span className="tag">Demo data</span>}
-            <span className="tag">Test money</span>
-          </span>
-        )}
+        <span className="tags">
+          {mock && <span className="tag">Demo data</span>}
+          <span className="tag">Test money</span>
+        </span>
       </header>
       <main id="main" tabIndex={-1}>{children}</main>
       {wide && (

@@ -40,7 +40,8 @@ main { outline: none; }
 .mark { font-weight: 700; font-size: 22px; text-decoration: none; letter-spacing: -0.035em; display: inline-flex; align-items: center; gap: 9px; }
 .mark::before { content: ''; width: 24px; height: 24px; border-radius: 7px; background: var(--money); }
 .mark:hover { color: var(--ink); }
-.nav { display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; font-size: 16px; }
+.nav { display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; font-size: 16px; margin-left: auto; }
+@media (max-width: 640px) { .nav { order: 3; flex-basis: 100%; margin-left: 0; } }
 .nav a { text-decoration: none; padding: 6px 0; }
 .nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 6px; }
 .tags { display: flex; gap: 6px; }
@@ -197,11 +198,11 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .note { position: absolute; background: var(--sheet); border-radius: 16px; padding: 11px 15px; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .3); font-size: 14px; line-height: 1.3; display: flex; gap: 11px; align-items: center; }
 .note b { font-weight: 650; }
 .note .dot { width: 30px; height: 30px; border-radius: 50%; background: var(--money-soft); color: var(--money); display: grid; place-items: center; flex: none; }
-.note.n1 { left: 0; top: 130px; }
-.note.n2 { right: 0; top: 340px; width: 190px; display: block; }
-.note .track { height: 6px; border-radius: 3px; background: var(--paper-2); margin-top: 9px; overflow: hidden; }
+.note.n1 { left: -16px; top: 458px; }
+.note.n2 { right: -16px; top: 610px; width: 200px; display: block; }
+.note .track { display: block; height: 6px; border-radius: 3px; background: var(--paper-2); margin-top: 9px; overflow: hidden; }
 .note .track > i { display: block; height: 100%; width: 60%; background: var(--money); border-radius: 3px; }
-@media (max-width: 560px) { .note { display: none; } }
+@media (max-width: 560px) { .note, .note.n2 { display: none; } }
 .ticker { margin: 80px calc(50% - 50vw) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--sheet); overflow: hidden; }
 .ticker ul { display: flex; width: max-content; list-style: none; margin: 0; padding: 0; }
 .ticker li { padding: 16px 28px; white-space: nowrap; border-right: 1px solid var(--paper-2); }

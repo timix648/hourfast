@@ -44,7 +44,7 @@ export default function WorkerShift() {
   const lastGot = useRef<number | null>(null);
   useEffect(() => {
     if (!shift) return;
-    if (lastGot.current !== null && got > lastGot.current && mine) { landed.show(`+${money(got - lastGot.current)} paid`); wallet.refreshBalance(); }
+    if (lastGot.current !== null && got > lastGot.current && mine) { landed.show(`+${money(got - lastGot.current)} paid`); wallet.refreshBalance(); setTimeout(wallet.refreshBalance, 4000); setTimeout(wallet.refreshBalance, 12000); }
     lastGot.current = got;
   }, [got]); // eslint-disable-line react-hooks/exhaustive-deps
 
