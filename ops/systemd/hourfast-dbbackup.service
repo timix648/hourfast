@@ -1,0 +1,6 @@
+[Unit]
+Description=Hourfast database copy
+[Service]
+Type=oneshot
+User=hourfast
+ExecStart=/opt/hourfast/node24/bin/node /opt/hourfast/ops/dbbackup.mjs
