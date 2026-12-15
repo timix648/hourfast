@@ -260,6 +260,9 @@ The worker's keys stay on the phone, so part of the payment code runs inside da-
 | makeHashes(shiftId, count) | When the worker taps Accept. It is immediate. Count is the number of blocks plus one. Send the result to accept |
 | join() | Straight after accept, in the background. **The first time takes about two minutes**, so never make the worker wait on it |
 | startReceiving(shiftId, workerKey) | After join, when the shift page opens, and when the phone wakes |
+| recoveryCode() | Show once after the first accepted shift, ask the worker to write it down |
+| restore(code) | "I lost my phone" screen on a new phone. Returns the shifts that may still owe pay; call startReceiving for each |
+| saveBackup() | Runs by itself; call it again after showing the code if you want |
 | onStatus(callback) | To show starting, online, offline or error |
 | balanceCents() | To show the total paid |
 | checkFirm(firmId) | On the shift offer: "This firm's record on CKB: 9 shifts, 4 cancelled late". It reads CKB directly, not our server |
@@ -335,7 +338,7 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 | Desk stops before paying | Money goes back to the firm | Worker |
 | Desk stops after paying | It must collect on restart | Desk |
 | Worker's phone is off past the limit | Payment fails and the channel closes | Worker |
-| Worker clears the browser or loses the phone | Secrets are gone. No recovery in this version | Worker |
+| Worker clears the browser or loses the phone | With the recovery code, unpaid blocks are still collected on a new phone. Money already in the old channel is not recovered | Worker |
 
 ## Engine rules
 

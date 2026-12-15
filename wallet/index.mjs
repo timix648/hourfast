@@ -3,8 +3,9 @@
 // so this protects against our server, not against someone holding the unlocked phone.
 import { BrowserStorage, fiberlsp, FiberLspEvent } from 'fiber-lsp-sdk';
 import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
-import { step, finished } from './core.mjs'; import { checkFirm } from './check.mjs'; import { publishWorkerRecord, checkWorker } from './worker-record.mjs'; import { unlock, supported, inUse } from './passkey.mjs';
+import { step, finished } from './core.mjs'; import { checkFirm } from './check.mjs'; import { publishWorkerRecord, checkWorker } from './worker-record.mjs'; import { unlock, supported, inUse } from './passkey.mjs'; import * as rec from './recovery.mjs';
 const CKB = 'https://testnet.ckb.dev/rpc', K = 'hourfast.', hex = u => [...u].map(b => b.toString(16).padStart(2, '0')).join(''), rand = () => hex(crypto.getRandomValues(new Uint8Array(32))), bytes = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16)), sleep = ms => new Promise(r => setTimeout(r, ms));
+const code = () => { let c = localStorage.getItem(K + 'code'); if (!c) { c = rec.newCode(); localStorage.setItem(K + 'code', c); } return c; }, shifts = () => JSON.parse(localStorage.getItem(K + 'shifts') || '{}');
 const keep = k => { let v = localStorage.getItem(K + k); if (!v) { v = rand(); localStorage.setItem(K + k, v); } return v; };
 const again = async (f, n = 6) => { for (let i = 1; ; i++) try { return await f(); } catch (e) { if (i >= n || !(e instanceof TypeError || ['TimeoutError', 'AbortError'].includes(e.name))) throw e; await sleep(Math.min(1000 * i, 4000)); } }; // phones lose signal, so every request here is safe to repeat
 const ckb = (method, params) => again(async () => { const r = await (await fetch(CKB, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 1, jsonrpc: '2.0', method, params }), signal: AbortSignal.timeout(20000) })).json(); if (r.error) throw Error(r.error.message); return r.result; });
@@ -44,9 +45,18 @@ export function createWallet({ api = '', passkey = false } = {}) {
     join() { return joining ??= (async () => { try { say('starting', 'Starting'); await connect();
       if (localStorage.getItem(K + 'opened')) { say('starting', 'Reconnecting'); for (let i = 0; i < 60 && !await ready(); i++) await sleep(1000); if (!await ready()) throw Error('Your wallet is not answering yet. Please try again.'); } // never open a second wallet
       else if (!await ready()) await open(); localStorage.setItem(K + 'opened', '1'); say('online'); return { ready: true }; } catch (e) { joining = undefined; say('error', e.message); throw e; } })(); },
-    async makeHashes(shiftId, count) { const k = K + 'secrets.' + shiftId, s = JSON.parse(localStorage.getItem(k) || 'null') ?? Array.from({ length: count }, rand); localStorage.setItem(k, JSON.stringify(s));
+    // Secrets come from the recovery code, so a new phone with the code can still collect pay that has not arrived yet.
+    async makeHashes(shiftId, count) { const k = K + 'secrets.' + shiftId, s = JSON.parse(localStorage.getItem(k) || 'null') ?? await Promise.all(Array.from({ length: count }, (_, i) => rec.secret(code(), shiftId, i))); localStorage.setItem(k, JSON.stringify(s));
       return Promise.all(s.map(async x => '0x' + hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(x)))))); },
+    recoveryCode: () => code(), // show once and ask the worker to write it down
+    async saveBackup() { const box = await rec.seal(code(), { v: 1, shifts: shifts() }); await call('/wallet/backup', box); localStorage.setItem(K + 'backedUp', Date.now()); return true; },
+    // On a new phone: returns the shifts that may still owe pay. Call startReceiving for each, one at a time.
+    async restore(c) { const id = await rec.backupId(c), { box } = await call('/wallet/backup/' + id), d = await rec.unseal(c, box);
+      localStorage.setItem(K + 'code', c.toUpperCase().trim()); localStorage.setItem(K + 'shifts', JSON.stringify(d.shifts));
+      for (const [sid, x] of Object.entries(d.shifts)) localStorage.setItem(K + 'secrets.' + sid, JSON.stringify(await Promise.all(Array.from({ length: x.n }, (_, i) => rec.secret(c, sid, i)))));
+      return Object.entries(d.shifts).map(([shiftId, x]) => ({ shiftId, workerKey: x.key })); },
     async startReceiving(shiftId, workerKey) { await this.join(); const my = ++loop, secrets = JSON.parse(localStorage.getItem(K + 'secrets.' + shiftId) || '[]');
+      const all = shifts(); if (all[shiftId]?.key !== workerKey) { all[shiftId] = { key: workerKey, n: secrets.length }; localStorage.setItem(K + 'shifts', JSON.stringify(all)); this.saveBackup().catch(() => {}); }
       (async () => { while (my === loop) { try { const { shift } = await call('/shifts/' + shiftId); await step({ client, shift, secret: i => bytes(secrets[i]), lookup: async h => (await call('/hashes/' + h)).shift, send: (i, invoice) => call(`/shifts/${shiftId}/blocks/${i}/invoice`, { invoice }, workerKey) }); if (status !== 'online') say('online'); if (finished(shift) && !(await client.listPayments()).some(p => !p.complete)) break; } catch (e) { if (my === loop) say(e.code === 'FULL' ? 'full' : 'offline', e.message); } await sleep(1000); } })(); },
     async canReceive(cents) { const r = await this.roomCents(); return { ok: r >= cents, roomCents: r }; }, // check before accepting a shift
     async roomCents() { await connect(); const c = await ready(); return c ? Number(c.remoteBalance / 1000000n) : 0; },

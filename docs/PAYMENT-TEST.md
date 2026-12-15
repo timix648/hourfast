@@ -136,6 +136,20 @@ Our hub node T joined the public testnet network. Its map showed 73 nodes: 27 on
 
 So Hourfast's hub can pay any 0.11 node it has a channel with, in SUSD. Older 0.10 nodes cannot open channels with it.
 
+## Lost phone (15 December)
+
+Payment secrets now come from a recovery code (160 bits, 8 groups of 4), not from random numbers. The wallet keeps a sealed list of its shifts on our server, under a name made from the code. Only the code opens it.
+
+| Step | Result |
+|---|---|
+| Phone A accepts a 2-block shift, backs up | Saved at 6 s |
+| Block 1 paid to phone A, then phone A is killed | 67 s; block 2 still unpaid |
+| Phone B types A's code | Shift found and secrets rebuilt at 69 s |
+| Block 2 | Paid to phone B, +$2.00, both blocks CLAIMED at 172 s |
+| What our server holds | A 149-character sealed box; the code is not in it |
+
+Not covered: money already received in phone A's channel. The SDK can export the whole wallet (exportBackup), but the export was 2.2 MB for a newer test wallet and 13 MB for one with 100+ payments, because it carries the full channel history. That is the same growth behind issue #1834. Test: `server/test/recover.mjs`.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

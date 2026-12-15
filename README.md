@@ -70,6 +70,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 | Worker's own record | Published from the worker's own key (4 shifts); a firm's check confirmed our signature and the history |
 | Evidence check | 62 of 62 receipts valid; 72 paid blocks proven, $84.00; firm record matches CKB |
 | Outside Fiber nodes | Our hub opened a $2 SUSD channel with a public 0.11 node it does not run and paid it in 1.26 s; 0.10 nodes refuse |
+| Lost phone | Phone killed after block 1 was paid; a second phone typed the recovery code and collected block 2 (+$2.00). Our server stores only a 149-character sealed box |
 | Tampering with the evidence | Changing an amount, faking a secret, hiding or renaming a late cancel: all caught |
 
 **A finding we fixed.** The long failure test found that after the desk was killed, a payment could fail before its links were back, and the worker's wallet then cancelled the invoice it thought was no longer needed. Failed payments are now retried safely, and the wallet only clears an invoice whose pay was already made or went back. The second run passed 20 of 20.
@@ -185,7 +186,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 - The desk can stall: it cannot spend the pay, but if it stops before paying, the money goes back to the firm and the worker is unpaid.
 - The desk and a worker together could collect for work that was not done. The signed log is evidence, not prevention.
 - If the phone stays off more than 12 hours after a block ends, that payment fails. We tested 10 minutes on our server and 151 seconds on a real phone.
-- A lost phone or cleared browser loses the worker's secrets. There is no recovery yet.
+- A lost phone: with the recovery code the worker still collects every block not yet paid (tested on testnet). Money already received in the old phone's channel is not recovered yet: the full wallet backup was 2.2 to 13 MB in our tests, too big to send after each payment.
 - Paying wages in a token is restricted in many places. Real use needs a licensed payroll partner.
 - Two interviews: one firm said no, one said yes with conditions ([docs/INTERVIEWS.md](docs/INTERVIEWS.md)). That is not proof of a market.
 
@@ -199,7 +200,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 ## Roadmap
 
 1. **January:** a pilot with 3 to 5 event and catering firms, measuring shifts filled, late cancels and how fast pay arrives.
-2. **February to March:** a licensed payroll partner, wage-law checks, real money in and out, wallet recovery, a security review of the desk.
+2. **February to March:** a licensed payroll partner, wage-law checks, real money in and out, recovery of money already received, a security review of the desk.
 3. **Mainnet**, once Fiber's hosted LSP is ready for it: a real dollar token, the desk run by the payroll partner, firms on their own nodes.
 4. **Later 2027:** agencies and venues, workers' records usable across firms, late-cancel pay matched to each country's law.
 

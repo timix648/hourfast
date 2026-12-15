@@ -2,7 +2,7 @@
 import http from 'node:http'; import { execFileSync } from 'node:child_process'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
 import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts } from './record.mjs'; import { receipt, publicKey, attest } from './receipts.mjs'; import { chain } from './record.mjs'; import { rpc, units, UDT } from './nodes.mjs';
 const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/var/lib/hourfast/hourfast.db';
-const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT)');
+const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT); CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY, box TEXT, at INT)');
 const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200'), everything: db.prepare('SELECT body FROM shifts'), byHash: db.prepare('SELECT body FROM shifts WHERE body LIKE ? LIMIT 1') };
 const live = new Map(); // one object per shift, so the API and the engine never overwrite each other
 const store = { get(id) { if (!live.has(id)) { const r = q.get.get(id); if (!r) return null; live.set(id, JSON.parse(r.body)); } return live.get(id); }, save(s) { q.put.run(s.id, s.closed ? 1 : 0, JSON.stringify(s)); live.set(s.id, s); }, active: () => q.act.all().map(r => r.id) };
@@ -56,7 +56,13 @@ function limitPosts(ip) { if (ip === 'local') return; const now = Date.now(), a 
   if (a.filter(t => now - t < 36e5).length >= PER_HOUR || a.length >= PER_DAY) throw new Bad(429, 'limit', 'You have posted a lot of test shifts. Please wait a while.'); a.push(now); posts.set(ip, a); }
 const lockedCents = () => store.active().map(id => store.get(id)).filter(s => ['SETTING_ASIDE', 'SET_ASIDE', 'IN_PROGRESS', 'CANCELLED_LATE'].includes(s.state))
   .reduce((a, s) => a + items(s).filter(b => !['CLAIMED', 'RETURNED', 'PROPOSED'].includes(b.state) || s.state === 'SETTING_ASIDE').reduce((x, b) => x + b.payCents + b.feeCents, 0), 0);
+// Lost-phone backups: a sealed box under a name derived from the worker's recovery code. We cannot open or link it.
+const saves = new Map(), putBackup = db.prepare('INSERT INTO backups(id, box, at) VALUES(?, ?, ?) ON CONFLICT(id) DO UPDATE SET box = excluded.box, at = excluded.at'), getBackup = db.prepare('SELECT box, at FROM backups WHERE id = ?');
+function limitSaves(ip) { if (ip === 'local') return; const now = Date.now(), a = (saves.get(ip) || []).filter(t => now - t < 36e5); if (a.length >= 120) throw new Bad(429, 'limit', 'Too many backups. Please wait a while.'); a.push(now); saves.set(ip, a); }
 const routes = [
+  ['POST', /^\/api\/wallet\/backup$/, (_, b, _k, ip) => { limitSaves(ip); if (!/^[0-9a-f]{64}$/.test(b.id || '') || typeof b.box !== 'string' || b.box.length > 16000 || !/^[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+$/.test(b.box)) throw new Bad(400, 'bad_input', 'Not a backup.');
+    putBackup.run(b.id, b.box, Date.now()); return { saved: true }; }],
+  ['GET', /^\/api\/wallet\/backup\/([0-9a-f]{64})$/, ([id], _b, _k, ip) => { limitSaves(ip); const r = getBackup.get(id); if (!r) throw new Bad(404, 'not_found', 'No backup for that code.'); return { box: r.box, savedAt: new Date(r.at).toISOString() }; }],
   ['GET', /^\/api\/wallet\/config$/, () => walletConfig],
   ['POST', /^\/api\/wallet\/register$/, (_, b) => onboard.register(b)],
   ['POST', /^\/api\/wallet\/sponsor$/, (_, b, _k, ip) => onboard.sponsor(b, ip)],

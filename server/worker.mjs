@@ -3,7 +3,7 @@
 import { MemoryStorage, fiberlsp, FiberLspEvent, debugRegisterTenant } from 'fiber-lsp-sdk';
 import { ccc } from '@ckb-ccc/core'; import { JsonRpcTransformers } from '@ckb-ccc/core/advanced';
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'; import { createHash, randomBytes } from 'node:crypto'; import v8 from 'node:v8';
-import { wallet } from './wallet-key.mjs'; import { step, finished } from '../wallet/core.mjs';
+import { wallet } from './wallet-key.mjs'; import { step, finished } from '../wallet/core.mjs'; import * as rec from '../wallet/recovery.mjs';
 const [name, cmd, ...a] = process.argv.slice(2), S = '/var/lib/hourfast/secrets/', FILE = S + name + '.phone', CKB = 'https://testnet.ckb.dev/rpc', LSP = 'http://127.0.0.1:18227';
 const UDT = JSON.parse(readFileSync('/var/lib/hourfast/susd.json')), hex = n => '0x' + BigInt(n).toString(16), log = (...x) => console.log(new Date().toISOString().slice(11, 23), ...x);
 class PhoneStorage extends MemoryStorage {
@@ -37,8 +37,14 @@ if (cmd === 'open') {
       await x.prepareSighashAllWitness(lock, 65, w.client); return { ...tx, witnesses: (await s.signOnlyTransaction(x)).witnesses }; } };
   log('tenant', t.tenantId); const t0 = Date.now(); let o = await c.openChannel({ wallet: sponsorOnly }); log('opening', o.state, o.failureReason ?? '');
   for (let i = 0; i < 150; i++) { const x = await ch(); if (x) { log('READY', x.channelId, 'receive room $' + usd(x.remoteBalance), 'own $' + usd(x.localBalance), ((Date.now() - t0) / 1000).toFixed(0) + 's'); break; } if (i % 10 === 0) { o = (await c.listChannels())[0]; log(o?.state, o?.needsWallet ? 'needs wallet' : '', o?.failureReason ?? ''); if (o?.needsWallet) await c.openChannel({ wallet: sponsorOnly }); } await sleep(2000); }
+} else if (cmd === 'setcode') { storage.app.code ??= rec.newCode(); storage.flush(); console.log(JSON.stringify(storage.app.code));
+} else if (cmd === 'backup') { const [api, sid, key] = a, box = await rec.seal(storage.app.code, { v: 1, shifts: { [sid]: { key, n: storage.app[sid].length } } });
+  const r = await fetch(api + '/api/wallet/backup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(box) }); console.log(JSON.stringify(await r.json()));
+} else if (cmd === 'restore') { const [api, code] = a, { box } = await (await fetch(api + '/api/wallet/backup/' + await rec.backupId(code))).json(), d = await rec.unseal(code, box); storage.app.code = code;
+  for (const [sid, x] of Object.entries(d.shifts)) storage.app[sid] = await Promise.all(Array.from({ length: x.n }, (_, i) => rec.secret(code, sid, i))); storage.flush();
+  console.log(JSON.stringify(Object.entries(d.shifts).map(([shiftId, x]) => ({ shiftId, workerKey: x.key }))));
 } else if (cmd === 'hashes') {
-  const P = storage.app[a[0]] ??= Array.from({ length: +a[1] }, () => randomBytes(32).toString('hex')); storage.flush();
+  const P = storage.app[a[0]] ??= storage.app.code ? await Promise.all(Array.from({ length: +a[1] }, (_, i) => rec.secret(storage.app.code, a[0], i))) : Array.from({ length: +a[1] }, () => randomBytes(32).toString('hex')); storage.flush();
   console.log(JSON.stringify(P.map(x => '0x' + createHash('sha256').update(Buffer.from(x, 'hex')).digest('hex'))));
 } else if (cmd === 'invoice') {
   const x = await ch(), P = storage.app[a[0]][+a[1]]; const r = await c.createInvoice({ channelId: x.channelId, amount: BigInt(Math.round(a[2] * 100)) * 1000000n, expirySeconds: 100800, finalTlcExpiryDeltaMs: 43200000, hashAlgorithm: 'sha256', preimage: Buffer.from(P, 'hex') });
