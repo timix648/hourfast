@@ -26,9 +26,17 @@ const onboard = new Onboard(db, Bad), TYPE_ID = '0x00000000000000000000000000000
 const record = new Record(() => q.everything.all().map(r => JSON.parse(r.body)));
 if (process.env.PUBLISH_RECORD === '1') setInterval(() => record.tick(), 15000); // only the live service writes the firm record; test copies never do
 let lastBreak = 0, lastWhat = null; // loaded from the database below, so a restart does not reopen the window // judges may stop our own services on purpose, at most once a minute
-function breakIt(what) {
+// Judges may stop our own services on purpose, but only from a live demo shift they posted (its firm key), at most
+// 3 times per shift and 6 times an hour per address, once a minute overall, and never while another tester's pay is moving.
+function breakIt(what, shiftId, key, ip) {
   if (!['desk', 'backend'].includes(what)) throw new Bad(400, 'bad_input', 'You can stop the desk or the backend.');
-  lastBreak = Math.max(lastBreak, lastStop()?.at ?? 0); if (Date.now() - lastBreak < 60000) throw new Bad(429, 'wait', 'Something was just stopped. Try again in a minute.'); lastBreak = Date.now(); lastWhat = what; hit('break', what); 
+  const s = get(String(shiftId || '')); who(s, 'firm', key);
+  if (!s.demoBlockSeconds || s.closed || Date.now() - Date.parse(s.createdAt) > 2 * 3600000) throw new Bad(409, 'not_now', 'Stopping a service works only during a demo shift you posted in the last 2 hours.');
+  if (ip !== 'local' && hits('breakip', ip, 36e5) >= 6) throw new Bad(429, 'limit', 'You have stopped our services a lot this hour. Please wait a while.');
+  if (hits('breakshift', s.id, 864e5) >= 3) throw new Bad(429, 'limit', 'This shift has already stopped our services 3 times. Start another shift to try again.');
+  const moving = store.active().filter(id => id !== s.id).map(id => store.get(id)).some(x => x.state === 'SETTING_ASIDE' || items(x).some(b => ['PAYING', 'PAID_WORKER'].includes(b.state)));
+  if (moving) throw new Bad(409, 'busy', "Another tester's pay is moving right now. Try again in a minute.");
+  lastBreak = Math.max(lastBreak, lastStop()?.at ?? 0); if (Date.now() - lastBreak < 60000) throw new Bad(429, 'wait', 'Something was just stopped. Try again in a minute.'); lastBreak = Date.now(); lastWhat = what; hit('break', what); hit('breakshift', s.id); if (ip !== 'local') hit('breakip', ip);
   if (what === 'backend') { setTimeout(() => process.kill(process.pid, 'SIGKILL'), 300); return { ok: true, stopped: 'backend', note: 'The backend stops now and restarts in about 3 seconds.' }; }
   const pid = execFileSync('pgrep', ['-u', 'hourfast', '-f', '-x', '/opt/hourfast/bin/fnn -c /var/lib/hourfast/D/config.yml -d /var/lib/hourfast/D'], { encoding: 'utf8' }).trim().split('\n')[0];
   process.kill(Number(pid), 'SIGKILL'); return { ok: true, stopped: 'desk', note: 'The desk node was killed. It restarts in about 5 seconds.' };
@@ -148,7 +156,7 @@ const routes = [
   ['GET', /^\/api\/evidence$/, () => ({ app: 'hourfast', exportedAt: new Date().toISOString(), receiptKey: { alg: 'Ed25519', x: publicKey }, summary: summary(), firmRecord: { ...record.state, typeId: TYPE_ID }, receipts: q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.closedAt).map(receipt) })],
   ['POST', /^\/api\/wallet\/cashout$/, async (_, b) => { if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
     const { invoice_address } = await rpc('T', 'new_invoice', { amount: units(b.cents), currency: 'Fibt', payment_preimage: '0x' + randomBytes(32).toString('hex'), hash_algorithm: 'sha256', udt_type_script: UDT, expiry: '0x258', description: 'Hourfast test cash out' }); return { invoice: invoice_address }; }],
-  ['POST', /^\/api\/demo\/break$/, (_, b) => breakIt(b.what)],
+  ['POST', /^\/api\/demo\/break$/, (_, b, k, ip) => breakIt(b.what, b.shiftId, k, ip)],
   ['GET', /^\/api\/demo\/status$/, () => ({ lastBreak: lastBreak ? { what: lastWhat, at: new Date(lastBreak).toISOString() } : null })],
   ['GET', /^\/api\/proof$/, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) })],
 ];

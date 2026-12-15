@@ -50,9 +50,9 @@ function Try({ title, text, children }: { title: string; text: React.ReactNode; 
   );
 }
 
-function StopButtons() {
+function StopButtons({ id, firmKey }: { id: string; firmKey?: string }) {
   const [note, setNote] = useState<string | null>(null);
-  const stop = (what: 'desk' | 'backend') => async () => { setNote(null); setNote((await api.breakIt(what)).note); };
+  const stop = (what: 'desk' | 'backend') => async () => { setNote(null); setNote((await api.breakIt(what, id, firmKey)).note); };
   return (
     <div className="stack tight" style={{ margin: 0 }}>
       <div className="row">
@@ -101,7 +101,7 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
             <Try title="Lose the phone." text={<>On the worker's phone, open "If you lose this phone" and copy the code. Then open the <Link to="/restore">new phone page</Link> in another browser and type it: pay that has not arrived yet still comes.</>} />
             <Try title="Pay from your own Fiber wallet." text={<>Running a Fiber node (version 0.11)? Start another test shift and, instead of Set aside, open the <Link to={'/firm/s/' + id}>firm view</Link> and choose "Pay from my own Fiber wallet". Pay the invoices it shows from your node.</>} />
             <Try title="Stop our service." text="These really stop it, mid-shift if you like. It restarts by itself in a few seconds and carries on where it was.">
-              <StopButtons />
+              <StopButtons id={id} firmKey={key} />
             </Try>
           </ul>
         </li>

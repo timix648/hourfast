@@ -53,7 +53,7 @@ $('arrived').onclick = async () => { await api(`/shifts/${S.id}/arrived`, {}, S.
 $('end').onclick = async () => { await api(`/shifts/${S.id}/end-early`, {}, S.f); refresh(); };
 $('power').onclick = async () => { phoneOn = !phoneOn; $('phone').classList.toggle('off', !phoneOn); $('power').textContent = phoneOn ? 'Switch the phone off' : 'Switch the phone on';
   $('power').disabled = true; if (phoneOn) { await w.startReceiving(S.id, S.w); log('Phone switched on.'); } else { await w.stop(); log('Phone switched off. Its wallet is shut down: it cannot sign or receive.'); } $('power').disabled = false; refresh(); };
-for (const [id, what] of [['kill-desk', 'desk'], ['kill-api', 'backend']]) $(id).onclick = async () => { try { const r = await api('/demo/break', { what }); log(r.note); } catch (e) { log(e.message); } };
+for (const [id, what] of [['kill-desk', 'desk'], ['kill-api', 'backend']]) $(id).onclick = async () => { try { if (!S.id) return log('Post a shift first. Stopping a service works only during your own demo shift.'); const r = await api('/demo/break', { what, shiftId: S.id }, S.f); log(r.note); } catch (e) { log(e.message); } };
 $('publish').onclick = async () => { enable(['publish'], false); $('mine').textContent = 'Saving your record with your own key. About a minute.';
   try { const r = await w.publishRecord(); const lock = await w.workerLock();
     for (let i = 0; i < 40; i++) { const c = await w.checkWorker(lock); if (c.ok) { $('mine').innerHTML = `<span class="ok">Your record on CKB, checked:</span> ${c.onChain.shifts} shifts, ${c.onChain.worked} worked, ${c.onChain.noShows} no-shows. Only your key can change this cell, and our signature on it is valid.`; return; } await sleep(4000); }

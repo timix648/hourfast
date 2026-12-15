@@ -101,7 +101,7 @@ export const api = {
   proof: () => call<{ shifts: ProofRun[]; mock?: boolean }>('/proof'),
   summary: () => call<ProofSummary>('/proof/summary'),
   /** Really stops our payment desk or the backend, for judges. At most once a minute. */
-  breakIt: (what: 'desk' | 'backend') => call<{ ok: true; stopped: string; note: string }>('/demo/break', { what }),
+  breakIt: (what: 'desk' | 'backend', shiftId: string, firmKey?: string) => call<{ ok: true; stopped: string; note: string }>('/demo/break', { what, shiftId }, firmKey),
 };
 
 // Keys stay on the device that received them. These live beside the wallet's own storage,
