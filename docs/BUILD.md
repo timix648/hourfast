@@ -259,7 +259,7 @@ The worker's keys stay on the phone, so part of the payment code runs inside da-
 | cashOut(cents) | A "Cash out (test)" button. It sends the money back to us and frees room |
 | stop() | When leaving the page |
 
-Load the real one with: import { createWallet } from 'https://hourfast.144-91-116-230.sslip.io/wallet/wallet.js'.
+Load the real one with: import { createWallet } from 'https://hourfast.144-91-116-230.sslip.io/wallet/wallet.js'. In the worker app use createWallet({ passkey: true }): a new wallet is then locked with the phone's own fingerprint, face or PIN, and it asks for that each time the app opens. Phones without support fall back to the older device password. Leave passkey off on the judge page, where a desktop may not have a lock.
 
 **When is it safe to put the phone away?** After clocking in, wait until the current block has hasInvoice true, usually under 15 seconds. Show "Getting your pay ready, keep this open", then "You can put your phone away". Before the shift, do the same with trip.hasInvoice. After the first paid block, the next one is prepared the next time the phone is open.
 

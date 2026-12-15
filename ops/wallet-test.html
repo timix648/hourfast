@@ -3,7 +3,7 @@
 <h1 id=h aria-live=polite>Starting</h1><button id=go hidden>Start a 1 minute test shift</button><button id=late hidden>Test a late cancel</button><p>Test money only.</p><pre id=o></pre>
 <script type=module>
 import { createWallet } from '/wallet/wallet.js'; const $=i=>document.getElementById(i), t=()=>new Date().toTimeString().slice(0,8), p=m=>{$('o').textContent+=t()+' '+m+'\n'}, head=m=>{if($('h').textContent!==m){$('h').textContent=m;p(m)}}, sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const w=window.w=createWallet(); let lastS=''; w.onStatus((s,m)=>{const x=s+(m?': '+m:'');if(x!==lastS){lastS=x;p('wallet '+x)} if(!window.joined&&s==='starting')head((m||'Starting')+'. First time takes about 2 minutes. Keep this open.')});
+const w=window.w=createWallet({passkey:new URLSearchParams(location.search).has('lock')}); let lastS=''; w.onStatus((s,m)=>{const x=s+(m?': '+m:'');if(x!==lastS){lastS=x;p('wallet '+x)} if(!window.joined&&s==='starting')head((m||'Starting')+'. First time takes about 2 minutes. Keep this open.')});
 const api=async(path,b,k)=>{for(let i=0;;i++)try{const r=await fetch('/api'+path,b?{method:'POST',headers:{'content-type':'application/json',...(k?{authorization:'Bearer '+k}:{})},body:JSON.stringify(b)}:{}),d=await r.json();if(!r.ok)throw Error(d.message);return d}catch(e){if(!(e instanceof TypeError)||i>8)throw e;await sleep(1500)}};
 const done=s=>[...s.blocks,s.trip].every(b=>['CLAIMED','RETURNED','REVIEW'].includes(b.state)), usd=c=>'$'+(c/100).toFixed(2);
 async function watch(j){ $('go').hidden=$('late').hidden=true; const k=JSON.parse(localStorage.t2); await w.startReceiving(k.id,k.w);

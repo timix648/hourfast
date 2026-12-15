@@ -79,6 +79,11 @@ First published 15 December with 9 closed shifts and 4 late cancels: transaction
 
 On 15 December: 49 receipts signed correctly, 53 paid blocks proven ($59.00), and the firm's record on CKB matched. Changing an amount, or swapping in a fake secret, was caught. A copy is saved in docs/evidence/.
 
+## Judge page and phone lock (15 December)
+
+- **Judge page** (/judge.html): one screen plays the firm and the worker on live testnet. Run in Chrome: a shift paid while the phone was switched off for 45 seconds, a late cancel that paid the trip money, both receipts checked in the browser (signature valid, each payment proven by the phone's secret), the firm's record checked on CKB, and the desk killed from the page.
+- **Phone lock:** with createWallet({ passkey: true }) the wallet is unlocked by the phone's fingerprint, face or PIN, using WebAuthn PRF, instead of a password stored beside the keys. Tested with Chrome's simulated phone authenticator: the wallet opened and reopened with the lock, and stayed locked when the fingerprint was refused. Not yet tried on a real phone. Phones without support fall back to the older device password.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.
