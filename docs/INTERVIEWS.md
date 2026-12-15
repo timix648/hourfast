@@ -73,5 +73,44 @@ Both answered in writing and agreed to be quoted without their names.
 | Basic phones, no heavy apps, no long ID checks | Hourfast is a web link: nothing to download and no ID check in this version. A phone without a modern browser cannot hold the wallet; that is a limit |
 | No-shows | The worker's record on CKB shows no-shows to every firm. A small deposit from new workers is an idea for later |
 
+## Round 3: three more workers (15 December)
+
+All three answered in writing, in their own time, and agreed to be quoted without their names.
+
+**Worker 2: relief and charter driver.** Covers for drivers who are sick or away, and drives charters for church groups, wedding convoys and funeral parties on long-distance routes. Jobs come from drivers' WhatsApp groups, dispatchers and park officials who call when a bus needs a driver urgently.
+- **Cancelled on arrival, many times.** Called at 10 PM for a 5:30 AM long-distance trip, up at 3 AM, at the terminal by 4:40, then told the regular driver had turned up. Nothing paid: "sorry o, next time."
+- **What it cost:** early-morning transport at double price and food for the road, plus a shorter charter that same morning that he had turned down. That charter paid about five times what he spent getting to the terminal.
+- **Late pay:** casual agents say "management hasn't approved the voucher". He called one agent every day for three weeks for his balance. "You end up spending airtime to beg for your own sweat."
+- **On Hourfast:** "If I open my phone before leaving my house at 3 AM and see clearly that the money is already locked down... my mind will be 100% at rest." He would pick that firm "every single time, without thinking twice."
+- **Worries:** withdrawing at once to his usual bank or mobile money account without charges or "pending"; a simple app with few buttons that does not use much data.
+
+**Worker 3: student usher and brand promoter** in a university town. Weekend weddings and funerals, flyer and promo work for new shops, and loading at wholesale shops. Jobs come from coordinators' WhatsApp groups and course mates.
+- **Cancelled halfway there.** Dressed and halfway to a Saturday job when the coordinator said on a voice note that only half the team was needed. Nothing paid: "abeg no vex, I'll put you on the next one."
+- **What it cost:** transport and food, plus a small campus job she had turned down for it. "I ended up in the negative for the whole weekend."
+- **Late pay:** "you'll get alert by Monday" becomes two weeks of messages left on read; one job took almost three weeks because the agency said the client had not paid.
+- **On Hourfast:** "taking a casual gig feels like gambling with your transport money... I'd prioritize that platform over random WhatsApp links every single time."
+- **Worries:** instant withdrawal, no large commission or transfer fee on small payouts, and support that answers when a payout hangs.
+
+**Worker 4: warehouse and factory loader**, sometimes event setup. Jobs come from middlemen's WhatsApp groups or a supervisor's call: "You rarely deal directly with the actual company paying for the work."
+- **Cancelled at the gate.** Left before 6 AM, reached the factory gate at 7:30, then told the truck had broken down and the shift moved to the next day. Nothing paid. The next day fewer hands were used and he missed out again.
+- **What it cost:** transport and breakfast before earning anything, plus a welding assistant job he had turned down for it.
+- **Late pay:** agents sometimes hold money the company has already paid. He chased one for nearly three weeks: "sounding desperate for money you already sweated for."
+- **On Hourfast:** "Between a regular agent promising 'come tomorrow, pay is sure' and a firm using an app that locks the money upfront, I will choose the firm with the app every single time."
+- **Worries:** instant withdrawal without charges; **a supervisor who sends him home by word of mouth instead of cancelling in the app, to avoid the payment, and how he proves he came**; an app that is light on data and battery and works on a weak network. "If you get the payout and dispute part right, people will adopt it fast."
+
+## What rounds 2 and 3 tell us
+- **Four workers, four different jobs (usher and logistics helper, relief driver, student promoter, factory loader), the same story:** a late cancel after travelling, nothing paid, a lost day's other work, and weeks of chasing late pay.
+- **All four said they would choose a firm that locks the pay first.** Three said "every single time"; the fourth would "prioritize that firm over anyone else". None said no. Small sample, same answer.
+- **The same worries from all of them:** getting the money out fast with no fees; who decides a dispute; and a light, simple app.
+- **Middlemen sit between the worker and the paying company** in almost every case. Late pay often happens at the middleman, not the company. The agency is our customer, and the locked pay protects the worker from the middleman too.
+
+## Answers to the round 3 worries
+| Worry | Answer |
+|---|---|
+| "The supervisor sends me home by word of mouth and never cancels in the app" | The worker taps "I'm at the door". If they are not let in within 15 minutes of the start, the trip pay goes to them by itself, with no cancel needed. Tested on testnet (the "kept out at the door" case) |
+| Fast withdrawal, no hidden fees | Needs the licensed payroll partner; the worker pays us nothing. Stated as a limit until then |
+| Light on data, works on weak networks | It is a web page, nothing to install. The first visit downloads about 2 MB (mostly the wallet engine), then it is cached. Pay waits for the phone if the network drops |
+| Few buttons, little reading | One job per screen before the shift: the door code. Being worked on |
+
 ## Still to ask
-Four more workers, ideally in two other kinds of work, and at least one person in another country.
+One more worker, and at least one person in another country.

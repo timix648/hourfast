@@ -145,7 +145,7 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 | Pay reaching a phone that was off, on a real Android phone | Demo blocks last 30 seconds |
 | Killing and restarting our own services | The firm's top-up from a bank is a refill between our nodes |
 | The firm's record cell on CKB | The door code is weak proof that the worker arrived |
-| Interviews: three people who hire, one worker; one agency agreed to a pilot | Tax, payslips, identity and wage law |
+| Interviews: three people who hire, four workers; one agency agreed to a pilot | Tax, payslips, identity and wage law |
 
 ## Run it yourself
 
@@ -222,7 +222,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 - If the phone stays off more than 12 hours after a block ends, that payment fails and goes back to the firm. We tested 10 minutes on our server and 151 seconds on a real phone.
 - A lost phone: with the recovery code the worker still collects every block not yet paid (tested on testnet). Money already received in the old phone's channel is not recovered yet: the full wallet backup was 2.2 to 13 MB in our tests, too big to send after each payment.
 - Paying wages in a token is restricted in many places. Real use needs a licensed payroll partner.
-- Four interviews so far ([docs/INTERVIEWS.md](docs/INTERVIEWS.md)): a shop owner said no (cash flow), an event hirer said yes with conditions, a casual worker said he would pick firms that offer it first, and an agency booking 80 to 120 shifts a month agreed in writing to a test-money pilot with about 5 promoters. That is a start, not proof of a market.
+- Seven interviews so far ([docs/INTERVIEWS.md](docs/INTERVIEWS.md)). Hirers: a shop owner said no (cash flow), an event hirer said yes with conditions, and an agency booking 80 to 120 shifts a month agreed in writing to a test-money pilot with about 5 promoters. Workers: four in different jobs (usher, relief driver, student promoter, factory loader) had all travelled to a shift that was cancelled and been paid nothing, and all four said they would choose a firm that locks pay first. All in one country so far. That is a start, not proof of a market.
 
 ## What we learned about the Fiber tools
 
