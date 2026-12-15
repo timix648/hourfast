@@ -166,6 +166,19 @@ A worker sends a link (`/income.html?w=<their CKB lock>`). The reader's browser 
 
 Limit: Hourfast and the worker together could invent shifts, because we sign the receipts. The proof stops anyone else from faking or editing income, not collusion with us.
 
+## Firm pays from its own Fiber wallet (15 December)
+
+`set-aside` with `payWith: "own"` gives the firm the desk's hold invoices to pay from any Fiber node it runs. Our demo firm node is not used. Node T stood in for the firm's wallet.
+
+| Case | Result |
+|---|---|
+| Full 2-block shift | The firm's wallet paid both block holds (Success); the trip hold came back (Failed at the payer); worker +$4.00 |
+| Firm pays one of three holds, then cancels | That hold came back; nothing else was paid; shift closed with every item returned |
+
+The time rule now reads each hold's real expiry from the desk's channel instead of assuming 63 hours. An outside wallet picks its own time limit, so a hold that would end too soon is sent back at once. For our own firm node the real expiry read 63.0 hours, the same as the old assumption. An own-wallet firm must set pay aside within 12 hours of the start (59 h minimum on the hold, minus an 8 h shift, minus the 36 h 21 m the desk keeps). Test: `server/test/own-wallet.mjs`.
+
+**Regression after this change (worker ada): 11 of 11 exact by the firm node's own payment records** (618, 103, 0, 0, 0, 206, 412, 103, 0, 618, 103 cents). Two cases first read wrong by balance, because other settlements and the refill loop moved the firm's balance during the check. The suite now judges by payment records and pauses the refill loop.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

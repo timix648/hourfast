@@ -37,6 +37,7 @@
   footer { max-width:1180px; margin:auto; padding:0 24px 40px; color:var(--soft); font-size:.9rem; }
   a { color:var(--green); }
   .sr { position:absolute; left:-9999px; }
+  #own ol { padding-left:20px; } #own code { font-size:.78rem; word-break:break-all; display:block; margin:4px 0 10px; }
 </style>
 <header>
   <h1>Your pay is set aside before you leave home.</h1>
@@ -51,7 +52,9 @@
       <button id="post" disabled>Post a shift: 2 blocks of $2, $1 trip pay</button>
       <button id="post-rolling" class="quiet" disabled title="The firm locks trip pay and block 1 now, and each next block while the one before it runs">Same, but lock one block at a time</button>
       <button id="aside" disabled>Set the pay aside</button>
+      <button id="aside-own" class="quiet" disabled title="Pay the desk's hold invoices from any Fiber node you run, version 0.11">Pay from my own Fiber wallet</button>
     </div>
+    <div id="own" hidden><p class="sub">Pay these from your own Fiber node (testnet, SUSD). Nothing is taken until the work is done; unused pay goes back to your wallet.</p><ol id="own-list"></ol></div>
     <div class="row" id="choices" aria-label="What happens next">
       <button id="clock" disabled title="The worker types the door code">Worker arrives</button>
       <button id="late" class="warn" disabled>Cancel late</button>

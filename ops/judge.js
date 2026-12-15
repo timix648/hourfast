@@ -11,7 +11,8 @@ async function refresh() {
   if (!S.id) { enable(['post', 'post-rolling']); return; } const { shift: s } = await api('/shifts/' + S.id); shift = s;
   for (const e of s.events.slice(seen)) log(e.text, e.at); seen = s.events.length;
   $('m-aside').textContent = usd(s.totals.setAsideCents); $('m-paid').textContent = usd(s.totals.paidCents); $('m-back').textContent = usd(s.totals.returnedCents);
-  enable(['aside'], s.state === 'ACCEPTED'); enable(['clock', 'late'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['end'], s.state === 'IN_PROGRESS');
+  enable(['aside', 'aside-own'], s.state === 'ACCEPTED');
+  const own = s.payTheseInvoices || []; $('own').hidden = !own.length; $('own-list').replaceChildren(...own.map(x => { const li = document.createElement('li'), code = document.createElement('code'); li.textContent = `${x.item}: ${usd(x.cents)}`; code.textContent = x.invoice; li.append(code); return li; })); enable(['clock', 'late'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['end'], s.state === 'IN_PROGRESS');
   enable(['accept'], s.state === 'PROPOSED'); enable(['arrived'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['post', 'post-rolling'], ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(s.state));
   const owe = [...s.blocks, s.trip].some(b => ['DUE', 'PAYING'].includes(b.state)), done = [...s.blocks, s.trip].every(b => ['CLAIMED', 'RETURNED', 'REVIEW', 'PROPOSED'].includes(b.state));
   if (!phoneOn) return say('', '');
@@ -44,6 +45,7 @@ $('post').onclick = () => post('all'); $('post-rolling').onclick = () => post('r
 $('accept').onclick = async () => { enable(['accept'], false);
   if (S.ready) { const room = await w.canReceive(shift.blocks.length * shift.payPerBlockCents + shift.trip.payCents); if (!room.ok) { say('Your wallet is full', `It can receive ${usd(room.roomCents)} more. Cash out first.`); enable(['accept']); return; } }
   const hashes = await w.makeHashes(S.id, 3), x = await api(`/shifts/${S.id}/accept`, { workerName: 'You', hashes, workerLock: await w.workerLock() }); S.w = x.workerKey; save(); w.startReceiving(S.id, S.w); refresh(); };
+$('aside-own').onclick = async () => { enable(['aside', 'aside-own'], false); await api(`/shifts/${S.id}/set-aside`, { payWith: 'own' }, S.f); refresh(); };
 $('aside').onclick = async () => { enable(['aside'], false); await api(`/shifts/${S.id}/set-aside`, {}, S.f); refresh(); };
 $('clock').onclick = async () => { await api(`/shifts/${S.id}/clock-in`, { doorCode: S.door }, S.w); refresh(); };
 $('late').onclick = async () => { await api(`/shifts/${S.id}/cancel`, {}, S.f); refresh(); };

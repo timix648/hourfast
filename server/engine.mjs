@@ -3,6 +3,10 @@ import { rpc, invoice, payment, units, ms, lspKey, UDT } from './nodes.mjs';
 const H = 3600000, HOLD_LIFE = 63 * H, MIN_LEFT = 36 * H + 21 * 60000; // see docs/BUILD.md, "Numbers that must not drift"
 export const items = s => [...s.blocks, s.trip]; // trip pay is its own hold: paid only on a late cancel
 // 'rolling': the firm locks trip pay and the first block, then each next block while the one before it runs. Less cash tied up.
+// Time left on the firm's hold. The desk reads the real expiry of the held payment from its channel when it can; the 63 h
+// figure is only the fallback for our own firm node, whose limit we set. An outside wallet sets its own limit, so its holds always use the real one.
+const left = b => (b.holdExpiresAt ?? b.lockedAt + HOLD_LIFE) - Date.now();
+async function tlcExpiry(hash) { for (const c of (await rpc('D', 'list_channels', {})).channels) for (const t of c.pending_tlcs || []) if (t.payment_hash === hash && t.status?.Inbound) return Number(t.expiry); return null; }
 const firstLock = s => s.lockMode === 'rolling' ? [s.trip, s.blocks[0]] : items(s);
 export class Engine {
   constructor(store, say) { this.store = store; this.say = say; this.busy = new Set(); }
@@ -42,7 +46,7 @@ export class Engine {
     for (const b of items(s).filter(b => b.state === 'PROPOSED' && (over || b.uncovered || (s.endedEarlyAt && s.endedEarlyAt < s.clockedInAt + b.i * s.blockMs)))) {
       if (b.lockedAt) await this.giveBack(s, b); else if (s.state !== 'SETTING_ASIDE' && s.lockMode === 'rolling' && !b.trip && (b.uncovered || s.endedEarlyAt || over) && ['IN_PROGRESS', 'DONE', 'CANCELLED_LATE', 'NO_SHOW', 'CANCELLED_EARLY'].includes(s.state) && s.setAsideAt) this.set(s, b, 'RETURNED', `Block ${b.i + 1} was never locked, so nothing moved.`); }
     if (s.state === 'IN_PROGRESS') for (const b of s.blocks.filter(b => b.wantLock && b.state === 'PROPOSED' && !b.uncovered)) {
-      const r = await this.lockOne(b); if (r === 'held') this.set(s, b, 'SET_ASIDE', `Block ${b.i + 1} pay set aside.`); else if (r === 'failed') { b.uncovered = true; s.endedEarlyAt ??= s.clockedInAt + b.i * s.blockMs; this.say(s, 'not_covered', `The firm could not set aside block ${b.i + 1}, so the shift ends after block ${b.i}.`); } }
+      const r = await this.lockOne(b, s); if (r === 'held') this.set(s, b, 'SET_ASIDE', `Block ${b.i + 1} pay set aside.`); else if (r === 'failed') { b.uncovered = true; s.endedEarlyAt ??= s.clockedInAt + b.i * s.blockMs; this.say(s, 'not_covered', `The firm could not set aside block ${b.i + 1}, so the shift ends after block ${b.i}.`); } }
     for (const b of items(s).filter(b => this.goesBack(s, b))) await this.giveBack(s, b);
     for (const b of items(s).filter(b => b.state === 'PAID_WORKER')) await this.collect(s, b);
     const paying = items(s).find(b => b.state === 'PAYING');
@@ -51,30 +55,40 @@ export class Engine {
   }
   async setAside(s) {
     let held = 0; const want = firstLock(s);
-    for (const b of want) { const r = await this.lockOne(b); if (r === 'held') held++; else if (r === 'failed') return this.notFunded(s); }
+    for (const b of want) { const r = await this.lockOne(b, s); if (r === 'held') held++; else if (r === 'failed') return this.notFunded(s); }
     if (s.state !== 'SETTING_ASIDE') return; // cancelled while we waited for the nodes
     if (held === want.length) { s.state = 'SET_ASIDE'; s.setAsideAt = Date.now(); want.forEach(b => b.state = 'SET_ASIDE'); this.say(s, 'set_aside', s.lockMode === 'rolling' ? 'Trip pay and block 1 set aside. Each next block is set aside while the one before it runs.' : 'Pay set aside.'); }
-    else if (Date.now() - s.askedAt > 90000) this.notFunded(s);
+    else if (Date.now() - s.askedAt > (s.payer === 'own' ? 30 * 60000 : 90000)) this.notFunded(s); // an outside wallet gets 30 minutes to pay
   }
-  async lockOne(b) { // the firm's node pays the desk a hold on the phone's hash. Safe to repeat.
+  async lockOne(b, s) { // the firm's node, or the firm's own outside wallet, pays the desk a hold on the phone's hash. Safe to repeat.
     let i = await invoice('D', b.hash);
     if (!i) { b.lockedAt = Date.now(); i = await rpc('D', 'new_invoice', { amount: units(b.payCents + b.feeCents), currency: 'Fibt', payment_hash: b.hash, hash_algorithm: 'sha256', udt_type_script: UDT, final_expiry_delta: ms(59), expiry: '0xe10', description: 'Hourfast shift pay' }); }
     b.lockedAt ??= Date.now(); // after a crash the hold exists but its time was not saved: the earlier time is safer, so never move it later
-    if (i.status === 'Received') return 'held';
+    b.holdInvoice ??= i.invoice_address;
+    if (i.status === 'Received') {
+      b.holdExpiresAt ??= await tlcExpiry(b.hash) ?? undefined;
+      if (s?.payer === 'own') { // the outside wallet chose the hold's time limit: refuse it if it would end before we could still pay safely
+        if (!b.holdExpiresAt) return 'pending';
+        const end = Date.parse(s.startsAt) + (b.trip ? 0 : (b.i + 1) * s.blockMs);
+        if (b.holdExpiresAt < end + MIN_LEFT) { await rpc('D', 'cancel_invoice', { payment_hash: b.hash }); s.why = 'Your wallet gave the payment too short a time limit, so it was sent back.'; return 'failed'; }
+      }
+      return 'held';
+    }
+    if (s?.payer === 'own') return 'pending'; // the firm pays from its own Fiber wallet
     const p = await payment('E', b.hash);
     if (!p) { await rpc('E', 'send_payment', { invoice: i.invoice_address, tlc_expiry_limit: ms(64) }); return 'pending'; }
     return p.status === 'Failed' ? 'failed' : 'pending';
   }
-  notFunded(s) { if (s.state !== 'SETTING_ASIDE') return; s.state = 'NOT_FUNDED'; this.say(s, 'not_funded', 'The pay could not be set aside. Nothing was taken.'); }
+  notFunded(s) { if (s.state !== 'SETTING_ASIDE') return; s.state = 'NOT_FUNDED'; this.say(s, 'not_funded', s.why || 'The pay could not be set aside. Nothing was taken.'); }
   async giveBack(s, b) {
     const i = await invoice('D', b.hash);
     if (i && i.status !== 'Cancelled') { if (i.status === 'Paid') return this.set(s, b, 'REVIEW', 'We are checking this payment.'); await rpc('D', 'cancel_invoice', { payment_hash: b.hash }); }
-    const p = await payment('E', b.hash); if (p && p.status !== 'Failed') return; // the firm has its money only when its own node says so
+    if (s.payer === 'own') { if ((await invoice('D', b.hash))?.status !== 'Cancelled' && i) return; } else { const p = await payment('E', b.hash); if (p && p.status !== 'Failed') return; } // the firm has its money only when its own node says so; an outside wallet gets it back when the desk cancels
     this.set(s, b, 'RETURNED', `Block ${b.i + 1} went back to the firm.`);
   }
   async payWorker(s, b) {
     const hold = await invoice('D', b.hash); if (hold?.status !== 'Received') return this.set(s, b, 'REVIEW', 'We are checking this payment.');
-    if (b.lockedAt + HOLD_LIFE - Date.now() < MIN_LEFT) return this.set(s, b, 'REVIEW', 'Too late to pay this block safely.');
+    if (left(b) < MIN_LEFT) return this.set(s, b, 'REVIEW', 'Too late to pay this block safely.');
     this.set(s, b, 'PAYING', `Block ${b.i + 1} pay sent. It waits for the phone.`); // saved before the money moves
     await this.watch(s, b);
   }
@@ -84,7 +98,7 @@ export class Engine {
     if (p.status === 'Success') { this.set(s, b, 'PAID_WORKER', `Block ${b.i + 1} paid to the worker.`); await this.collect(s, b); }
     else if (p.status === 'Failed') { // nothing reached the worker, so trying again cannot pay twice
       b.why = p.failed_error; b.tries = (b.tries || 0) + 1; const hold = await invoice('D', b.hash);
-      if (/InvoiceCancelled|Expired/i.test(p.failed_error || '') || b.tries > 30 || hold?.status !== 'Received' || b.lockedAt + HOLD_LIFE - Date.now() < MIN_LEFT) return this.set(s, b, 'REVIEW', 'We are checking this payment.');
+      if (/InvoiceCancelled|Expired/i.test(p.failed_error || '') || b.tries > 30 || hold?.status !== 'Received' || left(b) < MIN_LEFT) return this.set(s, b, 'REVIEW', 'We are checking this payment.');
       if (Date.now() < (b.retryAt || 0)) return; b.retryAt = Date.now() + Math.min(5000 * b.tries, 60000); this.store.save(s);
       await rpc('D', 'send_payment', { invoice: b.workerInvoice, trampoline_hops: [await lspKey()], tlc_expiry_limit: ms(31 + 40 / 60), max_fee_amount: units(Math.max(1, Math.floor(b.feeCents / 2))) }); }
   }
