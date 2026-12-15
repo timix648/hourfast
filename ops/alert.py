@@ -61,4 +61,4 @@ if __name__ == '__main__':
     if msg and '--dry' not in sys.argv:
         send('\n\n'.join(msg)); old['sent'] = now
     print('\n\n'.join(msg) or 'all well', file=sys.stderr)
-    json.dump({'bad': bad, 'sent': old['sent'], 'pending': sorted(pending)}, open(STATE, 'w'))
+    if '--dry' not in sys.argv: json.dump({'bad': bad, 'sent': old['sent'], 'pending': sorted(pending)}, open(STATE, 'w'))

@@ -84,6 +84,13 @@ On 15 December: 49 receipts signed correctly, 53 paid blocks proven ($59.00), an
 - **Judge page** (/judge.html): one screen plays the firm and the worker on live testnet. Run in Chrome: a shift paid while the phone was switched off for 45 seconds, a late cancel that paid the trip money, both receipts checked in the browser (signature valid, each payment proven by the phone's secret), the firm's record checked on CKB, and the desk killed from the page.
 - **Phone lock:** with createWallet({ passkey: true }) the wallet is unlocked by the phone's fingerprint, face or PIN, using WebAuthn PRF, instead of a password stored beside the keys. Tested with Chrome's simulated phone authenticator: the wallet opened and reopened with the lock, and stayed locked when the fingerprint was refused. Not yet tried on a real phone. Phones without support fall back to the older device password.
 
+## Load and abuse (15 December)
+
+- Two workers ran shifts at the same time while 30 simulated judges read the site for 6 minutes. 8 of 8 shifts were paid correctly, checked against signed receipts. The 30 readers made 16,067 requests: median 4 ms, 95% under 72 ms, slowest 948 ms, no errors.
+- One address sending 80 requests at once: 49 answered and 31 were refused by the web server's per-visitor limit, as intended.
+- Posting more than 10 shifts an hour from one address is refused. The demo firm keeps at most $80 set aside at once. Shifts nobody sets aside close after 30 minutes. Pay a worker never collects goes back to the firm after 12 hours, or 10 minutes on demo shifts.
+- A watch checks every 2 minutes and messages the owner on Telegram when a part stops, the firm or desk runs low, a payment needs review, or test dollars for new wallets run low.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.
