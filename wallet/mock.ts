@@ -8,7 +8,8 @@ export interface HourfastWallet {
   balanceCents(): Promise<number>;
   checkFirm(firmId: string): Promise<{ ok: boolean; why: string | null; onChain?: { shifts: number; setAside: number; cancelledLate: number; noShows: number } }>;
   lockedByPhone(): boolean;                                       // true when the phone's own lock protects the keys
-  roomCents(): Promise<number>;                                  // how much more this wallet can receive
+  roomCents(): Promise<number>;
+  canReceive(cents: number): Promise<{ ok: boolean; roomCents: number }>;  // call before accept: shift pay plus trip pay                                  // how much more this wallet can receive
   cashOut(cents: number): Promise<true>;                          // test money goes back to us, frees room
 }
 export function createMockWallet(): HourfastWallet {
@@ -24,6 +25,6 @@ export function createMockWallet(): HourfastWallet {
     },
     async startReceiving() { say('online'); }, async stop() { say('offline'); },
     onStatus(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
-    async balanceCents() { return 0; }, async roomCents() { return 3000; }, lockedByPhone() { return true; }, async checkFirm() { return { ok: true, why: null, onChain: { shifts: 12, setAside: 12, cancelledLate: 1, noShows: 0 } }; }, async cashOut() { return true as const; },
+    async balanceCents() { return 0; }, async roomCents() { return 3000; }, async canReceive(c: number) { return { ok: c <= 3000, roomCents: 3000 }; }, lockedByPhone() { return true; }, async checkFirm() { return { ok: true, why: null, onChain: { shifts: 12, setAside: 12, cancelledLate: 1, noShows: 0 } }; }, async cashOut() { return true as const; },
   };
 }

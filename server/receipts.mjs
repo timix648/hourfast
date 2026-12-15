@@ -9,7 +9,7 @@ export const publicKey = createPublicKey(priv).export({ format: 'jwk' }).x; // b
 export const canonical = o => JSON.stringify(o, Object.keys(o).sort());
 export function receipt(s) {
   const items = [...s.blocks, s.trip].filter(Boolean).map(b => ({ kind: b.trip ? 'trip' : 'block', i: b.i, cents: b.payCents, hash: b.hash, state: b.state, preimage: b.state === 'CLAIMED' ? b.preimage ?? null : null }));
-  const body = { app: 'hourfast', network: 'ckb-testnet', shift: s.id, firm: s.firm.id, state: s.state, startsAt: s.startsAt, closedAt: s.closedAt ?? null,
+  const body = { app: 'hourfast', network: 'ckb-testnet', shift: s.id, firm: s.firm.id, state: s.state, startsAt: s.startsAt, closedAt: s.closedAt ?? null, setAside: !!s.setAsideAt, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded,
     paidCents: items.filter(x => x.state === 'CLAIMED').reduce((a, x) => a + x.cents, 0), items: JSON.stringify(items) };
   return { ...body, items, signature: sign(null, Buffer.from(canonical(body)), priv).toString('base64url') };
 }

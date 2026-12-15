@@ -73,7 +73,7 @@ First published 15 December with 9 closed shifts and 4 late cancels: transaction
 
 20 random shifts in 28 minutes: 8 full, 3 ended early, 5 late cancels, 3 early cancels, 1 no-show. The test killed the desk 6 times, the backend 5 times and the worker's phone mid-shift 7 times. **All 20 passed to the cent**, nothing went to review, and the firm's record on CKB updated after every few shifts (49 shifts by the end).
 
-## Evidence anyone can check
+## Evidence anyone can check against our pinned key
 
 `GET /api/evidence` exports every closed shift as a signed receipt. Each paid block carries the secret the worker's phone revealed when it took the pay, and sha256 of that secret equals the block's hash. Only the phone could make that true, so it proves payment without trusting us. `node ops/verify-evidence.mjs` checks every signature, every payment proof, and the firm's record cell read straight from CKB.
 
@@ -86,10 +86,26 @@ On 15 December: 49 receipts signed correctly, 53 paid blocks proven ($59.00), an
 
 ## Load and abuse (15 December)
 
-- Two workers ran shifts at the same time while 30 simulated judges read the site for 6 minutes. 8 of 8 shifts were paid correctly, checked against signed receipts. The 30 readers made 16,067 requests: median 4 ms, 95% under 72 ms, slowest 948 ms, no errors.
+- Two workers ran shifts at the same time while 30 simulated judges read the site for 6 minutes. 8 of 8 shifts were paid correctly, checked against signed receipts. The 30 readers made 16,067 web requests (not payments): median 4 ms, 95% under 72 ms, slowest 948 ms, no errors.
 - One address sending 80 requests at once: 49 answered and 31 were refused by the web server's per-visitor limit, as intended.
 - Posting more than 10 shifts an hour from one address is refused. The demo firm keeps at most $80 set aside at once. Shifts nobody sets aside close after 30 minutes. Pay a worker never collects goes back to the firm after 12 hours, or 10 minutes on demo shifts.
 - A watch checks every 2 minutes and messages the owner on Telegram when a part stops, the firm or desk runs low, a payment needs review, or test dollars for new wallets run low.
+
+## Independent review (15 December)
+
+We asked five independent AI reviewers to attack the entry. One could read the code. Confirmed problems and what we did:
+
+| Finding | Fix |
+|---|---|
+| A firm could set the pay aside, let the worker travel, then withhold the door code. The worker got nothing and was recorded as a no-show | "I'm at the door" button. If the shift has not started 15 minutes later (60 s on demo shifts), it counts as a late cancel and trip pay is paid |
+| Cancelling inside the cut-off before setting the pay aside was recorded as "cancelled in time" | It is now a late cancel on the firm's record, with nothing owed because nothing was locked |
+| Real shifts could never be funded: pay could only be set aside 6 hours ahead, but unfunded shifts closed 30 minutes after posting | Pay can be set aside up to 18 hours ahead, which still fits the time rule. Unfunded real shifts close at their start time |
+| Nothing checked that a new wallet ($30 of room) could receive a bigger shift | The wallet checks its room before accepting |
+| The evidence checker trusted the key inside the evidence file: a forged file with 1,000 fake payments passed | The key is pinned in the repository. A forged file now fails |
+| The firm record on CKB could be rewritten by whoever runs the backend, and the check would not notice | The checker rebuilds the firm's log from the receipts and walks every earlier version of the cell on CKB. All 32 versions so far are a prefix of today's log |
+| The public summary did not account for every late cancel | It now splits them: 22 late cancels = 19 trip pay paid + 2 not collected by the worker (our own fake-worker abuse test) + 1 marked for review |
+| The judge page made judges wait two minutes before accepting | Accepting and setting the pay aside no longer wait for the wallet |
+| Some claims went too far | Reworded: the UK start date is not confirmed, the US rules cover large employers, the 44% is within the insecure-work group, and "keys never leave" became "the keys that can move your money stay on the phone" |
 
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.

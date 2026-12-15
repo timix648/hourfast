@@ -12,7 +12,7 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 
 Open **https://hourfast.144-91-116-230.sslip.io/judge.html** in Chrome or Edge. No account, no wallet to install.
 
-1. The worker's phone, on the right, opens a wallet for you. The first time takes about two minutes. Its keys are made in your browser and never leave it.
+1. The worker's phone, on the right, opens a wallet for you. The first time takes about two minutes. The keys that can move your money are made in your browser and stay there.
 2. As the firm, tap **Post a shift**. As the worker, tap **Accept the shift**. As the firm, tap **Set the pay aside**. The phone now says **"$4.00 set aside. If they cancel late, $1.00 is yours for the trip."**
 3. Tap **Worker arrives**, then **Switch the phone off**. Blocks last 30 seconds here. Watch the pay wait for the phone, then switch it back on.
 4. When the shift ends, the page checks your receipt itself: our signature, and the secret your phone revealed when it took each payment.
@@ -31,9 +31,9 @@ node ops/verify-evidence.mjs          # Node 20 or newer, no install needed
 
 ## The problem
 
-Someone travels an hour to a one-off shift and it is cancelled on the way. In the UK, a government study of 2,381 people in insecure work found that **44% of hospitality workers** had shifts cancelled with a week's notice or less, and **59% of insecure workers usually get nothing** when it happens, rising to 71% on zero-hours contracts ([Ipsos for the UK government, May 2026](https://assets.publishing.service.gov.uk/media/6a7af526bbafcd1db3b6e3d1/experiences-of-workers-in-insecure-work-research-paper.pdf), pages 6 and 9). In the US, **15% of service workers** had a whole shift cancelled in the past month ([Harvard Shift Project, July 2026](https://shift.hks.harvard.edu/wp-content/uploads/2026/07/fww_factsheet_report_final.pdf), page 2).
+Someone travels an hour to a one-off shift and it is cancelled on the way. In the UK, a government study of 2,381 people in insecure work found that **44% of the hospitality workers among them** had shifts cancelled with a week's notice or less, and **59% of insecure workers usually get nothing** when it happens, rising to 71% on zero-hours contracts ([Ipsos for the UK government, May 2026](https://assets.publishing.service.gov.uk/media/6a7af526bbafcd1db3b6e3d1/experiences-of-workers-in-insecure-work-research-paper.pdf), pages 6 and 9). In the US, **15% of service workers** had a whole shift cancelled in the past month ([Harvard Shift Project, July 2026](https://shift.hks.harvard.edu/wp-content/uploads/2026/07/fww_factsheet_report_final.pdf), page 2).
 
-Governments are starting to require pay for late cancellations: the UK's Employment Rights Act from 2027, and some employers in Oregon, Seattle and Chicago already. Hourfast makes that payment happen by itself, and shows the worker the money is there before they travel.
+Governments are starting to require pay for late cancellations. The UK's Employment Rights Act creates the right, though the amounts, notice period and start date are still to be set in regulations. Some large employers in Oregon, Seattle and Chicago must already pay, but those rules cover big firms, not the small ones we start with. Hourfast makes that payment happen by itself, and shows the worker the money is there before they travel.
 
 Earned-wage apps pay you faster for work you have done. Hourfast shows the money is committed before you go.
 
@@ -48,7 +48,7 @@ Earned-wage apps pay you faster for work you have done. Hourfast shows the money
 | Firm ends the shift early | The current block is paid, later ones go back | Cancel the unused holds |
 | Nobody turns up | Everything goes back to the firm | Cancel all holds |
 | Worker starts with nothing | No coins, no seed phrase, nothing to buy | We sponsor 1 test dollar and channel reserves. The LSP adds $30 of receiving room |
-| A record the firm cannot edit | The worker sees the firm's history of late cancels, checked on CKB | One CKB cell, unique by Type ID, holds the hash of every closed shift |
+| A firm record whose history can be checked | The worker sees the firm's history of late cancels, checked on CKB | One CKB cell, unique by Type ID, holds the hash of every closed shift. Every earlier version is on CKB, so rewriting the history shows |
 | A work record the worker owns | Shifts worked, no-shows, late cancels suffered, which a worker can show any firm | A cell locked by the worker's own key, holding our signed statement of their history. Only they can change it; nobody can fake it |
 | Receipts that prove payment | Each paid block carries the secret the phone revealed when it took the pay | sha256(secret) equals the block's hash, which only the phone could make true |
 | Phone lock | The wallet can be unlocked by the phone's fingerprint, face or PIN | WebAuthn PRF, so no password sits beside the keys |
@@ -66,7 +66,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 | Firm offline while the worker is paid | Worker paid; desk collected once the firm was back |
 | LSP killed while pay waited for the phone | Paid 8.4 s after the phone came back |
 | 20 random shifts while the desk was killed 6 times, the backend 5 times and the phone 7 times | 20 of 20 correct to the cent |
-| Two workers at once while 30 simulated judges read the site | 8 of 8 shifts correct; 16,067 requests, median 4 ms, 95% under 72 ms, no errors |
+| Two workers at once while 30 simulated readers loaded the site | 8 of 8 shifts correct; 16,067 web requests (not payments), median 4 ms, 95% under 72 ms, no errors |
 | Worker's own record | Published from the worker's own key (4 shifts); a firm's check confirmed our signature and the history |
 | Evidence check | 62 of 62 receipts valid; 72 paid blocks proven, $84.00; firm record matches CKB |
 | Tampering with the evidence | Changing an amount, faking a secret, hiding or renaming a late cancel: all caught |

@@ -41,7 +41,7 @@ Every figure in the first table was read in the original report, not in a search
 
 | Fact | Source and page | How to use it |
 |---|---|---|
-| **44% of UK hospitality workers in insecure work had hours or shifts cancelled with seven days' notice or less.** The average across all insecure work is 33%. | Ipsos for the UK government, May 2026, p. 9 | Lead statistic. It is our exact first market |
+| **44% of hospitality workers within the UK's insecure-work group had hours or shifts cancelled with seven days' notice or less.** The average across all insecure work is 33%. | Ipsos for the UK government, May 2026, p. 9 | Lead statistic. It is our exact first market |
 | **59% typically get no compensation** when a shift is cancelled. On zero hours contracts it is **71%**. | Same report, p. 6 and 8 | The core of the problem |
 | 60% of those cancelled on get two days' notice or less. | Same report, p. 6 | Shows how late it happens |
 | 25% of insecure workers who faced cancellations get less than one day's notice. | UK government options assessment, 2026, p. 31 and 32 | Why trip pay matters |
@@ -57,9 +57,9 @@ Every figure in the first table was read in the original report, not in a search
 
 ## The law is moving our way
 
-- **United Kingdom.** The Employment Rights Act requires short notice payments when shifts are cancelled, moved or cut. The notice period and the amount are still being decided. The government plans to bring it in during 2027 (options assessment, p. 2, 63 and 68).
+- **United Kingdom.** The Employment Rights Act requires short notice payments when shifts are cancelled, moved or cut. The notice period and the amount are still being decided. The government's own analysis assumes it starts in 2027, but no start date is confirmed (options assessment, p. 2, 63 and 68).
 - **Netherlands.** On-call workers are owed 100% if cancelled with under four days' notice. This can be reduced to 24 hours by agreement (p. 12).
-- **Oregon, Seattle and Chicago.** Some employers must pay 50% of the shift value for cancellations under 24 hours (p. 12).
+- **Oregon, Seattle and Chicago.** Some employers must pay 50% of the shift value for cancellations under 24 hours (p. 12). These rules cover large employers only, so they are evidence of the trend, not of our small firms' duties.
 
 **How to say it:** "Governments are starting to require pay for late cancellations. Hourfast makes that payment happen by itself." Do not say Hourfast makes a firm compliant. We have had no legal check.
 
@@ -166,7 +166,7 @@ Use these words. They were chosen to be true.
 | PROPOSED | $72 for this shift. Nothing is set aside yet. | Waiting for someone to accept |
 | ACCEPTED | Accepted. Waiting for the firm to set your pay aside. Don't travel yet. | Ada accepted. Set aside $84.46 |
 | SETTING_ASIDE | Setting your pay aside | Setting the pay aside |
-| SET_ASIDE | $72 set aside. If they cancel late, $10 is yours for the trip. | Pay set aside. Door code 4821 |
+| SET_ASIDE | $72 set aside. If they cancel late, $10 is yours for the trip. Show an "I'm at the door" button from an hour before the start | Pay set aside. Door code 4821 |
 | IN_PROGRESS | Block 2 of 3. $24 paid so far. | Ada is here. Block 2 of 3 |
 | CANCELLED_LATE | They cancelled. $10, for the trip. | Cancelled late. $10 goes to Ada, the rest comes back |
 | CANCELLED_EARLY | They cancelled in time. Nothing is owed. | Cancelled in time. Everything comes back |
@@ -194,10 +194,11 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 
 | Call | Send | Get back |
 |---|---|---|
-| POST /api/shifts | firmName, title, place, startsAt, blocks, blockMinutes, payPerBlockCents, tripPayCents, cutoffMinutes | shift, doorCode, inviteUrl |
+| POST /api/shifts | firmName, title, place, startsAt, blocks, blockMinutes, payPerBlockCents, tripPayCents, cutoffMinutes, lockMode ("all" or "rolling") | shift, doorCode, inviteUrl |
 | GET /api/shifts/:id | nothing | shift |
 | POST /api/shifts/:id/accept | workerName, hashes (one per block, plus one last for trip pay), workerLock (optional) | shift |
 | POST /api/shifts/:id/set-aside | nothing | shift, then updates |
+| POST /api/shifts/:id/arrived | nothing (worker key) | shift. "I'm at the door". If the shift has not started 15 minutes later (60 s on demo shifts), the firm is treated as cancelling late and trip pay is owed |
 | POST /api/shifts/:id/clock-in | doorCode | shift |
 | POST /api/shifts/:id/cancel | nothing | shift |
 | POST /api/shifts/:id/end-early | nothing | shift. The current block is paid, later ones return |
@@ -241,7 +242,10 @@ Run the mock with: node mock/server.mjs. It listens on http://localhost:4600. Se
 - **Keys.** The real backend returns firmKey when a shift is posted and workerKey when it is accepted. Keep each one on that device. Send it as "Authorization: Bearer KEY" on set-aside, cancel and end-early (firm) and on clock-in (worker). The mock ignores keys, so sending them now is safe.
 - Set demoBlockSeconds (5 to 600) when posting to make short blocks on the real backend. Show that on screen.
 - openBy is the latest time the worker must open the app. It is empty until the first block's clock is known.
-- The pay can be set aside only within 6 hours of the start.
+- The pay can be set aside only within 18 hours of the start. A shift nobody funds closes at its start time (demo shifts after 30 minutes).
+- Cancelling inside the cut-off counts as a late cancel even before the pay was set aside. Nothing is owed then, because nothing was locked, but it shows on the firm's record (lateUnfunded).
+- lockMode "rolling" locks trip pay and block 1 at set-aside, then each next block while the one before it runs. If the firm has not covered a block when it should start, the shift ends after the last covered block, and the worker is paid for every block worked. Show the worker which blocks are covered.
+- Before accept, call wallet.canReceive(shift pay + trip pay). A new wallet can receive $30 in total; if it is full, ask the worker to cash out.
 - The wallet import sends its own invoices. Screens never handle them.
 
 ## The wallet piece
@@ -403,7 +407,7 @@ The worker's phone makes one secret per block and shares only its hash. The firm
 | wallet/ | Samuel | Worker wallet import |
 | mock/ | Shared. Agree before changing | Mock backend |
 
-**Git:** work on your own branch, merge small changes often, and write commit messages of one or two sentences. Never name an AI tool in a commit. Never commit keys, passwords or interview names.
+**Git:** work on your own branch, merge small changes often, and write commit messages of one or two sentences. Never commit keys, passwords or interview names.
 
 # How we win
 

@@ -3,7 +3,7 @@
 import { ccc } from '@ckb-ccc/core'; import { createHash } from 'node:crypto'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { wallet } from './wallet-key.mjs';
 const DIR = process.env.HOURFAST_NODES || '/var/lib/hourfast', FILE = DIR + '/firm-record.json', MIN_GAP = 120000;
 export const entry = s => ({ shift: s.id, state: s.state, startsAt: s.startsAt, setAside: !!s.setAsideAt, closedAt: s.closedAt,
-  blocksPaid: s.blocks.filter(b => b.state === 'CLAIMED').length, blocksReturned: s.blocks.filter(b => b.state === 'RETURNED').length, tripPaid: s.trip?.state === 'CLAIMED' });
+  blocksPaid: s.blocks.filter(b => b.state === 'CLAIMED').length, blocksReturned: s.blocks.filter(b => b.state === 'RETURNED').length, tripPaid: s.trip?.state === 'CLAIMED', ...(s.notLetIn ? { notLetIn: true } : {}), ...(s.lateUnfunded ? { lateUnfunded: true } : {}) }); // flags only when true, so older entries hash the same
 export const chain = es => es.reduce((h, e) => createHash('sha256').update(h + JSON.stringify(e)).digest('hex'), '0'.repeat(64)); // same rule as wallet/check.mjs
 export const counts = es => ({ shifts: es.length, setAside: es.filter(e => e.setAside).length, cancelledLate: es.filter(e => e.state === 'CANCELLED_LATE').length, noShows: es.filter(e => e.state === 'NO_SHOW').length });
 export class Record {
