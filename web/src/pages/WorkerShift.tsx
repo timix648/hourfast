@@ -305,7 +305,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   );
   else if (wallet.status === 'full') body = <p className="err">{wallet.message || 'Your wallet is full.'}</p>;
   // The wallet lost its connection and is getting it back: say so, even if the pay is already safe.
-  else if (wallet.status === 'starting' && /reconnect/i.test(wallet.message || '')) body = <p className="advice-line wait">Reconnecting to your wallet. Keep this open for a moment.</p>;
+  else if (wallet.status === 'starting' && /reconnect/i.test(wallet.message || '')) body = <p className="advice-line wait">Reconnecting. Your pay is safe and waits for you.</p>;
   else if (wallet.status === 'starting' && waiting) body = <p className="advice-line wait">{wallet.message || 'Starting your wallet'}.{/reconnect/i.test(wallet.message || '') ? '' : ' The first time takes about two minutes.'}</p>;
   else if (line) body = <p className={'advice-line' + (waiting ? ' wait' : '')}>{line}</p>;
 
