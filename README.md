@@ -14,7 +14,7 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 |---|---|---|---|
 | Before the worker travels | A promise | The company says it has the money | **The pay is locked on Fiber, and the worker's phone shows it** |
 | Late cancel | Usually nothing | A claim to chase | **Trip pay is sent by itself** |
-| Who can take the pay | The firm, until it pays | The company | **Nobody can take it early. The firm gets it back only by cancelling in time, or by paying trip pay if it cancels late** |
+| Who can take the pay | The firm, until it pays | The company | **Nobody can spend it early. It goes back to the firm only if the shift is cancelled (late cancels pay the trip), nobody clocks in, or the pay is not collected within 12 hours** |
 | Worker's wallet | A bank account | The company's ledger | **A Fiber wallet on their own phone. Pay waits while the phone is off and lands when it is back** |
 | Proof afterwards | A payslip, if any | The company's word | **Signed receipts and a record on CKB that a landlord can check** |
 
@@ -27,11 +27,11 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | Scenario tests on testnet | **11 of 11** exact to the cent by the firm's own payment records, plus lost phone, firm paying from its own wallet, and speed runs |
 | Failure test | **20 of 20** random shifts correct while we killed the payment desk 6 times, the backend 5 times and the phone 7 times |
 | Speed (new wallet) | set aside in **1.4 s**, a finished block reaches the worker in **10.5 s**, the desk collects in **1 s** |
-| Interviews | **12 in 3 countries** (Nigeria, UK, US): 7 workers, every one cancelled late at least once and paid nothing; 5 hirers, 3 of them ready to pilot it (one in writing) |
+| Interviews | **12 in 3 countries** (Nigeria, UK, US): 7 workers, every one cancelled late at least once and paid nothing; 5 hirers, 3 agreed to a test-money trial (one in writing) |
 | Outside Fiber | paid a public 0.11 node we do not run; our SDK change is offered upstream as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2), passing the SDK's own 67 tests |
 | Automated checks on every push | 13 tests of the engine's money rules against stand-in nodes (late cancel, kept out, no-show, end early, phone off, 12-hour window, time rule, rolling lock, no double pay), plus unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
 
-## Try it (about 5 minutes)
+## Try it (2 minutes with our test phone, 5 with your own)
 
 A new wallet takes about two minutes to open the first time; everything after that takes seconds. **No second phone, or short on time?** Press **Use our test phone** (on /break) or **Skip the wait** (on the judge page): one of our two test phones, a real Fiber wallet that we run, accepts the shift in seconds and takes its pay like a worker's phone would. In our test the first block was paid 69 seconds after borrowing it, including setting the pay aside and a 30-second block.
 
@@ -82,7 +82,7 @@ Earned-wage apps pay you faster for work you have done. Hourfast shows the money
 | Nobody turns up | Everything goes back to the firm | Cancel all holds |
 | Worker starts with nothing | No coins, no seed phrase, nothing to buy | We sponsor 1 test dollar and channel reserves. The LSP adds $30 of receiving room |
 | A firm record whose history can be checked | The worker sees the firm's history of late cancels, checked on CKB | One CKB cell, unique by Type ID, holds the hash of every closed shift. Every earlier version is on CKB, so rewriting the history shows |
-| A work record the worker owns | Shifts worked, no-shows, late cancels suffered, which a worker can show any firm | A cell locked by the worker's own key, holding our signed statement of their history. Only they can change it; nobody can fake it |
+| A work record the worker owns | Shifts worked, no-shows, late cancels suffered, which a worker can show any firm | A cell locked by the worker's own key, holding our signed statement of their history. Nobody can add to it without our signature. It proves pay received, not who the employer was, and a firm should check the date of the last update |
 | Receipts that prove payment | Each paid block carries the secret the phone revealed when it took the pay | sha256(secret) equals the block's hash, which only the phone could make true |
 | Phone lock | The wallet can be unlocked by the phone's fingerprint, face or PIN | WebAuthn PRF, so no password sits beside the keys |
 | Cash out | Test money goes back to us, freeing receiving room | A payment from the worker's hosted wallet |
@@ -122,9 +122,9 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 ## Late cancels, and who pays
 
 - **When a cancel is late.** The firm picks a cut-off when it posts the shift: 2 hours before the start by default, anywhere from 0 to 24 hours. A cancel before the cut-off returns everything. A cancel after it sends the trip pay to the worker and returns the rest. A worker who arrives and is not let in also gets the trip pay.
-- **Trip pay.** The firm chooses it, from $1 up to one block's pay. We suggest half a block: in our interviews every worker found less too small to cover the trip.
+- **Trip pay.** The firm chooses it, from $1 up to one block's pay. We suggest half a block. Workers in our interviews asked for more, about two hours' pay, so a firm can set it up to a full block.
 - **Who pays us.** The firm pays a 3% fee on the pay it sets aside, charged only on what is actually paid out. The worker pays nothing. On three $24 blocks that is $2.16; if the firm cancels late with $6 trip pay, it is $0.18.
-- **Who we sell to first.** Staffing agencies and event caterers that book casual workers for one-off shifts. They lose workers who stop accepting their shifts after a wasted trip, and in the UK late-cancel pay is becoming law.
+- **Who we sell to first.** Staffing agencies and event caterers that book casual workers for one-off shifts. They lose workers who stop accepting their shifts after a wasted trip, and in the UK a new law creates a right to late-cancel pay, with the amount and start date still to be set.
 
 ## How it works
 
@@ -133,7 +133,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 One block of pay, step by step:
 
 1. The worker accepts. Their phone makes one secret per block, plus one for trip pay, and shares only the hashes.
-2. The firm's node pays the desk a hold invoice on each hash (final expiry 59 h, limit 64 h).
+2. The firm's node pays the desk a hold invoice on each hash (it expires about 63 h later: up to 6 h before the start, an 8 h shift, the 12 h phone-off window and the 36 h 21 m the desk keeps in hand add up to 62 h 21 m).
 3. When a block ends, the desk pays the worker's own invoice on the same hash, through the LSP (limit 31 h 40 m). If the phone is off, the payment waits.
 4. The phone signs, takes the pay, and so reveals the secret.
 5. The desk uses that secret to settle the firm's hold. It never held a secret of its own, so it could not have taken the money early.
@@ -162,7 +162,7 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 | Pay reaching a phone that was off, on a real Android phone | Demo blocks last 30 seconds |
 | Killing and restarting our own services | The firm's top-up from a bank is a refill between our nodes |
 | The firm's record cell on CKB | The door code is weak proof that the worker arrived |
-| Interviews: five people who hire, seven workers in three countries; three hirers ready to pilot | Tax, payslips, identity and wage law |
+| Interviews: five people who hire, seven workers in three countries; three hirers agreed to a test-money trial | Tax, payslips, identity and wage law |
 
 ## Run it yourself
 

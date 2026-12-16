@@ -103,7 +103,7 @@ export default function Home() {
         <h2 id="also-h">Also <span className="it">true.</span></h2>
         <ul className="also body">
           <li>Pay waits while the phone is off.</li>
-          <li>The keys stay on the worker's phone. We can delay a payment, never spend it.</li>
+          <li>The keys stay on the worker's phone. We cannot take the pay for ourselves. If we failed to deliver it, the signed log would show it.</li>
           <li>A lost phone still collects, with a recovery code.</li>
           <li>A landlord can check a worker's income from a link.</li>
           <li>A firm can pay from its own Fiber wallet.</li>
