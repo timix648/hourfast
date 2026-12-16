@@ -330,6 +330,16 @@ function AtTheDoor({ shift: s, workerKey, onDone }: { shift: Shift; workerKey?: 
   );
 }
 
+/** The wallet speaks in network terms. A worker gets plain words; anything we don't recognise gets a calm general line. */
+const KNOWN = /^(Starting|Getting test funds|Opening your wallet|Reconnecting)$/;
+function plain(m?: string): string | undefined {
+  if (!m || KNOWN.test(m)) return m;
+  if (/tenant limit|busy|too many/i.test(m)) return 'Our payment server is busy right now. Your pay is safe and waits for you. Keep this open and we keep trying';
+  if (/time[sd]? ?out|websocket|rpc|network|subscription|fetch|socket/i.test(m)) return 'Your wallet lost its connection. Your pay is safe and waits for you. Keep this open and we keep trying';
+  if (/[A-Z]{3,}|[{}<>]|0x[0-9a-f]/i.test(m) && !/^[A-Z][a-z]/.test(m)) return 'Your wallet hit a problem. Your pay is safe and waits for you';
+  return m.replace(/\.$/, '');
+}
+
 /** One line that says truthfully whether the phone can be put away. */
 function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) {
   let line: string | null = null, waiting = false;
@@ -344,22 +354,28 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
     line = 'Your trip pay is on its way. Keep this open to receive it.'; waiting = true;
   }
   const owed = [...s.blocks, ...(s.trip ? [s.trip] : [])].some(h => ['STARTED', 'DUE', 'PAYING', 'REVIEW'].includes(h.state));
+  // If the pay has been "getting ready" for over 3 minutes, say so plainly instead of leaving the worker guessing.
+  const now = useNow(15000);
+  const since = useRef<number | null>(null);
+  if (waiting && since.current === null) since.current = now;
+  if (!waiting) since.current = null;
+  const slow = waiting && since.current !== null && now - since.current > 180e3;
   const lapse = s.demoBlockSeconds ? '10 minutes (demo)' : '12 hours';
 
   let body: JSX.Element | null = null;
   if (wallet.paused) body = <p className="advice-line wait">Phone off (pretend). Your pay will wait for you.</p>;
   else if (wallet.status === 'error') body = (
     <div className="problem" role="alert">
-      <p>{wallet.message || 'Your wallet stopped.'}</p>
+      <p>{plain(wallet.message) ? plain(wallet.message) + '.' : 'Your wallet stopped.'}</p>
       <button className="btn ghost small" onClick={wallet.restart}>Try again</button>
     </div>
   );
-  else if (wallet.status === 'full') body = <p className="err">{wallet.message || 'Your wallet is full.'}</p>;
+  else if (wallet.status === 'full') body = <p className="err">{plain(wallet.message) ? plain(wallet.message) + '.' : 'Your wallet is full.'}</p>;
   // The wallet lost its connection and is getting it back: say so, even if the pay is already safe.
   else if (wallet.status === 'starting' && /reconnect/i.test(wallet.message || '')) body = <p className="advice-line wait">Reconnecting. Your pay is safe and waits for you.</p>;
   else if (wallet.status === 'starting' && waiting) body = (
     <>
-      <p className="advice-line wait">{wallet.message || 'Starting your wallet'}.{/reconnect/i.test(wallet.message || '') ? '' : ' The first time takes about two minutes.'}</p>
+      <p className="advice-line wait">{plain(wallet.message) || 'Starting your wallet'}.{KNOWN.test(wallet.message || '') && !/reconnect/i.test(wallet.message || '') ? ' The first time takes about two minutes.' : ''}</p>
       {!localStorage.getItem(WALLET_READY) && <p className="small"><b>Keep this screen on.</b> This happens only once.</p>}
     </>
   );
@@ -368,6 +384,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   return (
     <div className="advice" aria-live="polite">
       {body}
+      {slow && !wallet.paused && <p className="small">This is taking longer than usual. Keep this page open, and tell {s.firm.name} if it has not changed soon.</p>}
       {owed && <p className="quiet small">If your phone is off, your pay waits for you, up to {lapse} after each part ends.</p>}
     </div>
   );
