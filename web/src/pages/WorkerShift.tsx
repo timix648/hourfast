@@ -4,7 +4,7 @@ import { api, saved, Shift } from '../api';
 import { getWallet, HourfastWallet, WalletStatus } from '../wallet';
 import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift } from '../ui';
 import {
-  blockLength, clock, currentBlock, FINAL, holdWord, money, paidCents, shiftPayCents, tripCents, when, workerHeadline,
+  blockLength, clock, currentBlock, FINAL, holdWord, money, paidCents, shiftPayCents, tripCents, when, workerHeadline, startLine,
 } from '../words';
 
 const WALLET_READY = 'hf.walletReady';
@@ -61,7 +61,7 @@ export default function WorkerShift() {
     <Page title={shift.title} mock={shift.mock}>
       <article className="worker" aria-labelledby="headline">
         <p className="eyebrow-line rise">{shift.title} for {shift.firm.name}</p>
-        <p className="when-big rise">{when(shift.startsAt)}{shift.place ? <span className="quiet">, {shift.place}</span> : null}</p>
+        <p className="when-big rise">{startLine(shift)}{shift.place ? <span className="quiet">, {shift.place}</span> : null}</p>
 
         {takenByOther ? (
           <h1 id="headline" className="hero muted">Someone else has taken this shift.</h1>

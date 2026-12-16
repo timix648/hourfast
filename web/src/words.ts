@@ -104,6 +104,11 @@ export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { 
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 /** "Tue 15 Dec, 2:04 PM" */
 export const when = (iso: string) => `${day(iso)}, ${clock(iso)}`;
+/** The start to show: once the worker has clocked in, the real start (a demo shift starts when the code is entered). */
+export const startLine = (s: Shift) => {
+  const inAt = s.events.find(e => e.kind === 'clocked_in')?.at;
+  return inAt ? `Started ${when(inAt)}` : when(s.startsAt);
+};
 
 export function blockLength(s: Shift): string {
   if (s.demoBlockSeconds) return `${s.demoBlockSeconds} seconds each (demo)`;

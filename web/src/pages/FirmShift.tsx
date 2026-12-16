@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, FirmRecord, saved, Shift } from '../api';
 import { Action, Copy, Loading, Page, Problem, QR, useNow, useShift } from '../ui';
-import { blockLength, clock, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName } from '../words';
+import { blockLength, clock, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName, startLine } from '../words';
 
 export default function FirmShift() {
   const { id = '' } = useParams();
@@ -23,7 +23,7 @@ export default function FirmShift() {
     <Page wide title={s.title} mock={s.mock}>
       <div className="firm">
         <section className="firm-main" aria-live="polite">
-          <p className="eyebrow-line rise">{s.title} for {s.firm.name}, <span style={{ whiteSpace: 'nowrap' }}>{when(s.startsAt)}</span></p>
+          <p className="eyebrow-line rise">{s.title} for {s.firm.name}, <span style={{ whiteSpace: 'nowrap' }}>{startLine(s)}</span></p>
           <h1 className="title rise d1" key={s.state}>{firmHeadline(s)}</h1>
           {mine && <NextStep shift={s} />}
           {error && <p className="err" role="status">We lost touch with Hourfast for a moment. Trying again.</p>}
