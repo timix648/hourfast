@@ -94,9 +94,9 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
           </div>}
         </li>
         <li className={s.state === 'ACCEPTED' ? 'now' : s.state === 'PROPOSED' ? '' : 'past'}>
-          <h2>Be the firm: set the pay aside</h2>
+          <h2>Be the firm: lock in the pay</h2>
           {s.state === 'ACCEPTED'
-            ? <Action kind="go" busyText="Setting aside" onRun={async () => setShift((await api.setAside(id, key)).shift)}>Set aside for {workerName(s)}</Action>
+            ? <Action kind="go" busyText="Locking in" onRun={async () => setShift((await api.setAside(id, key)).shift)}>Lock in pay for {workerName(s)}</Action>
             : <p className="quiet">{s.state === 'PROPOSED' ? 'Waiting for the worker to accept.' : 'Done.'}</p>}
         </li>
         <li className={s.state === 'SET_ASIDE' || s.state === 'IN_PROGRESS' ? 'now' : ''}>
@@ -111,7 +111,7 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
             </Try>
             <Try title="Keep the worker out." text={<>On the worker's screen, tap "They won't give me a code", then "I'm at the door". A minute later the trip pay arrives.</>} />
             <Try title="Lose the phone." text={<>Copy the code under "If you lose this phone", then type it on the <Link to="/restore">new phone page</Link> in another browser. Unpaid pay still comes.</>} />
-            <Try title="Pay from your own Fiber wallet." text={<>Have a Fiber node? Before setting aside, open the <Link to={'/firm/s/' + id}>firm view</Link> and choose "Pay from my own Fiber wallet".</>} />
+            <Try title="Pay from your own Fiber wallet." text={<>Have a Fiber node? Before locking in, open the <Link to={'/firm/s/' + id}>firm view</Link> and choose "Pay from my own Fiber wallet".</>} />
             <Try title="Stop our service." text="This really stops it. It restarts in seconds and carries on.">
               <StopButtons id={id} firmKey={key} />
             </Try>

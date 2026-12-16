@@ -50,9 +50,9 @@ export default function Home() {
     <Page wide>
       <section className="home-hero">
         <div className="copy">
-          <h1 className="display rise">Your shift pay, <span className="hl sweep">set aside</span> <span className="it">before you leave home.</span></h1>
+          <h1 className="display rise">Your shift pay, <span className="hl sweep">locked in</span> <span className="it">before you leave home.</span></h1>
           <p className="lede rise d1">
-            Hourfast sets aside a casual shift's pay before the worker travels. If the firm cancels late, the trip is paid
+            Hourfast locks in a casual shift's pay before the worker travels. If the firm cancels late, the trip is paid
             by itself. Nobody has to ask.
           </p>
           <div className="row rise d2">
@@ -82,7 +82,7 @@ export default function Home() {
         <ol className="timeline body">
           <li><p className="at">4:05 PM</p><p className="say">Ada leaves for a 6 PM catering shift. Three blocks of 90 minutes, $24 each. The bus takes an hour.</p></li>
           <li><p className="at">5:10 PM</p><p className="say">"Sorry, we don't need you tonight." The fare is spent and the evening is gone. Usually, nothing is paid.</p></li>
-          <li className="ours"><p className="at">Hourfast</p><p className="say">Before Ada left, her phone said "$72 set aside. If they cancel late, $10 is yours for the trip." When the message comes, <span className="hl">the $10 is already on its way</span> to her.</p></li>
+          <li className="ours"><p className="at">Hourfast</p><p className="say">Before Ada left, her phone said "$72 locked in. If they cancel late, $10 is yours for the trip." When the message comes, <span className="hl">the $10 is already on its way</span> to her.</p></li>
         </ol>
       </section>
 

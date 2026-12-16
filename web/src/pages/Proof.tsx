@@ -6,8 +6,8 @@ import { clock, day, money } from '../words';
 
 const OUTCOME: Record<string, string> = {
   DONE: 'Finished and paid', CANCELLED_LATE: 'Cancelled late', CANCELLED_EARLY: 'Cancelled in time',
-  NO_SHOW: 'Nobody clocked in', DISPUTED: 'Arrival disputed', NOT_FUNDED: 'Could not set aside', PROPOSED: 'Waiting for a worker',
-  ACCEPTED: 'Accepted', SETTING_ASIDE: 'Setting aside', SET_ASIDE: 'Set aside', IN_PROGRESS: 'Running',
+  NO_SHOW: 'Nobody clocked in', DISPUTED: 'Arrival disputed', NOT_FUNDED: 'Could not lock in', PROPOSED: 'Waiting for a worker',
+  ACCEPTED: 'Accepted', SETTING_ASIDE: 'Locking in', SET_ASIDE: 'Locked in', IN_PROGRESS: 'Running',
 };
 const secs = (n: number) => n < 90 ? `${Math.round(n * 10) / 10} s` : n < 5400 ? `${Math.round(n / 60)} min` : `${Math.round(n / 360) / 10} h`;
 const paid = (h: Hold) => h.state === 'PAID_WORKER' || h.state === 'CLAIMED';
@@ -19,7 +19,7 @@ const problemRun = (r: ProofRun) => r.state === 'NOT_FUNDED' || holdsOf(r).some(
 function outcome(r: ProofRun): string {
   if (r.state !== 'CANCELLED_LATE') return OUTCOME[r.state] || r.state;
   const t = r.trip;
-  if (!t || t.state === 'PROPOSED') return 'Cancelled late, before the pay was set aside';
+  if (!t || t.state === 'PROPOSED') return 'Cancelled late, before the pay was locked in';
   if (paid(t)) return 'Cancelled late, trip paid';
   if (t.state === 'RETURNED') return 'Cancelled late, trip pay not collected';
   if (t.state === 'REVIEW') return 'Cancelled late, trip pay being checked';
@@ -35,7 +35,7 @@ function moneyLine(r: ProofRun): string {
   if (moving) parts.push(`${money(moving)} on its way`);
   if (back) parts.push(`${money(back)} back to the firm`);
   if (check) parts.push(`${check === 1 ? 'one payment' : check + ' payments'} being checked`);
-  if (!parts.length) parts.push(h.every(x => x.state === 'PROPOSED') ? 'Nothing was set aside' : `${money(sum(x => ['SET_ASIDE', 'STARTED'].includes(x.state)))} set aside`);
+  if (!parts.length) parts.push(h.every(x => x.state === 'PROPOSED') ? 'Nothing was locked in' : `${money(sum(x => ['SET_ASIDE', 'STARTED'].includes(x.state)))} locked in`);
   return parts.join(', ');
 }
 
@@ -90,7 +90,7 @@ export default function Proof() {
           </dl>
           {sum && (
             <p className="small">
-              {sum.secondsToSetAsideMedian !== null && <>Pay is usually set aside in about {secs(sum.secondsToSetAsideMedian)}. </>}
+              {sum.secondsToSetAsideMedian !== null && <>Locking in the pay usually takes about {secs(sum.secondsToSetAsideMedian)}. </>}
               {sum.secondsPayWaitedMedian !== null && <>It usually reaches the phone {secs(sum.secondsPayWaitedMedian)} after a block ends. </>}
               {sum.lateCancels.total > 0 && <>In {sum.lateCancels.tripPaid} of {sum.lateCancels.total} late cancels, the worker got the trip pay.</>}
             </p>
@@ -167,7 +167,7 @@ function Group({ runs }: { runs: ProofRun[] }) {
   const [open, setOpen] = useState(false);
   const r = runs[0], first = r.events[0]?.at;
   const what = r.state === 'CANCELLED_EARLY' && holdsOf(r).every(h => h.state === 'PROPOSED')
-    ? `${runs.length} load-test shifts, cancelled in time, nothing set aside`
+    ? `${runs.length} load-test shifts, cancelled in time, nothing locked in`
     : `${runs.length} load-test shifts, ${outcome(r).toLowerCase()}`;
   if (open) return <>{runs.map(x => <Run key={x.shiftId} r={x} />)}</>;
   return (
@@ -180,7 +180,7 @@ function Group({ runs }: { runs: ProofRun[] }) {
 }
 
 function HoldChip({ h, label }: { h: Hold; label: string }) {
-  const word = paid(h) ? 'paid' : h.state === 'RETURNED' ? 'back' : h.state === 'REVIEW' ? 'checking' : h.state === 'PROPOSED' ? 'not set aside' : h.state.toLowerCase().replace('_', ' ');
+  const word = paid(h) ? 'paid' : h.state === 'RETURNED' ? 'back' : h.state === 'REVIEW' ? 'checking' : h.state === 'PROPOSED' ? 'not locked in' : h.state.toLowerCase().replace('_', ' ');
   return (
     <details className={'chip ' + h.state.toLowerCase()}>
       <summary>{label}: {money(h.payCents)} {word}</summary>

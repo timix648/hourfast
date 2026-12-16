@@ -36,7 +36,7 @@ export interface Shift {
   arrivedAt?: string | null;
   /** The worker said they were at the door and the shift never started: trip pay is owed. */
   notLetIn?: boolean;
-  /** Cancelled late before the pay was set aside: nothing was locked, nothing is owed. */
+  /** Cancelled late before the pay was locked in: nothing was locked, nothing is owed. */
   lateUnfunded?: boolean;
   /** Who funded it: our demo firm node, or the firm's own Fiber wallet. */
   payer?: 'own' | 'demo';

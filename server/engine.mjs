@@ -21,7 +21,7 @@ export class Engine {
   clock(s) { // time and rules only, no money
     const now = Date.now(), len = s.blockMs;
     // A shift nobody funds closes at its start time (demo shifts after 30 minutes, to keep the public demo tidy).
-    if (['PROPOSED', 'ACCEPTED'].includes(s.state) && (s.demoBlockSeconds ? now - Date.parse(s.createdAt) > 30 * 60000 : now > Date.parse(s.startsAt))) { s.state = 'CANCELLED_EARLY'; this.say(s, 'expired', 'The pay was never set aside, so the shift was closed.'); }
+    if (['PROPOSED', 'ACCEPTED'].includes(s.state) && (s.demoBlockSeconds ? now - Date.parse(s.createdAt) > 30 * 60000 : now > Date.parse(s.startsAt))) { s.state = 'CANCELLED_EARLY'; this.say(s, 'expired', 'The pay was never locked in, so the shift was closed.'); }
     // The worker said "I'm at the door" and the shift still has not started: the firm kept them out, so trip pay is owed.
     if (s.state === 'SET_ASIDE' && s.arrivedAt && now > Math.max(Date.parse(s.startsAt), s.arrivedAt) + (s.demoBlockSeconds ? 60000 : 15 * 60000)) { s.state = 'CANCELLED_LATE'; s.notLetIn = true; s.firstDueAt = now; this.say(s, 'not_let_in', 'The worker was at the door and the shift did not start. Trip pay is owed.'); }
     if (s.state === 'SET_ASIDE' && !s.arrivedAt && now > Math.max(Date.parse(s.startsAt), s.setAsideAt) + len) { s.state = 'NO_SHOW'; this.say(s, 'no_show', 'Nobody clocked in. Everything goes back to the firm.'); }
@@ -30,7 +30,7 @@ export class Engine {
       if (b.state === 'SET_ASIDE' && !b.lapsed && now >= start && !(s.endedEarlyAt && s.endedEarlyAt < start)) this.set(s, b, 'STARTED', `Block ${b.i + 1} started.`);
       if (s.lockMode === 'rolling' && b.state === 'STARTED' && s.blocks[b.i + 1]?.state === 'PROPOSED') s.blocks[b.i + 1].wantLock = true;
       if (s.lockMode === 'rolling' && b.state === 'PROPOSED' && b.i > 0 && now >= start && !b.uncovered && !(s.endedEarlyAt && s.endedEarlyAt < start)) { b.uncovered = true; s.endedEarlyAt = start;
-        this.say(s, 'not_covered', `The firm did not set aside block ${b.i + 1} in time, so the shift ended after block ${b.i}. The worker can leave and is paid for every block worked.`); }
+        this.say(s, 'not_covered', `The firm did not lock in block ${b.i + 1} in time, so the shift ended after block ${b.i}. The worker can leave and is paid for every block worked.`); }
       if (b.state === 'STARTED' && now >= start + len) this.set(s, b, 'DUE', `Block ${b.i + 1} finished.`);
     }
     // Pay the worker never asked for (no invoice from their phone) goes back once the promised window has passed: 12 hours, or 10 minutes on demo shifts.
@@ -46,7 +46,7 @@ export class Engine {
     for (const b of items(s).filter(b => b.state === 'PROPOSED' && (over || b.uncovered || (s.endedEarlyAt && s.endedEarlyAt < s.clockedInAt + b.i * s.blockMs)))) {
       if (b.lockedAt) await this.giveBack(s, b); else if (s.state !== 'SETTING_ASIDE' && s.lockMode === 'rolling' && !b.trip && (b.uncovered || s.endedEarlyAt || over) && ['IN_PROGRESS', 'DONE', 'CANCELLED_LATE', 'NO_SHOW', 'CANCELLED_EARLY'].includes(s.state) && s.setAsideAt) this.set(s, b, 'RETURNED', `Block ${b.i + 1} was never locked, so nothing moved.`); }
     if (s.state === 'IN_PROGRESS') for (const b of s.blocks.filter(b => b.wantLock && b.state === 'PROPOSED' && !b.uncovered)) {
-      const r = await this.lockOne(b, s); if (r === 'held') this.set(s, b, 'SET_ASIDE', `Block ${b.i + 1} pay set aside.`); else if (r === 'failed') { b.uncovered = true; s.endedEarlyAt ??= s.clockedInAt + b.i * s.blockMs; this.say(s, 'not_covered', `The firm could not set aside block ${b.i + 1}, so the shift ends after block ${b.i}.`); } }
+      const r = await this.lockOne(b, s); if (r === 'held') this.set(s, b, 'SET_ASIDE', `Block ${b.i + 1} pay locked in.`); else if (r === 'failed') { b.uncovered = true; s.endedEarlyAt ??= s.clockedInAt + b.i * s.blockMs; this.say(s, 'not_covered', `The firm could not lock in block ${b.i + 1}, so the shift ends after block ${b.i}.`); } }
     for (const b of items(s).filter(b => this.goesBack(s, b))) await this.giveBack(s, b);
     for (const b of items(s).filter(b => b.state === 'PAID_WORKER')) await this.collect(s, b);
     const paying = items(s).find(b => b.state === 'PAYING');
@@ -57,7 +57,7 @@ export class Engine {
     let held = 0; const want = firstLock(s);
     for (const b of want) { const r = await this.lockOne(b, s); if (r === 'held') held++; else if (r === 'failed') return this.notFunded(s); }
     if (s.state !== 'SETTING_ASIDE') return; // cancelled while we waited for the nodes
-    if (held === want.length) { s.state = 'SET_ASIDE'; s.setAsideAt = Date.now(); want.forEach(b => b.state = 'SET_ASIDE'); this.say(s, 'set_aside', s.lockMode === 'rolling' ? 'Trip pay and block 1 set aside. Each next block is set aside while the one before it runs.' : 'Pay set aside.'); }
+    if (held === want.length) { s.state = 'SET_ASIDE'; s.setAsideAt = Date.now(); want.forEach(b => b.state = 'SET_ASIDE'); this.say(s, 'set_aside', s.lockMode === 'rolling' ? 'Trip pay and block 1 locked in. Each next block is locked in while the one before it runs.' : 'Pay locked in.'); }
     else if (Date.now() - s.askedAt > (s.payer === 'own' ? 30 * 60000 : 90000)) this.notFunded(s); // an outside wallet gets 30 minutes to pay
   }
   async lockOne(b, s) { // the firm's node, or the firm's own outside wallet, pays the desk a hold on the phone's hash. Safe to repeat.
@@ -81,7 +81,7 @@ export class Engine {
     if (!p) { await rpc('E', 'send_payment', { invoice: i.invoice_address, tlc_expiry_limit: ms(64) }); return 'pending'; }
     return p.status === 'Failed' ? 'failed' : 'pending';
   }
-  notFunded(s) { if (s.state !== 'SETTING_ASIDE') return; s.state = 'NOT_FUNDED'; this.say(s, 'not_funded', s.why || 'The pay could not be set aside. Nothing was taken.'); }
+  notFunded(s) { if (s.state !== 'SETTING_ASIDE') return; s.state = 'NOT_FUNDED'; this.say(s, 'not_funded', s.why || 'The pay could not be locked in. Nothing was taken.'); }
   async giveBack(s, b) {
     const i = await invoice('D', b.hash);
     if (i && BigInt(i.invoice?.amount ?? 0) !== BigInt(units(b.payCents + b.feeCents))) { b.state = 'RETURNED'; return; } // someone else's hold on a reused hash: never touch it

@@ -42,7 +42,7 @@
 </style>
 <header>
   <h1>Play one shift in about 90 seconds.</h1>
-  <p><b>1.</b> Post a shift. <b>2.</b> Press "Use our test phone". <b>3.</b> Set the pay aside. <b>4.</b> Let the worker in, or cancel late, and watch the clock on the phone time the payment.</p>
+  <p><b>1.</b> Post a shift. <b>2.</b> Press "Use our test phone". <b>3.</b> Lock in the pay. <b>4.</b> Let the worker in, or cancel late, and watch the clock on the phone time the payment.</p>
   <p>You play the firm and the worker's phone (side by side on a computer, one under the other on a phone). Everything below is real Fiber testnet money with no value. The keys that can move the worker's money are made in this browser and stay here.</p>
 </header>
 <div id="banner" role="status" style="display:none;max-width:1180px;margin:0 auto;padding:10px 24px;background:#fff4dc;color:#5c3d00"></div>
@@ -53,7 +53,7 @@
     <div class="row">
       <button id="post" disabled>Post a shift: 2 blocks of $2, $1 trip pay</button>
       <button id="post-rolling" class="quiet" disabled title="The firm locks trip pay and block 1 now, and each next block while the one before it runs">Same, but lock one block at a time</button>
-      <button id="aside" disabled>Set the pay aside</button>
+      <button id="aside" disabled>Lock in the pay</button>
       <button id="aside-own" class="quiet" disabled title="Pay the desk's hold invoices from any Fiber node you run, version 0.11">Pay from my own Fiber wallet</button>
     </div>
     <div id="own" hidden><p class="sub">Pay these from your own Fiber node (testnet, SUSD). Nothing is taken until the work is done; unused pay goes back to your wallet.</p><ol id="own-list"></ol></div>
@@ -65,7 +65,7 @@
       <button id="dispute" class="quiet" disabled title="The firm answers that nobody is there: the trip pay goes back and the shift is marked as disputed on both records">Firm: nobody is at the door</button>
     </div>
     <div class="money" aria-live="polite">
-      <div><span id="m-aside">$0.00</span>set aside</div>
+      <div><span id="m-aside">$0.00</span>locked in</div>
       <div><span id="m-paid">$0.00</span>paid to the worker</div>
       <div><span id="m-back">$0.00</span>back to the firm</div>
     </div>

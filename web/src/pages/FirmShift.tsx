@@ -35,20 +35,20 @@ export default function FirmShift() {
               <code className="link" tabIndex={0}>{invite}</code>
               <div className="row">
                 <Copy text={invite} label="Copy link" />
-                <a className="btn ghost small" href={'https://wa.me/?text=' + encodeURIComponent(`${s.title} shift, pay set aside before you travel: ${invite}`)} target="_blank" rel="noreferrer">Share on WhatsApp</a>
+                <a className="btn ghost small" href={'https://wa.me/?text=' + encodeURIComponent(`${s.title} shift, pay locked in before you travel: ${invite}`)} target="_blank" rel="noreferrer">Share on WhatsApp</a>
               </div>
             </div>
           )}
 
           {mine && s.state === 'ACCEPTED' && (
             <div className="stack">
-              <p>This sets aside {money(lockCents(s))}: {money(shiftPayCents(s))} wages, {money(tripCents(s))} trip pay and our fee. {workerName(s)} is told not to travel until it is done.</p>
+              <p>This locks in {money(lockCents(s))}: {money(shiftPayCents(s))} wages, {money(tripCents(s))} trip pay and our fee. {workerName(s)} is told not to travel until it is done.</p>
               <p className="quiet small">Paid from your Hourfast payroll account. In real use you top it up by bank transfer, through our licensed payroll partner, and need no crypto. On this test site it is filled with test money for you.</p>
-              {tooEarly && <p className="why">You can set the pay aside from {SET_ASIDE_HOURS} hours before the start, which is {when(new Date(start - SET_ASIDE_HOURS * 3600e3).toISOString())}.</p>}
-              <Action kind="go" disabled={tooEarly} busyText="Setting aside" onRun={async () => setShift((await api.setAside(s.id, key)).shift)}>
-                Set aside {money(lockCents(s))}
+              {tooEarly && <p className="why">You can lock in the pay from {SET_ASIDE_HOURS} hours before the start, which is {when(new Date(start - SET_ASIDE_HOURS * 3600e3).toISOString())}.</p>}
+              <Action kind="go" disabled={tooEarly} busyText="Locking in" onRun={async () => setShift((await api.setAside(s.id, key)).shift)}>
+                Lock in {money(lockCents(s))}
               </Action>
-              {tooEarly && key && <label className="check"><input type="checkbox" checked={!!s.autoLock} onChange={async e => setShift((await api.autoLock(s.id, key, e.target.checked)).shift)} /> <span>{s.autoLock ? `We will set it aside by itself at ${when(s.lockOpensAt!)}. Keep enough in the wallet.` : 'Set it aside for me when the window opens'}</span></label>}
+              {tooEarly && key && <label className="check"><input type="checkbox" checked={!!s.autoLock} onChange={async e => setShift((await api.autoLock(s.id, key, e.target.checked)).shift)} /> <span>{s.autoLock ? `We will lock it in by itself at ${when(s.lockOpensAt!)}. Keep enough in the wallet.` : 'Lock it in for me when the window opens'}</span></label>}
               <OwnWalletChoice shift={s} firmKey={key} now={now} onDone={setShift} />
             </div>
           )}
@@ -82,7 +82,7 @@ export default function FirmShift() {
             <div><dt>Worker</dt><dd>{s.worker?.name || 'Nobody yet'}</dd></div>
             <div><dt>Blocks</dt><dd>{s.blocks.length} × {money(s.payPerBlockCents)}, {blockLength(s)}. Each is paid as it ends.</dd></div>
             <div><dt>Trip pay</dt><dd>{money(tripCents(s))} if you cancel less than {s.cutoffMinutes / 60} hour{s.cutoffMinutes === 60 ? '' : 's'} before</dd></div>
-            <div><dt>Sets aside</dt><dd>{money(lockCents(s))}, including our 3% fee</dd></div>
+            <div><dt>Locks in</dt><dd>{money(lockCents(s))}, including our 3% fee</dd></div>
             <div><dt>Paid from</dt><dd>{s.payer === 'own' ? 'Your own Fiber wallet' : 'Your Hourfast payroll account (test money)'}</dd></div>
             {s.place && <div><dt>Place</dt><dd>{s.place}</dd></div>}
             {s.details && <div><dt>The work</dt><dd>{s.details}</dd></div>}
@@ -120,10 +120,10 @@ function Cancel({ shift: s, late, firmKey, onDone }: { shift: Shift; late: boole
     <div className="confirm" role="group" aria-labelledby="cancel-q">
       <p id="cancel-q" className="strong">
         {late && s.state !== 'SET_ASIDE'
-          ? 'This is a late cancel. Nothing has been set aside, so nothing is owed, but it goes on your record.'
+          ? 'This is a late cancel. Nothing has been locked in, so nothing is owed, but it goes on your record.'
           : late
           ? `This is a late cancel. ${money(tripCents(s))} goes to ${workerName(s)} for the trip, and it cannot be undone. The rest comes back to you.`
-          : s.state === 'SET_ASIDE' ? 'You are cancelling in time. Everything you set aside comes back to you.' : 'Nothing has been set aside, so nothing is owed.'}
+          : s.state === 'SET_ASIDE' ? 'You are cancelling in time. Everything you lock in comes back to you.' : 'Nothing has been locked in, so nothing is owed.'}
       </p>
       <div className="row">
         <Action kind="danger" busyText="Cancelling" onRun={async () => onDone((await api.cancel(s.id, firmKey)).shift)}>Yes, cancel</Action>
@@ -187,7 +187,7 @@ function FirmRecordLine({ firmId }: { firmId: string }) {
     <details className="menu">
       <summary>Firm record</summary>
     <p className="quiet small">
-      {r.mock || firmId === 'firm_demo' ? 'Demo firm, shared by everyone testing this site: ' : "This firm's record: "}{r.shifts} shifts posted, {r.setAside} with pay set aside, {r.cancelledLate} cancelled late
+      {r.mock || firmId === 'firm_demo' ? 'Demo firm, shared by everyone testing this site: ' : "This firm's record: "}{r.shifts} shifts posted, {r.setAside} with pay locked in, {r.cancelledLate} cancelled late
       {r.noShows !== undefined ? `, ${r.noShows} with nobody clocking in` : ''}. <Link to="/proof">See every run</Link>
     </p>
     </details>
@@ -248,8 +248,8 @@ function PayThese({ shift: s }: { shift: Shift }) {
 function NextStep({ shift: s }: { shift: Shift }) {
   const who = workerName(s);
   const line: Partial<Record<Shift['state'], string>> = {
-    PROPOSED: 'Next: share the link. When someone accepts, you set the pay aside.',
-    ACCEPTED: `Next: set the pay aside so ${who} can travel.`,
+    PROPOSED: 'Next: share the link. When someone accepts, you lock in the pay.',
+    ACCEPTED: `Next: lock in the pay so ${who} can travel.`,
     SETTING_ASIDE: 'This takes a few seconds.',
     SET_ASIDE: `Next: when ${who} arrives, show them the door code.`,
     IN_PROGRESS: `Nothing to do. ${who} is paid as each block ends.`,

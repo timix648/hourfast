@@ -16,9 +16,9 @@ async function refresh() {
   enable(['accept', 'borrow'], s.state === 'PROPOSED'); enable(['arrived'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['dispute'], s.state === 'SET_ASIDE' && !!s.arrivedAt); enable(['post', 'post-rolling'], ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'DISPUTED', 'NOT_FUNDED'].includes(s.state));
   const owe = [...s.blocks, s.trip].some(b => ['DUE', 'PAYING'].includes(b.state)), done = [...s.blocks, s.trip].every(b => ['CLAIMED', 'RETURNED', 'REVIEW', 'PROPOSED'].includes(b.state));
   if (!phoneOn) return say('', '');
-  if (s.state === 'PROPOSED') say(usd(s.blocks.length * s.payPerBlockCents) + ' for this shift', 'Nothing is set aside yet.');
-  else if (s.state === 'ACCEPTED') say('Accepted', "Waiting for the firm to set your pay aside. Don't travel yet.");
-  else if (s.state === 'SET_ASIDE') say(s.lockMode === 'rolling' ? `Block 1 (${usd(s.payPerBlockCents)}) set aside` : usd(s.blocks.length * s.payPerBlockCents) + ' set aside', (s.lockMode === 'rolling' ? 'Each next block is set aside while you work the one before. ' : '') + `If they cancel late, ${usd(s.trip.payCents)} is yours for the trip.`);
+  if (s.state === 'PROPOSED') say(usd(s.blocks.length * s.payPerBlockCents) + ' for this shift', 'Nothing is locked in yet.');
+  else if (s.state === 'ACCEPTED') say('Accepted', "Waiting for the firm to lock in your pay. Don't travel yet.");
+  else if (s.state === 'SET_ASIDE') say(s.lockMode === 'rolling' ? `Block 1 (${usd(s.payPerBlockCents)}) locked in` : usd(s.blocks.length * s.payPerBlockCents) + ' locked in', (s.lockMode === 'rolling' ? 'Each next block is locked in while you work the one before. ' : '') + `If they cancel late, ${usd(s.trip.payCents)} is yours for the trip.`);
   else if (s.state === 'IN_PROGRESS') say(`Block ${Math.min(s.blocks.filter(b => b.state !== 'SET_ASIDE').length, s.blocks.length)} of ${s.blocks.length}`, s.blocks.some(b => b.state === 'STARTED' && !b.hasInvoice) ? 'Getting your pay ready. Keep this open.' : 'You can put the phone away. Try switching it off.');
   else if (s.state === 'CANCELLED_LATE') say(done ? `They cancelled. ${usd(s.trip.payCents)}, for the trip.` : 'They cancelled late', done ? 'Paid to your wallet.' : 'Your trip pay is on its way.');
   else if (s.state === 'CANCELLED_EARLY') say('They cancelled in time', 'Nothing is owed.');

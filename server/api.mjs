@@ -172,24 +172,24 @@ const routes = [
   ['GET', /^\/api\/hashes\/(0x[0-9a-f]{64})$/, ([h]) => { const r = q.byHash.get('%' + h + '%'); if (!r) throw new Bad(404, 'not_found', 'Unknown payment.'); return { shift: view(JSON.parse(r.body)) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b, _k, ip) => { const s = get(i); need(s, 'PROPOSED'); limit('accept', ip, 30, 'Too many shifts accepted from here this hour. Try again later.');
     if (!text(b.workerName, 40) || !Array.isArray(b.hashes) || b.hashes.length !== items(s).length || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name, one different hash per block, and one more for trip pay.');
-    // Every hash must be new: a hash used by another shift would point at that shift's hold, so the desk could pay out money this firm never set aside.
+    // Every hash must be new: a hash used by another shift would point at that shift's hold, so the desk could pay out money this firm never locked in.
     if (b.hashes.some(h => q.byHash.get('%' + h + '%'))) throw new Bad(409, 'hash_used', 'These payment codes were already used for another shift. Open the shift again to make new ones.');
     const key = randomBytes(24).toString('base64url'); s.worker = { name: text(b.workerName, 40), ...(/^0x[0-9a-f]{40}$/.test(b.workerLock || '') ? { lock: b.workerLock } : {}) }; s.workerKey = sha(key); items(s).forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; say(s, 'shift_accepted', `${s.worker.name} accepted.`); return { shift: view(s), workerKey: key }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], body, k) => { const s = get(i); who(s, 'firm', k); need(s, 'ACCEPTED'); return { shift: view(setAside(s, body.payWith === 'own')) }; }],
-  // The firm can ask us to set the pay aside by itself the moment the 6-hour window opens, so a busy firm cannot forget.
-  ['POST', /^\/api\/shifts\/(\w+)\/auto-lock$/, ([i], b, k) => { const s = get(i); who(s, 'firm', k); if (!['PROPOSED', 'ACCEPTED'].includes(s.state)) throw new Bad(409, 'wrong_state', 'The pay is already set aside or the shift is closed.');
-    s.autoLock = !!b.on; say(s, 'auto_lock', s.autoLock ? 'The pay will be set aside by itself when the 6-hour window opens.' : 'Automatic set-aside turned off.'); return { shift: view(s) }; }],
+  // The firm can ask us to lock in the pay by itself the moment the 6-hour window opens, so a busy firm cannot forget.
+  ['POST', /^\/api\/shifts\/(\w+)\/auto-lock$/, ([i], b, k) => { const s = get(i); who(s, 'firm', k); if (!['PROPOSED', 'ACCEPTED'].includes(s.state)) throw new Bad(409, 'wrong_state', 'The pay is already locked in or the shift is closed.');
+    s.autoLock = !!b.on; say(s, 'auto_lock', s.autoLock ? 'The pay will be locked in by itself when the 6-hour window opens.' : 'Automatic set-aside turned off.'); return { shift: view(s) }; }],
 ];
 function setAside(s, own) {
     // payWith 'own': the firm pays the desk's hold invoices from any Fiber wallet it runs, not from our demo firm node.
-    if (own && s.lockMode === 'rolling') throw new Bad(400, 'bad_input', 'Paying from your own wallet needs the whole shift set aside at once.');
-    if (own && !s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'When you pay from your own wallet, set the pay aside within 6 hours of the start.');
+    if (own && s.lockMode === 'rolling') throw new Bad(400, 'bad_input', 'Paying from your own wallet needs the whole shift locked in at once.');
+    if (own && !s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'When you pay from your own wallet, lock in the pay within 6 hours of the start.');
     // 6 h: the hold lasts 63 h and the desk pays only while 36 h 21 m remain. The phone can prepare only the running block's
     // payment, so a phone that goes off early needs the full 12 h promise on the last block: 6 + 8 + 12 + 36 h 21 m = 62 h 21 m.
     // At 12 h the real window for the last block was only 6 h 39 m.
-    if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 6 hours of the start.');
-    const lockWant = (s.lockMode === 'rolling' ? [s.trip, s.blocks[0]] : items(s)).reduce((a, b) => a + b.payCents + b.feeCents, 0); if (!own && lockedCents() + lockWant > LOCK_CAP) throw new Bad(429, 'busy', 'The demo firm has a lot of pay set aside right now. Please try again in a few minutes.');
-    if (own) s.payer = 'own'; s.state = 'SETTING_ASIDE'; s.askedAt = Date.now(); say(s, 'setting_aside', own ? 'Waiting for the firm to pay the hold invoices from its own wallet.' : 'Setting the pay aside.'); engine.one(s.id); return s; }
+    if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'Lock in the pay within 6 hours of the start.');
+    const lockWant = (s.lockMode === 'rolling' ? [s.trip, s.blocks[0]] : items(s)).reduce((a, b) => a + b.payCents + b.feeCents, 0); if (!own && lockedCents() + lockWant > LOCK_CAP) throw new Bad(429, 'busy', 'The demo firm has a lot of pay locked in right now. Please try again in a few minutes.');
+    if (own) s.payer = 'own'; s.state = 'SETTING_ASIDE'; s.askedAt = Date.now(); say(s, 'setting_aside', own ? 'Waiting for the firm to pay the hold invoices from its own wallet.' : 'Locking in the pay.'); engine.one(s.id); return s; }
 routes.push(
   ['POST', /^\/api\/shifts\/(\w+)\/blocks\/(\d)\/invoice$/, async ([i, n], b, k) => { const s = get(i), x = items(s)[n]; who(s, 'worker', k); if (!x) throw new Bad(404, 'not_found', 'No such block.');
     if (x.workerInvoice === b.invoice) return { shift: view(s) }; if (!['SET_ASIDE', 'STARTED', 'DUE'].includes(x.state)) throw new Bad(409, 'wrong_state', 'This block does not need an invoice now.');
@@ -204,7 +204,7 @@ routes.push(
     s.state = 'IN_PROGRESS'; s.clockedInAt = Date.now(); s.firstDueAt = s.clockedInAt + s.blockMs; say(s, 'clocked_in', 'Worker clocked in.'); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/cancel$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'SET_ASIDE');
     const late = Date.parse(s.startsAt) - Date.now() < s.cutoffMinutes * 60000, funded = s.state === 'SET_ASIDE'; s.state = late ? 'CANCELLED_LATE' : 'CANCELLED_EARLY'; if (late) s.firstDueAt = Date.now();
-    if (late && !funded) { s.lateUnfunded = true; say(s, 'cancelled', 'Firm cancelled late, before the pay was set aside. Nothing was locked, so nothing is owed, but it counts on the firm\'s record.', { late }); engine.one(s.id); return { shift: view(s) }; }
+    if (late && !funded) { s.lateUnfunded = true; say(s, 'cancelled', 'Firm cancelled late, before the pay was locked in. Nothing was locked, so nothing is owed, but it counts on the firm\'s record.', { late }); engine.one(s.id); return { shift: view(s) }; }
     say(s, 'cancelled', late ? 'Firm cancelled late.' : 'Firm cancelled in time.', { late }); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'IN_PROGRESS'); s.endedEarlyAt ??= Date.now(); say(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.'); engine.one(s.id); return { shift: view(s) }; }],
   ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const entries = record.log(f), st = record.state, on = st.data?.firm === f; return { firmId: f, ...counts(entries), disputedArrivals: entries.filter(e => e.state === 'DISPUTED').length, entries, cellTxHash: on ? st.txHash : null, cell: on ? { type: { code_hash: TYPE_ID, hash_type: 'type', args: st.typeArgs }, publishedAt: st.at, shiftsOnChain: st.data.shifts } : null }; }],

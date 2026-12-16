@@ -123,7 +123,7 @@ export default function WorkerShift() {
 
 function Hero({ shift, tone }: { shift: Shift; tone: string }) {
   const s = shift;
-  // One main thing per screen: the amount set aside, or what happened to it.
+  // One main thing per screen: the amount locked in, or what happened to it.
   const big =
     s.state === 'CANCELLED_LATE' ? (s.lateUnfunded ? null : tripCents(s)) :
     s.state === 'DONE' ? paidCents(s) :
@@ -135,7 +135,7 @@ function Hero({ shift, tone }: { shift: Shift; tone: string }) {
       {s.state === 'IN_PROGRESS' && <Progress shift={s} />}
       <h1 id="headline" className="hero rise d2">
         {s.state === 'IN_PROGRESS' ? <BlockLine shift={s} />
-          : s.state === 'SET_ASIDE' && tripCents(s) ? <>{money(shiftPayCents(s))} set aside. If they cancel {lateWords(s)}, <span className="it">{money(tripCents(s))} is yours</span> for the trip.</>
+          : s.state === 'SET_ASIDE' && tripCents(s) ? <>{money(shiftPayCents(s))} locked in. If they cancel {lateWords(s)}, <span className="it">{money(tripCents(s))} is yours</span> for the trip.</>
           : workerHeadline(s)}
       </h1>
     </div>
@@ -211,7 +211,7 @@ function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift
         onAccepted(r.shift, r.workerKey, n);
       }}>Accept this shift</Action>
       <p id="accept-note" className="quiet small">
-        You don't need an account or any money. Don't travel until your pay shows as set aside.
+        You don't need an account or any money. Don't travel until your pay shows as locked in.
       </p>
     </form>
   );

@@ -6,9 +6,9 @@ import { money, when } from '../words';
 
 /** What each worker's place in the team is doing, in the firm's words. */
 const STATE: Record<ShiftState, string> = {
-  PROPOSED: 'Waiting for someone to accept', ACCEPTED: 'Accepted, pay not set aside yet', SETTING_ASIDE: 'Setting the pay aside',
-  SET_ASIDE: 'Pay set aside', IN_PROGRESS: 'Working', DONE: 'Finished and paid', CANCELLED_LATE: 'Cancelled late',
-  CANCELLED_EARLY: 'Cancelled in time', NO_SHOW: 'Nobody came', DISPUTED: 'Arrival disputed', NOT_FUNDED: 'Could not set aside',
+  PROPOSED: 'Waiting for someone to accept', ACCEPTED: 'Accepted, pay not locked in yet', SETTING_ASIDE: 'Locking in the pay',
+  SET_ASIDE: 'Pay locked in', IN_PROGRESS: 'Working', DONE: 'Finished and paid', CANCELLED_LATE: 'Cancelled late',
+  CANCELLED_EARLY: 'Cancelled in time', NO_SHOW: 'Nobody came', DISPUTED: 'Arrival disputed', NOT_FUNDED: 'Could not lock in',
 };
 const OPEN: ShiftState[] = ['PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'SET_ASIDE'];
 
@@ -36,11 +36,11 @@ export default function Team() {
   const toSetAside = t.shifts.filter(s => s.state === 'ACCEPTED').length;
   const canCancel = t.shifts.some(s => OPEN.includes(s.state));
   const allLinks = waiting.map((s, i) => `${i + 1}. ${link(s.id)}`).join('\n');
-  const share = `${t.title} shifts, pay set aside before you travel. One link per person, first to accept gets it:\n${allLinks}`;
+  const share = `${t.title} shifts, pay locked in before you travel. One link per person, first to accept gets it:\n${allLinks}`;
 
   const next =
     waiting.length === t.slots ? 'Next: share the links. Each person takes one.' :
-    toSetAside ? `Next: set the pay aside for the ${toSetAside === 1 ? 'worker who has' : toSetAside + ' workers who have'} accepted.` :
+    toSetAside ? `Next: lock in the pay for the ${toSetAside === 1 ? 'worker who has' : toSetAside + ' workers who have'} accepted.` :
     waiting.length ? `Waiting for ${waiting.length} more ${waiting.length === 1 ? 'worker' : 'workers'} to accept.` :
     t.working ? 'Nothing to do. Each worker is paid as each block ends.' : null;
 
@@ -48,7 +48,7 @@ export default function Team() {
     const r = await api.rosterAll(id, what, mine?.firmKey);
     setT(r); setAsking(false);
     const bad = r.done.filter(x => !x.ok);
-    setReport(bad.length ? `${r.done.length - bad.length} done. ${bad.length} could not: ${bad[0].message}` : `${what === 'cancel' ? 'Cancelled' : 'Pay set aside'} for ${r.done.length} ${r.done.length === 1 ? 'worker' : 'workers'}.`);
+    setReport(bad.length ? `${r.done.length - bad.length} done. ${bad.length} could not: ${bad[0].message}` : `${what === 'cancel' ? 'Cancelled' : 'Pay locked in'} for ${r.done.length} ${r.done.length === 1 ? 'worker' : 'workers'}.`);
   };
 
   return (
@@ -60,7 +60,7 @@ export default function Team() {
 
       <dl className="tally">
         <div><dt>Accepted</dt><dd>{t.accepted} of {t.slots}</dd></div>
-        <div><dt>Pay set aside</dt><dd>{t.setAside}</dd></div>
+        <div><dt>Pay locked in</dt><dd>{t.setAside}</dd></div>
         <div><dt>Working</dt><dd>{t.working}</dd></div>
         <div><dt>Paid to the team</dt><dd>{money(t.paidCents)}</dd></div>
       </dl>
@@ -68,8 +68,8 @@ export default function Team() {
       {mine && (
         <div className="row" style={{ margin: '24px 0' }}>
           {toSetAside > 0 && (
-            <Action kind="go" busyText="Setting aside" onRun={runAll('set-aside')}>
-              Set aside for {toSetAside === 1 ? '1 worker' : `${toSetAside} workers`}
+            <Action kind="go" busyText="Locking in" onRun={runAll('set-aside')}>
+              Lock in pay for {toSetAside === 1 ? '1 worker' : `${toSetAside} workers`}
             </Action>
           )}
           {waiting.length > 0 && (
@@ -102,7 +102,7 @@ export default function Team() {
       {mine && canCancel && (
         !asking ? <button className="btn ghost danger-text" onClick={() => setAsking(true)}>Cancel the whole team</button> : (
           <div className="confirm" role="group" aria-labelledby="cancel-all">
-            <p id="cancel-all" className="strong">This cancels every place that has not started. Anyone whose pay is set aside and is cancelled late gets their trip pay. The rest comes back to you.</p>
+            <p id="cancel-all" className="strong">This cancels every place that has not started. Anyone whose pay is locked in and is cancelled late gets their trip pay. The rest comes back to you.</p>
             <div className="row">
               <Action kind="danger" busyText="Cancelling" onRun={runAll('cancel')}>Yes, cancel everyone</Action>
               <button className="btn ghost" onClick={() => setAsking(false)}>Keep the team</button>

@@ -65,12 +65,12 @@ export default function PostShift() {
   const total = useCountUp(lockFor(f.blocks, pay, trip), 400);
 
   if (posted) {
-    const text = `${f.title} shift, ${f.blocks} × ${money(pay)}. Pay set aside before you travel: ${posted.url}`;
+    const text = `${f.title} shift, ${f.blocks} × ${money(pay)}. Pay locked in before you travel: ${posted.url}`;
     return (
       <Page wide title="Share your shift">
         <section className="stack narrow">
           <h1 className="title">Share this link in <span className="it">your group.</span></h1>
-          <p>The first person to accept gets the shift. You set the pay aside after they accept.</p>
+          <p>The first person to accept gets the shift. You lock in the pay after they accept.</p>
           <div className="share">
             <code className="link" tabIndex={0}>{posted.url}</code>
             <div className="row">
@@ -96,7 +96,7 @@ export default function PostShift() {
               {Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? '1 worker' : `${n} workers, as a team`}</option>)}
             </select>
           </label>
-          {f.workers > 1 && <p className="quiet small" style={{ marginTop: -8 }}>Each worker gets their own link and door code. You set the pay aside, or cancel, for everyone at once.</p>}
+          {f.workers > 1 && <p className="quiet small" style={{ marginTop: -8 }}>Each worker gets their own link and door code. You lock in the pay, or cancel, for everyone at once.</p>}
           <label className="field"><span>Place <em>(optional)</em></span><input value={f.place} onChange={set('place')} maxLength={80} /></label>
           <label className="field"><span>What they will be doing <em>(optional)</em></span><textarea rows={3} value={f.details} onChange={set('details')} maxLength={600} placeholder="Serve drinks at a wedding for 120 guests. Black trousers, white shirt." /></label>
           <p className="quiet small" style={{ marginTop: -8 }}>Anyone with the shift link can read this. Keep private details for the contact below.</p>
@@ -134,11 +134,11 @@ export default function PostShift() {
               {['1', '2', '4', '6'].map(h => <option key={h} value={h}>{h} hour{h === '1' ? '' : 's'} before the start</option>)}
             </select>
           </label>
-          <label className="check"><input type="checkbox" checked={f.autoLock} onChange={e => setF({ ...f, autoLock: e.target.checked })} /> <span>Set the pay aside for me as soon as it is allowed (6 hours before the start), so I cannot forget</span></label>
+          <label className="check"><input type="checkbox" checked={f.autoLock} onChange={e => setF({ ...f, autoLock: e.target.checked })} /> <span>Lock in the pay for me as soon as it is allowed (6 hours before the start), so I cannot forget</span></label>
         </div>
 
         <aside className="total" aria-live="polite">
-          <p className="quiet">{f.workers > 1 ? `You set aside, for ${f.workers} workers` : 'You set aside'}</p>
+          <p className="quiet">{f.workers > 1 ? `You lock in, for ${f.workers} workers` : 'You lock in'}</p>
           <p className="amount">{money(total * f.workers)}</p>
           <dl className="sum">
             {f.workers > 1 && <div><dt>Each worker</dt><dd>{money(lockFor(f.blocks, pay, trip))}</dd></div>}
@@ -146,7 +146,7 @@ export default function PostShift() {
             <div><dt>Trip pay</dt><dd>{money(trip)}</dd></div>
             <div><dt>Our fee, {FEE_PERCENT}%</dt><dd>{money(f.blocks * feeFor(pay) + feeFor(trip))}</dd></div>
           </dl>
-          <p className="quiet small">Nothing is taken now. It comes from your Hourfast payroll account (in real use topped up by bank transfer; here, test money). You set it aside after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
+          <p className="quiet small">Nothing is taken now. It comes from your Hourfast payroll account (in real use topped up by bank transfer; here, test money). You lock it in after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
           {tried && problems.length > 0 && <p className="err small">Please fix the {problems.length === 1 ? 'field' : 'fields'} marked in red.</p>}
           <Action kind="go" busyText="Posting" onRun={async () => {
             if (all.length) {
