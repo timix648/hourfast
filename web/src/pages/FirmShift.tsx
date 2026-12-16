@@ -184,7 +184,7 @@ function FirmRecordLine({ firmId }: { firmId: string }) {
 function OwnWalletChoice({ shift: s, firmKey, now, onDone }: { shift: Shift; firmKey?: string; now: number; onDone: (s: Shift) => void }) {
   const [open, setOpen] = useState(false);
   if (s.lockMode === 'rolling') return null;
-  const tooEarly = Date.parse(s.startsAt) - now > 12 * 3600e3;
+  const tooEarly = !s.demoBlockSeconds && Date.parse(s.startsAt) - now > SET_ASIDE_HOURS * 3600e3;
   return (
     <div className="own">
       <button type="button" className="textlink" aria-expanded={open} onClick={() => setOpen(o => !o)}>Pay from my own Fiber wallet</button>
@@ -192,7 +192,7 @@ function OwnWalletChoice({ shift: s, firmKey, now, onDone }: { shift: Shift; fir
         <div className="stack tight appear">
           <p className="small">Pay these from your own Fiber node (version 0.11, test dollars). Nothing is taken until the work is done, and unused pay goes back to your wallet.</p>
           {tooEarly
-            ? <p className="why">You can choose this from 6 hours before the start.</p>
+            ? <p className="why">You can choose this from {SET_ASIDE_HOURS} hours before the start.</p>
             : <Action kind="ghost" busyText="Asking for invoices" onRun={async () => onDone((await api.setAside(s.id, firmKey, 'own')).shift)}>Show me what to pay</Action>}
         </div>
       )}
