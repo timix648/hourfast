@@ -29,7 +29,7 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | Speed (new wallet) | set aside in **1.4 s**, a finished block reaches the worker in **10.5 s**, the desk collects in **1 s** |
 | Interviews | **12 in 3 countries** (Nigeria, UK, US): 7 workers, every one cancelled late at least once and paid nothing; 5 hirers, 3 agreed to a test-money trial (one in writing) |
 | Outside Fiber | paid a public 0.11 node we do not run; our SDK change is offered upstream as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2), passing the SDK's own 67 tests |
-| Automated checks on every push | 13 tests of the engine's money rules against stand-in nodes (late cancel, kept out, no-show, end early, phone off, 12-hour window, time rule, rolling lock, no double pay), plus unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
+| Automated checks on every push | 16 tests of the engine's money rules against stand-in nodes (late cancel, kept out, no-show, end early, phone off, 12-hour window, time rule, rolling lock, no double pay), plus unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
 
 ## Try it (2 minutes with our test phone, 5 with your own)
 
@@ -174,7 +174,7 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 | Real | Mocked or limited |
 |---|---|
 | Holds, cancels and payments on Fiber testnet, in SUSD | All money is test money |
-| Worker keys made and kept on the phone | We run the firm's, the desk's and the LSP's nodes |
+| Worker keys made and kept on the phone | We run the desk's and the LSP's nodes, and the firm's payroll node. In real use that node belongs to a licensed payroll partner and firms top it up by bank transfer, so they need no crypto. We tested a firm paying from a phone wallet instead: fiber-lsp-sdk 0.1.1 allows one held payment per wallet, and a cancelled hold broke the wallet's channel ([test](docs/PAYMENT-TEST.md)) |
 | Pay reaching a phone that was off, on a real Android phone | Demo blocks last 30 seconds |
 | Killing and restarting our own services | The firm's top-up from a bank is a refill between our nodes |
 | The firm's record cell on CKB | The door code is weak proof that the worker arrived |

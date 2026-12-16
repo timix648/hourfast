@@ -43,6 +43,7 @@ export default function FirmShift() {
           {mine && s.state === 'ACCEPTED' && (
             <div className="stack">
               <p>This sets aside {money(lockCents(s))}: {money(shiftPayCents(s))} wages, {money(tripCents(s))} trip pay and our fee. {workerName(s)} is told not to travel until it is done.</p>
+              <p className="quiet small">Paid from your Hourfast payroll account. In real use you top it up by bank transfer, through our licensed payroll partner, and need no crypto. On this test site it is filled with test money for you.</p>
               {tooEarly && <p className="why">You can set the pay aside from {SET_ASIDE_HOURS} hours before the start, which is {when(new Date(start - SET_ASIDE_HOURS * 3600e3).toISOString())}.</p>}
               <Action kind="go" disabled={tooEarly} busyText="Setting aside" onRun={async () => setShift((await api.setAside(s.id, key)).shift)}>
                 Set aside {money(lockCents(s))}
@@ -82,7 +83,7 @@ export default function FirmShift() {
             <div><dt>Blocks</dt><dd>{s.blocks.length} × {money(s.payPerBlockCents)}, {blockLength(s)}. Each is paid as it ends.</dd></div>
             <div><dt>Trip pay</dt><dd>{money(tripCents(s))} if you cancel less than {s.cutoffMinutes / 60} hour{s.cutoffMinutes === 60 ? '' : 's'} before</dd></div>
             <div><dt>Sets aside</dt><dd>{money(lockCents(s))}, including our 3% fee</dd></div>
-            {s.payer === 'own' && <div><dt>Paid from</dt><dd>Your own Fiber wallet</dd></div>}
+            <div><dt>Paid from</dt><dd>{s.payer === 'own' ? 'Your own Fiber wallet' : 'Your Hourfast payroll account (test money)'}</dd></div>
             {s.place && <div><dt>Place</dt><dd>{s.place}</dd></div>}
             {s.details && <div><dt>The work</dt><dd>{s.details}</dd></div>}
           </dl>
@@ -200,7 +201,7 @@ function OwnWalletChoice({ shift: s, firmKey, now, onDone }: { shift: Shift; fir
   const tooEarly = !s.demoBlockSeconds && Date.parse(s.startsAt) - now > SET_ASIDE_HOURS * 3600e3;
   return (
     <div className="own">
-      <button type="button" className="textlink" aria-expanded={open} onClick={() => setOpen(o => !o)}>Pay from my own Fiber wallet</button>
+      <button type="button" className="textlink" aria-expanded={open} onClick={() => setOpen(o => !o)}>Already run a Fiber node? Pay from it instead</button>
       {open && (
         <div className="stack tight appear">
           <p className="small">Pay these from your own Fiber node (version 0.11, test dollars). Nothing is taken until the work is done, and unused pay goes back to your wallet.</p>

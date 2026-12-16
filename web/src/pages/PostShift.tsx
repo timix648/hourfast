@@ -146,7 +146,7 @@ export default function PostShift() {
             <div><dt>Trip pay</dt><dd>{money(trip)}</dd></div>
             <div><dt>Our fee, {FEE_PERCENT}%</dt><dd>{money(f.blocks * feeFor(pay) + feeFor(trip))}</dd></div>
           </dl>
-          <p className="quiet small">Nothing is taken now. You set it aside after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
+          <p className="quiet small">Nothing is taken now. It comes from your Hourfast payroll account (in real use topped up by bank transfer; here, test money). You set it aside after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
           {tried && problems.length > 0 && <p className="err small">Please fix the {problems.length === 1 ? 'field' : 'fields'} marked in red.</p>}
           <Action kind="go" busyText="Posting" onRun={async () => {
             if (all.length) {
