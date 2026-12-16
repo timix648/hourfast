@@ -1,3 +1,4 @@
+import { serverNow } from '../clock';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, saved } from '../api';
@@ -47,7 +48,7 @@ export default function PostShift() {
   const blocks = f.demo ? f.hours : (f.parts && partChoices(f.hours).includes(f.parts) ? f.parts : defaultParts(f.hours));
   const blockMinutes = f.demo ? 60 : (f.hours * 60) / blocks;
   const rate = toCents(f.rate), pay = Math.round(rate * blockMinutes / 60), trip = toCents(f.trip), wages = pay * blocks;
-  const startMs = f.demo ? Date.now() + 30 * 60e3 : Date.parse(f.startsAt);
+  const startMs = f.demo ? serverNow() + 30 * 60e3 : Date.parse(f.startsAt);
   const at = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const paidAt = Array.from({ length: blocks }, (_, i) => at(startMs + (i + 1) * blockMinutes * 60e3));
   // Each problem names its field, and shows only after the first Post or after the person leaves that field.
@@ -60,7 +61,7 @@ export default function PostShift() {
     if (!(trip >= 100 && trip <= pay)) p.push(['trip', `Trip pay must be from $1 up to ${money(Math.max(100, pay))}, the pay for one part.`]);
     if (!f.demo) {
       if (!f.startsAt || isNaN(Date.parse(f.startsAt))) p.push(['startsAt', 'Pick a start time.']);
-      else if (Date.parse(f.startsAt) < Date.now() - 60e3) p.push(['startsAt', 'The start time has passed.']);
+      else if (Date.parse(f.startsAt) < serverNow() - 60e3) p.push(['startsAt', 'The start time has passed.']);
     }
     // A new worker's test wallet can receive $30 in total, so a bigger shift could not be paid on this test site.
     if (pay >= 100 && trip >= 100 && wages + trip > MAX_TEST_CENTS) p.push(['rate', `On this test site a worker can receive up to ${money(MAX_TEST_CENTS)} in all. Wages and trip pay come to ${money(wages + trip)}: lower the pay or the hours.`]);

@@ -1,3 +1,4 @@
+import { serverNow } from '../clock';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, saved } from '../api';
@@ -13,7 +14,7 @@ export default function Break() {
 
   const start = async () => {
     const r = await api.post({
-      firmName: 'Judge test', title: 'Waiter', place: '', startsAt: new Date(Date.now() + 30 * 60e3).toISOString(),
+      firmName: 'Judge test', title: 'Waiter', place: '', startsAt: new Date(serverNow() + 30 * 60e3).toISOString(),
       blocks: 2, blockMinutes: 60, payPerBlockCents: 200, tripPayCents: 100, cutoffMinutes: 120, demoBlockSeconds: 60,
     });
     saved.setFirm(r.shift.id, { firmKey: r.firmKey, doorCode: r.doorCode });

@@ -1,3 +1,4 @@
+import { noteServerDate } from './clock';
 // Everything the screens need from the backend. Shapes follow "The contract between us".
 // The app is served from the same address as the API, so every path is relative.
 
@@ -82,6 +83,7 @@ async function call<T>(path: string, body?: unknown, key?: string): Promise<T> {
   } catch {
     throw new ApiError('offline', 'We could not reach Hourfast. Check your connection and try again.');
   }
+  noteServerDate(res.headers.get('date'));
   let data: any = null;
   try { data = await res.json(); } catch { /* not JSON */ }
   if (!res.ok || (data && data.error)) {

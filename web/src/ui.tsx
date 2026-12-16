@@ -1,3 +1,4 @@
+import { serverNow } from './clock';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import qrcode from 'qrcode-generator';
@@ -132,11 +133,12 @@ export function useShift(id: string | undefined) {
   return { shift, setShift, error, retry: () => setNonce(n => n + 1) };
 }
 
-/** Some changes (like a payment being made ready) send no live update, so check every 3 seconds while waiting on one. */
+/** Some changes (like a payment being made ready) send no live update, so check every 3 seconds while waiting on one.
+ *  Not while the tab is hidden: that only spends the worker's mobile data. */
 export function usePollWhile(id: string, on: boolean, onShift: (s: Shift) => void) {
   useEffect(() => {
     if (!on) return;
-    const t = setInterval(() => { api.get(id).then(r => onShift(r.shift), () => {}); }, 3000);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') api.get(id).then(r => onShift(r.shift), () => {}); }, 3000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, on]);
@@ -155,8 +157,8 @@ export function Copy({ text, label = 'Copy' }: { text: string; label?: string })
 
 /** Ticks once a second, for countdowns. */
 export function useNow(ms = 1000) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
+  const [now, setNow] = useState(serverNow);
+  useEffect(() => { const t = setInterval(() => setNow(serverNow()), ms); return () => clearInterval(t); }, [ms]);
   return now;
 }
 
