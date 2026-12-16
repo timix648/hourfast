@@ -29,7 +29,7 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | Speed (new wallet) | set aside in **1.4 s**, a finished block reaches the worker in **10.5 s**, the desk collects in **1 s** |
 | Interviews | **12 in 3 countries** (Nigeria, UK, US): 7 workers, every one cancelled late at least once and paid nothing; 5 hirers, 3 of them ready to pilot it (one in writing) |
 | Outside Fiber | paid a public 0.11 node we do not run; our SDK change is offered upstream as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2), passing the SDK's own 67 tests |
-| Automated checks on every push | syntax, unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
+| Automated checks on every push | 13 tests of the engine's money rules against stand-in nodes (late cancel, kept out, no-show, end early, phone off, 12-hour window, time rule, rolling lock, no double pay), plus unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
 
 ## Try it (about 5 minutes)
 

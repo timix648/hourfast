@@ -12,7 +12,7 @@ jobs:
         run: cd server && npm ci
       - name: Every script parses
         run: for f in server/*.mjs server/test/*.mjs wallet/*.mjs ops/*.mjs mock/*.mjs; do node --check "$f" || exit 1; done
-      - name: Unit tests (recovery code, record hashing, frozen history, signed receipts)
+      - name: Unit tests (recovery code, record hashing, frozen history, signed receipts) and the engine money rules against stand-in nodes
         run: cd server && npm test
       - name: The browser wallet bundles
         run: cd wallet && ln -sfn ../server/node_modules node_modules && node build.mjs /tmp/wallet-out && test -s /tmp/wallet-out/wallet.js

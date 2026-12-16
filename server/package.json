@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/unit.mjs",
+    "test": "node --test test/unit.mjs && node --test --experimental-test-module-mocks test/engine.mjs",
     "postinstall": "node patch-sdk.mjs"
   },
   "keywords": [],
