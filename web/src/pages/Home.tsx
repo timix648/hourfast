@@ -60,12 +60,12 @@ export default function Home() {
           </div>
         </div>
         <div className="shot rise d2">
-          <img src="/worker-set-aside.png" width={390} height={844} alt="The worker's phone in Hourfast: $4 set aside. If they cancel late, $1 is yours for the trip." />
+          <img src="/worker-mid-shift.png" width={390} height={844} alt="The worker's phone in Hourfast, mid-shift: $2 of $4 paid. Block 2 of 2 running, paid when it ends." />
           <p className="note n1 float" aria-hidden="true">
             <span className="dot">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
             </span>
-            <span><b>Block 1 paid</b><br /><span className="quiet">Phone was off. Pay waited.</span></span>
+            <span><b>Block 1 paid</b><br /><span className="quiet">$2, as soon as it ended.</span></span>
           </p>
           <p className="note n2 float late" aria-hidden="true">
             <b>Block 2 of 2 running</b>
