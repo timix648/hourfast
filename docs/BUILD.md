@@ -263,6 +263,10 @@ The worker's keys stay on the phone, so part of the payment code runs inside da-
 | recoveryCode() | Show once after the first accepted shift, ask the worker to write it down |
 | restore(code) | "I lost my phone" screen on a new phone. Returns the shifts that may still owe pay; call startReceiving for each |
 | set-aside `{ payWith: "own" }` (API) | "Pay from my own Fiber wallet": show `shift.payTheseInvoices` with copy buttons; 30 minutes to pay; within 12 h of the start |
+| POST /api/rosters `{...shift fields, slots: 2-20}` | Book a team for one event: returns `roster`, one `firmKey` for all, and an invite link and door code per worker |
+| GET /api/rosters/:id | Live counts: accepted, set aside, working, done, cancelled late, paid; one line per worker |
+| POST /api/rosters/:id/set-aside, /cancel (firm key) | Set aside for everyone who accepted, or cancel the whole roster |
+| POST /api/shifts/:id/test-phone (firm key, demo shift) | "Use our test phone": returns `workerKey` and `doorCode` so the page can play the worker |
 | incomeLink() | "Share proof of income" button: a link for a landlord or lender |
 | statementLink() | "Statement for my accountant": a CSV of every payment, signed version at /api/workers/:lock/statement |
 | proveIncome(word) | The reader says a word; show the returned code (or a QR of it) |

@@ -117,6 +117,22 @@ async function resolveReview(id, n, action, ip, key) {
   }
   return { done: false, facts, why: 'Choose return or retry.' };
 }
+const rosterShifts = r => q.everything.all().map(x => JSON.parse(x.body)).filter(s => s.roster === r).map(s => store.get(s.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+function rosterView(r) { const shifts = rosterShifts(r); if (!shifts.length) throw new Bad(404, 'not_found', 'No such roster.');
+  const count = f => shifts.filter(f).length, paid = shifts.reduce((a, s) => a + items(s).filter(b => b.state === 'CLAIMED').reduce((x, b) => x + b.payCents, 0), 0);
+  return { roster: r, title: shifts[0].title, startsAt: shifts[0].startsAt, slots: shifts.length, accepted: count(s => s.worker), setAside: count(s => s.setAsideAt), working: count(s => s.state === 'IN_PROGRESS'), done: count(s => s.state === 'DONE'), cancelledLate: count(s => s.state === 'CANCELLED_LATE'), paidCents: paid,
+    shifts: shifts.map(s => ({ id: s.id, state: s.state, worker: s.worker?.name ?? null, testPhone: !!s.testPhone, paidCents: items(s).filter(b => b.state === 'CLAIMED').reduce((x, b) => x + b.payCents, 0) })) }; }
+// One shift. A roster calls this once per worker slot with the same firm key.
+function postShift(b, given = {}) {
+    const starts = b.startsAt ? Date.parse(b.startsAt) : Date.now(), mins = b.blockMinutes ?? 90, cut = b.cutoffMinutes ?? 120, demo = b.demoBlockSeconds ?? null, lockMode = b.lockMode === 'rolling' ? 'rolling' : 'all', trip = b.tripPayCents ?? Math.max(100, Math.round(b.payPerBlockCents / 400) * 100);
+    if (!text(b.title, 80) || !int(b.blocks, 1, 3) || !int(b.payPerBlockCents, 100, 10000)) throw new Bad(400, 'bad_input', 'Need a title, 1 to 3 blocks, and pay per block from $1 to $100.');
+    if (demo !== null && starts - Date.now() > 2 * 3600000) throw new Bad(400, 'bad_input', 'A demo shift must start within 2 hours.');
+    if (!int(trip, 100, b.payPerBlockCents)) throw new Bad(400, 'bad_input', 'Trip pay must be from $1 up to the pay for one block.');
+    if (!Number.isFinite(starts) || !int(mins, 15, 480) || mins * b.blocks > 480 || !int(cut, 0, 1440) || (demo !== null && !int(demo, 5, 600))) throw new Bad(400, 'bad_input', 'Check the start time, block length (a shift is at most 8 hours) and cut-off.');
+    const key = given.key ?? randomBytes(24).toString('base64url'), fee = Math.ceil(b.payPerBlockCents * 0.03);
+    const s = { id: 'sh_' + randomBytes(4).toString('hex'), firm: { id: 'firm_demo', name: text(b.firmName, 60) || 'Demo Catering' }, title: text(b.title, 80), place: text(b.place, 80), startsAt: new Date(starts).toISOString(), blockMinutes: mins, cutoffMinutes: cut, demoBlockSeconds: demo, blockMs: demo ? demo * 1000 : mins * 60000, lockMode, payPerBlockCents: b.payPerBlockCents, feeCents: fee * b.blocks, worker: null, state: 'PROPOSED', doorCode: String(1000 + randomBytes(2).readUInt16BE() % 9000), doorTries: 0, firmKey: sha(key), blocks: Array.from({ length: b.blocks }, (_, i) => ({ i, payCents: b.payPerBlockCents, feeCents: fee, hash: null, state: 'PROPOSED' })), trip: { i: b.blocks, trip: true, payCents: trip, feeCents: Math.ceil(trip * 0.03), hash: null, state: 'PROPOSED' }, events: [], createdAt: new Date().toISOString() };
+    if (given.roster) s.roster = given.roster;
+    say(s, 'shift_posted', 'Shift posted.'); return { shift: view(s), doorCode: s.doorCode, firmKey: key, inviteUrl: '/s/' + s.id }; }
 const routes = [
   ['POST', /^\/api\/admin\/review\/(\w+)\/(\d)$/, ([i, n], b, k, ip) => resolveReview(i, +n, b.action, ip, k)],
   ['POST', /^\/api\/wallet\/backup$/, (_, b, _k, ip) => { limitSaves(ip); if (!/^[0-9a-f]{64}$/.test(b.id || '') || typeof b.box !== 'string' || b.box.length > 16000 || !/^[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+$/.test(b.box)) throw new Bad(400, 'bad_input', 'Not a backup.');
@@ -126,15 +142,16 @@ const routes = [
   ['GET', /^\/api\/wallet\/config$/, () => walletConfig],
   ['POST', /^\/api\/wallet\/register$/, (_, b) => onboard.register(b)],
   ['POST', /^\/api\/wallet\/sponsor$/, (_, b, _k, ip) => onboard.sponsor(b, ip)],
-  ['POST', /^\/api\/shifts$/, (_, b, _k, ip) => { limitPosts(ip);
-    const starts = b.startsAt ? Date.parse(b.startsAt) : Date.now(), mins = b.blockMinutes ?? 90, cut = b.cutoffMinutes ?? 120, demo = b.demoBlockSeconds ?? null, lockMode = b.lockMode === 'rolling' ? 'rolling' : 'all', trip = b.tripPayCents ?? Math.max(100, Math.round(b.payPerBlockCents / 400) * 100);
-    if (!text(b.title, 80) || !int(b.blocks, 1, 3) || !int(b.payPerBlockCents, 100, 10000)) throw new Bad(400, 'bad_input', 'Need a title, 1 to 3 blocks, and pay per block from $1 to $100.');
-    if (demo !== null && starts - Date.now() > 2 * 3600000) throw new Bad(400, 'bad_input', 'A demo shift must start within 2 hours.');
-    if (!int(trip, 100, b.payPerBlockCents)) throw new Bad(400, 'bad_input', 'Trip pay must be from $1 up to the pay for one block.');
-    if (!Number.isFinite(starts) || !int(mins, 15, 480) || mins * b.blocks > 480 || !int(cut, 0, 1440) || (demo !== null && !int(demo, 5, 600))) throw new Bad(400, 'bad_input', 'Check the start time, block length (a shift is at most 8 hours) and cut-off.');
-    const key = randomBytes(24).toString('base64url'), fee = Math.ceil(b.payPerBlockCents * 0.03);
-    const s = { id: 'sh_' + randomBytes(4).toString('hex'), firm: { id: 'firm_demo', name: text(b.firmName, 60) || 'Demo Catering' }, title: text(b.title, 80), place: text(b.place, 80), startsAt: new Date(starts).toISOString(), blockMinutes: mins, cutoffMinutes: cut, demoBlockSeconds: demo, blockMs: demo ? demo * 1000 : mins * 60000, lockMode, payPerBlockCents: b.payPerBlockCents, feeCents: fee * b.blocks, worker: null, state: 'PROPOSED', doorCode: String(1000 + randomBytes(2).readUInt16BE() % 9000), doorTries: 0, firmKey: sha(key), blocks: Array.from({ length: b.blocks }, (_, i) => ({ i, payCents: b.payPerBlockCents, feeCents: fee, hash: null, state: 'PROPOSED' })), trip: { i: b.blocks, trip: true, payCents: trip, feeCents: Math.ceil(trip * 0.03), hash: null, state: 'PROPOSED' }, events: [], createdAt: new Date().toISOString() };
-    say(s, 'shift_posted', 'Shift posted.'); return { shift: view(s), doorCode: s.doorCode, firmKey: key, inviteUrl: '/s/' + s.id }; }],
+  ['POST', /^\/api\/shifts$/, (_, b, _k, ip) => { limitPosts(ip); return postShift(b); }],
+  // Rosters: an agency books a team for one event. One post makes one shift per worker slot, all with the same firm key.
+  ['POST', /^\/api\/rosters$/, (_, b, _k, ip) => { limitPosts(ip); if (!int(b.slots, 2, 20)) throw new Bad(400, 'bad_input', 'A roster has 2 to 20 workers.');
+    const id = 'ro_' + randomBytes(4).toString('hex'), first = postShift(b, { roster: id }), rest = Array.from({ length: b.slots - 1 }, () => postShift(b, { roster: id, key: first.firmKey }));
+    return { roster: id, firmKey: first.firmKey, slots: [first, ...rest].map(x => ({ shiftId: x.shift.id, inviteUrl: x.inviteUrl, doorCode: x.doorCode })) }; }],
+  ['GET', /^\/api\/rosters\/(ro_[0-9a-f]{8})$/, ([r]) => rosterView(r)],
+  ['POST', /^\/api\/rosters\/(ro_[0-9a-f]{8})\/(set-aside|cancel)$/, async ([r, what], _b, k) => { const shifts = rosterShifts(r); if (!shifts.length) throw new Bad(404, 'not_found', 'No such roster.'); who(shifts[0], 'firm', k);
+    const out = []; for (const s of shifts) { if (what === 'set-aside' && s.state !== 'ACCEPTED') continue; if (what === 'cancel' && !['PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'SET_ASIDE'].includes(s.state)) continue;
+      const res = await fetch(`http://127.0.0.1:${PORT}/api/shifts/${s.id}/${what}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + k }, body: '{}' }); out.push({ shiftId: s.id, ok: res.ok, message: res.ok ? undefined : (await res.json()).message }); }
+    return { ...rosterView(r), done: out }; }],
   ['GET', /^\/api\/shifts\/(\w+)$/, ([i]) => ({ shift: view(get(i)) })],
   ['GET', /^\/api\/hashes\/(0x[0-9a-f]{64})$/, ([h]) => { const r = q.byHash.get('%' + h + '%'); if (!r) throw new Bad(404, 'not_found', 'Unknown payment.'); return { shift: view(JSON.parse(r.body)) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');

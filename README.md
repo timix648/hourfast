@@ -90,6 +90,7 @@ Earned-wage apps pay you faster for work you have done. Hourfast shows the money
 | Lost phone | A new phone with the worker's recovery code still collects every block not yet paid | Payment secrets are derived from the code; our server keeps only a sealed list of shifts it cannot open |
 | Proof of income | A landlord or lender opens a link and checks the worker's earnings in their own browser, and that the person in front of them holds the worker's key | The work record cell on CKB, our pinned signing key, the payment secrets, and a signed word the reader picks |
 | Pay from your own Fiber wallet | A firm sets pay aside from any Fiber node it runs, not ours | The desk's hold invoices are paid over the public network; each hold's real expiry is read from the channel |
+| Rosters for a team | An agency books 20 ushers with one post: one invite link per worker, pay set aside for everyone who accepted in one tap, one live view of the whole team | One shift per worker under the same firm key; each worker's pay is locked and paid on their own hashes |
 | Works with the public network | Our hub opened a SUSD channel with an outside 0.11 node and paid it | Standard Fiber channels and payments |
 
 ## Results
