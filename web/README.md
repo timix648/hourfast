@@ -24,7 +24,7 @@ npm run dev        # http://localhost:5173, using the live backend
 
 Without the live backend: run `node mock/server.mjs` from the repository root, then `npm run dev:mock`. A pretend wallet stands in for the real one, and "Pretend this phone is off" switches the mock's phone.
 
-`npm run build` writes `dist/`. `ops/deploy.sh` copies it into `/var/www/hourfast`, beside the judge page.
+`npm run build` writes `dist/`. `ops/deploy.sh` copies it into `/var/www/hourfast`, beside the income and wallet test pages.
 
 ## Rules the screens keep
 

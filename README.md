@@ -6,9 +6,9 @@
 
 Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for the "Show Me the Use Case" hackathon. Everything here runs on testnet with test dollars (SUSD) that have no value.
 
-![The judge page during a real shift: the worker's phone is switched off, block 1 has been sent and is waiting for it, and nothing has been paid to it yet.](docs/images/judge-phone-off.png)
+![Try to break it during a real shift: the firm's controls and where the money is on the left, the worker's own screen, live, in a phone on the right.](docs/images/break-live.png)
 
-*Above: a real shift on testnet. The worker's phone is switched off. Block 1's pay has been sent and waits for the phone. Switched back on, it was paid 9 seconds later.*
+*Above: a real shift on testnet with our test phone as the worker. The pay was locked in 1.6 s after the firm pressed, and each part reached the phone 17 to 18 s after it ended.*
 
 | | Paid after the shift | Agency or escrow company | **Hourfast** |
 |---|---|---|---|
@@ -33,21 +33,13 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 
 ## Try it (2 minutes with our test phone, 5 with your own)
 
-A new wallet takes about two minutes to open the first time; everything after that takes seconds. **No second phone, or short on time?** Press **Use our test phone** (on /break) or **Skip the wait** (on the judge page): one of our two test phones, a real Fiber wallet that we run, accepts the shift in seconds and takes its pay like a worker's phone would. In our test the first block was paid 69 seconds after borrowing it, including setting the pay aside and a 30-second block.
+A new wallet takes about two minutes to open the first time; everything after that takes seconds. **No second phone, or short on time?** Press **Use our test phone** (on /break): one of our two test phones, a real Fiber wallet that we run, accepts the shift in seconds and takes its pay like a worker's phone would. In our test the first block was paid 69 seconds after borrowing it, including setting the pay aside and a 30-second block.
 
-**On two screens, as a firm and a worker would use it:** open **https://hourfast.tech/break**, press **Start a test shift**, and open the worker link on your phone (or a second tab). The page walks you through a late cancel, a phone switched off, a worker kept out at the door, losing the phone, paying from your own Fiber wallet, and stopping our services.
+**On two screens, as a firm and a worker would use it:** open **https://hourfast.tech/break**, press **Start a test shift**, then **Use our test phone** or accept as the worker yourself. On a computer the worker's own screen shows live in a phone beside the firm controls; on a phone, open the worker link on a second phone or tab. The page walks you through a late cancel, a phone switched off, a worker kept out at the door, losing the phone, paying from your own Fiber wallet, and stopping our services.
 
 The same site also answers at **https://hourfast.144-91-116-230.sslip.io** as a backup, in case a network blocks the main address.
 
-**On one screen, both sides at once:** open **https://hourfast.tech/judge.html** in Chrome or Edge. No account, no wallet to install.
-
-1. The worker's phone, on the right, opens a wallet for you. The first time takes about two minutes. The keys that can move your money are made in your browser and stay there.
-2. As the firm, tap **Post a shift**. As the worker, tap **Accept the shift**. As the firm, tap **Lock in the pay**. The phone now says **"$4.00 locked in. If they cancel late, $1.00 is yours for the trip."**
-3. Tap **Worker arrives**, then **Switch the phone off**. Blocks last 30 seconds here. Watch the pay wait for the phone, then switch it back on.
-4. When the shift ends, the page checks your receipt itself: our signature, and the secret your phone revealed when it took each payment.
-5. Post another shift and tap **Cancel late** this time. The trip pay arrives and the shift pay goes back to the firm.
-
-Then try to break it: **Kill the payment desk** and **Kill the backend** really stop our services.
+When the shift ends, press **Check the receipt yourself**: the page checks our signature and the secret the phone revealed for each payment, in your browser. The old judge page address, /judge.html, now opens /break.
 
 A firm posts real shifts at `/firm/new`, and `/proof` lists every run, failures included.
 
@@ -125,7 +117,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 
 **A finding we fixed.** The long failure test found that after the desk was killed, a payment could fail before its links were back, and the worker's wallet then cancelled the invoice it thought was no longer needed. Failed payments are now retried safely, and the wallet only clears an invoice whose pay was already made or went back. The second run passed 20 of 20.
 
-![The judge page after the shift: the receipt is checked in the browser, the signature is valid and both blocks are proven paid by the phone's own secret.](docs/images/judge-paid-receipt.png)
+![Try to break it after the shift: the receipt is checked in the browser, the signature is valid and both parts are proven paid by the phone's own secret.](docs/images/break-receipt.png)
 
 ## Late cancels, and who pays
 
@@ -160,8 +152,8 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 
 | What to check | How | Time |
 |---|---|---|
-| See it work | The judge page above | About 5 minutes |
-| Use the app on two phones | [/break](https://hourfast.tech/break) | About 5 minutes |
+| See it work | [/break](https://hourfast.tech/break) with our test phone, on a computer | About 3 minutes |
+| Use the app on two phones | [/break](https://hourfast.tech/break), then open the worker link on a second phone | About 5 minutes |
 | Check our numbers | `node ops/verify-evidence.mjs` from a fresh clone | 10 seconds |
 | A saved copy of the evidence | [docs/evidence/](docs/evidence/) | |
 | Every test and its result | [docs/PAYMENT-TEST.md](docs/PAYMENT-TEST.md) | |
@@ -234,7 +226,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 | `wallet/` | The worker's wallet for the browser, the firm-record check, the phone lock |
 | `web/` | The screens: home, post a shift, the firm's and the worker's shift, proof, try to break it |
 | `mock/` | A mock backend with the same routes, for building screens |
-| `ops/` | Deploy, services, web server settings, judge page, checker, watch |
+| `ops/` | Deploy, services, web server settings, checker, watch |
 | `docs/` | Build plan, test results, interviews, evidence, images |
 
 ## Problems we hit

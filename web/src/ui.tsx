@@ -32,7 +32,6 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
           <span className="mark">Hourfast</span>
           <a href={GITHUB} rel="noreferrer">Code on GitHub</a>
           <a href="/api/evidence">Evidence file</a>
-          <a href="/judge.html">Judge page</a>
           <Link to="/proof">Every run</Link>
           <span className="note-end">Test money only. Nothing here has value.</span>
         </footer>
