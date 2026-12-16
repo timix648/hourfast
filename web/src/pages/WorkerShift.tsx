@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, saved, Shift } from '../api';
 import { getWallet, HourfastWallet, WalletStatus } from '../wallet';
 import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift } from '../ui';
@@ -36,12 +36,15 @@ const receivedCents = (s: Shift) =>
 export default function WorkerShift() {
   const { id = '' } = useParams();
   const { shift, setShift, error, retry } = useShift(id);
-  const [mine, setMine] = useState(() => saved.worker(id));
+  // ?watch=<workerKey> shows our test phone's screen on /break. It only watches: the test phone holds the keys and runs the wallet.
+  const watch = useSearchParams()[0].get('watch');
+  const viewOnly = !!watch && !saved.worker(id);
+  const [mine, setMine] = useState(() => saved.worker(id) ?? (watch ? { workerKey: watch, name: '' } : null));
   const [codeDue, setCodeDue] = useState(() => !localStorage.getItem(CODE_SHOWN));
-  const wallet = useWalletFor(id, mine?.workerKey, !!mine && !!shift && shift.state !== 'PROPOSED');
+  const wallet = useWalletFor(id, mine?.workerKey, !viewOnly && !!mine && !!shift && shift.state !== 'PROPOSED');
   usePollWhile(id, !!mine && !!shift && waitingOnPhone(shift), setShift);
   // A phone that locks its screen stops the wallet, and the pay cannot be made ready. Keep it awake while that matters.
-  useWakeLock(!!mine && !!shift && waitingOnPhone(shift) && !wallet.paused);
+  useWakeLock(!viewOnly && !!mine && !!shift && waitingOnPhone(shift) && !wallet.paused);
   const landed = useLanded();
   const got = shift ? receivedCents(shift) : 0;
   const lastGot = useRef<number | null>(null);
@@ -71,6 +74,7 @@ export default function WorkerShift() {
   return (
     <Page title={shift.title} mock={shift.mock}>
       <article className={'worker' + (wallet.paused ? ' phone-off' : '')} aria-labelledby="headline">
+        {viewOnly && <p className="quiet small">Our test phone's screen. It works and collects its pay by itself.</p>}
         <p className="eyebrow-line">{shift.title} for {shift.firm.name}</p>
         <p className="when-big">{startLine(shift)}{shift.place ? <span className="quiet">, {shift.place}</span> : null}</p>
 
@@ -97,17 +101,18 @@ export default function WorkerShift() {
 
         {mine && shift.state === 'SET_ASIDE' && <ClockIn shift={shift} workerKey={mine.workerKey} onDone={setShift} />}
 
-        {mine && !done && <StatusLine shift={shift} wallet={wallet} />}
+        {mine && !done && !viewOnly && <StatusLine shift={shift} wallet={wallet} />}
 
         {/* The recovery code waits until the pay is locked in: right after Accept is the worst moment to ask for paper. */}
-        {mine && codeDue && ['SET_ASIDE', 'IN_PROGRESS'].includes(shift.state) && (
+        {mine && !viewOnly && codeDue && ['SET_ASIDE', 'IN_PROGRESS'].includes(shift.state) && (
           <SaveRecovery onDone={() => { localStorage.setItem(CODE_SHOWN, '1'); setCodeDue(false); }} />
         )}
 
         {mine && shift.state === 'DONE' && (
           <>
+            {!viewOnly && <WorkRecord />}
             {wallet.balance !== null && <p className="next">Your wallet now holds <b>{money(wallet.balance)}</b> of test money, from all your shifts.</p>}
-            <IncomeProof open />
+            {!viewOnly && <IncomeProof open />}
           </>
         )}
 
@@ -115,13 +120,13 @@ export default function WorkerShift() {
           <Details shift={shift} />
           {mine && !takenByOther && <Holds shift={shift} />}
 
-          {mine && shift.demoBlockSeconds && !done && shift.state !== 'ACCEPTED' && <PhoneSwitch wallet={wallet} />}
+          {mine && !viewOnly && shift.demoBlockSeconds && !done && shift.state !== 'ACCEPTED' && <PhoneSwitch wallet={wallet} />}
 
           {mine && shift.state !== 'DONE' && wallet.balance !== null && (
             <p className="quiet small">Your wallet holds {money(wallet.balance)} of test money, from all your shifts.</p>
           )}
 
-          {mine && (
+          {mine && !viewOnly && (
             <div className="keep">
               <LosePhone />
               {shift.state !== 'DONE' && <details className="menu"><summary>Proof of income</summary><IncomeProof /></details>}
@@ -372,7 +377,8 @@ function Details({ shift: s }: { shift: Shift }) {
   return (
     <dl className="facts">
       <div><dt>Pay</dt><dd>{payLine(s)}</dd></div>
-      {tripCents(s) > 0 && <div><dt>Late cancel</dt><dd>{money(tripCents(s))} for your trip if they cancel {lateWords(s)}</dd></div>}
+      {/* Only while a cancel could still happen: after that, the line is noise. */}
+      {tripCents(s) > 0 && ['PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'SET_ASIDE'].includes(s.state) && <div><dt>Late cancel</dt><dd>{money(tripCents(s))} for your trip if they cancel {lateWords(s)}</dd></div>}
       <div><dt>You pay</dt><dd>Nothing</dd></div>
     </dl>
   );
@@ -560,5 +566,28 @@ function OpenInChrome() {
         <Copy text={location.href} label="Copy the link" />
       </div>
     </div>
+  );
+}
+
+/** The worker's own record of shifts on CKB, saved with the worker's key. Anyone can check it without asking us. */
+function WorkRecord() {
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <details className="menu">
+      <summary>Save my work record on CKB</summary>
+      <p className="small">Your shifts, signed with your own key, on a public record anyone can check. It takes about a minute.</p>
+      <Action kind="ghost" busyText="Saving" onRun={async () => {
+        const w = await getWallet() as HourfastWallet & { publishRecord(): Promise<unknown>; checkWorker(l: string): Promise<{ ok: boolean; onChain?: { shifts: number; worked: number; noShows: number } }> };
+        await w.publishRecord();
+        const lock = await w.workerLock();
+        for (let i = 0; i < 40; i++) {
+          const c = await w.checkWorker(lock).catch(() => null);
+          if (c?.ok && c.onChain) { setMsg(`Saved and checked on CKB: ${c.onChain.shifts} shifts, ${c.onChain.worked} worked, ${c.onChain.noShows} no-shows.`); return; }
+          await new Promise(r => setTimeout(r, 3000));
+        }
+        setMsg('Saved. CKB has not shown it yet. Check again in a minute.');
+      }}>Save my record</Action>
+      {msg && <p className="small" role="status">{msg}</p>}
+    </details>
   );
 }
