@@ -2,7 +2,7 @@
 import { ccc } from '@ckb-ccc/core'; import { readFileSync } from 'node:fs'; import { debugRegisterTenant } from 'fiber-lsp-sdk'; import { wallet } from './wallet-key.mjs'; import { rpc, UDT } from './nodes.mjs';
 const DIR = process.env.HOURFAST_NODES || '/var/lib/hourfast', net = JSON.parse(readFileSync(DIR + '/network.json')), { lsp, lockDep, terms, ...network } = net, DAILY = Number(process.env.WALLETS_PER_DAY || 25), PER_IP = 6, ONE = 100000000n;
 export const config = { lsp, lockDep, terms, network, udt: UDT };
-const SELF = ['local', '144.91.116.230']; // our own server's browser tests; the daily total still applies
+const SELF = ['local', '144.91.116.230', ...(process.env.TEAM_IPS || '').split(',').filter(Boolean)]; // our own server's browser tests; the daily total still applies
 export class Onboard {
   constructor(db, Bad) { this.Bad = Bad; db.exec('CREATE TABLE IF NOT EXISTS wallets(args TEXT PRIMARY KEY, ip TEXT, day TEXT, tx TEXT)'); this.db = db; this.queue = Promise.resolve(); this.seen = new Set(); }
   register(p) { const s = ['root_signer_pubkey', 'request_id', 'signed_at', 'signature']; if (!s.every(k => typeof p[k] === 'string' && p[k].length < 300)) throw new this.Bad(400, 'bad_input', 'That wallet request is not complete.');
