@@ -126,5 +126,70 @@ All three answered in writing, in their own time, and agreed to be quoted withou
 - **Locked pay would widen how far he will travel for work.** That is a reason for firms to use it: more workers will say yes to distant jobs.
 - **Records matter as much as speed.** Every Hourfast payment already has a signed receipt, and the proof of income page sums them by month. An export for an accountant is a small step from there.
 
+## Round 5: two hirers and two workers in the UK and the US (16 December)
+
+da-b0s asked four people on 16 December 2026, in writing. All four agreed to be quoted without their names or businesses.
+
+**Hirer 3: events and mobile bar caterer near Birmingham, UK.** Weddings, corporate events and private parties. Books bartenders, waiting staff, glass collectors and setup hands: 10 to 15 shifts a month in winter, 60 to 80 in summer. Books mostly through a WhatsApp group of about 35 regulars, 2 to 3 weeks ahead; staffing apps and agencies are the backup.
+- **A no-show cost nearly £200.** A bartender "completely ghosted" a 160-guest Christmas party. The replacement cost £15 an hour instead of £12.50 plus £22 for an Uber, and the caterer took £150 off the client's invoice after 40 minutes of bar queues.
+- **Pays for late cancels already.** Cancelled four casuals the day before when the client postponed, and paid each 3 hours (£37.50, £150 in all): "if I leave people with no pay the day before a shift, they won't pick up the phone next time."
+- **Acts "as a bank".** Corporate clients pay 30 to 60 days late, but the crew is paid every Friday, so the caterer can be "floating £3,000 to £4,000".
+- **Set pay aside first?** At first: "In theory, yes", held back by cash flow, disputes and admin. **After hearing it is held only from 6 hours before:** "the cash flow headache basically disappears... I'd definitely use it for new people or one off agency style bookings."
+- **Trip pay:** £10 to £15 before the worker sets off; £25 to £30 if they are already on the way. Suggests two levels: "£15 if it's within 6 hours, and £30 if it's within 2 hours."
+- **Fee:** "3% is more than fair. It's a bargain." Agencies and apps add 15% to 25%. Asks that no fee is paid when nobody turns up.
+- **Pilot with test money: yes.** "I'd definitely give it a go."
+- **Also asked for:** two-tap signup for workers, check-in that works with no signal ("country estates, converted barns and hotel basements"), a way to add an hour of overtime on the night, and help with UK Right to Work checks.
+
+**Hirer 4: e-commerce fulfilment and warehouse shop in Columbus, Ohio, US.** Books day labourers to unload containers and pick and pack: 15 to 25 shifts a month, 60 to 80 at the end of the year. Mostly through Instawork and Wonolo, 24 to 48 hours ahead, plus a group text of regulars.
+- **A no-show cost "a couple hundred bucks" in detention fees** while a freight driver waited, plus four hours of the owner's own time unloading.
+- **Pays for late cancels through the apps.** Cancelled two workers at 6 AM for a 7 AM shift when a truck was stuck in snow: four hours' minimum each, "$75 or $80 apiece just to stay home." "I get why the rule is there, since they blocked off their morning for me."
+- **Set pay aside first?** Open to it if it brought reliable workers; worried about cash tied up in peak season and slow refunds. **After the 6-hour answer:** "that changes things a lot, in a good way... I'd definitely use that", as long as refunds come back fast without support tickets.
+- **Trip pay:** $15 to $25.
+- **Fee:** "3% is more than fair. That's a steal." The apps add 25% to 40%: "if I'm paying a guy $20 an hour, it's really costing me $26 or $28."
+- **Pilot with test money: yes.**
+- **Also asked for:** a "favourite" or "rebook" button for good workers, and on-site check-in by QR code or GPS "so there's zero arguing".
+
+**Worker 6: warehouse and retail shifts around Chicago, US.** Finds work on Instawork, Wonolo and a local agency's text thread.
+- **Cancelled two hours before, by an app.** An overnight restocking shift was cancelled because of a weather-delayed truck. Paid "$0": the app's policy does not pay when weather is the cause. Had spent about $10 on food and turned down a $140 warehouse shift.
+- **Late pay:** usually the next week. Has chased pay when a supervisor forgot to approve a timesheet: "my payout just sits in 'pending' for days."
+- **Set aside first?** "100%, I'm taking the one with the pay already set aside, no question."
+- **Read the screen correctly:** "The full $12 for the shift is already held... if they cancel late, I still automatically get $2 just for making the trip." Picked out the door code, "They won't give me a code" and being paid block by block.
+- **Trip pay:** "$2 wouldn't even cover a single CTA train or bus ride." Fair would be $25 to $35, "basically 2 hours of pay".
+- **Door code worries:** the manager cannot be found in a big warehouse, no signal behind metal walls, and the supervisor on duty is not the one who booked.
+- **Other worries:** fees or delays when cashing out; whether "They won't give me a code" leads to a slow dispute; too few shifts on a new app; what happens with overtime or being sent home mid-block.
+- "If your app guarantees that travel payout anytime a shift is cancelled within, say, 12 to 24 hours of start time, with no loopholes, workers will pick your platform over everything else."
+
+**Worker 7: events and hospitality around Manchester, UK.** Bar work at concerts, festivals and weddings, and setting up stages and marquees. Finds work through WhatsApp groups and local temp agencies, sometimes Limber or Coople.
+- **Cancelled three hours before** a Saturday wedding bar shift: "guest numbers had dropped". Paid nothing. Had turned down another shift, and spent about £10 on a shirt for the dress code and dinner.
+- **Late pay:** next day from some managers, end of the month from others. Chased a promoter "for nearly three weeks".
+- **Set aside first?** "100% I'd take the one where the pay is already set aside... it feel like a proper, guaranteed gig rather than a gamble."
+- **Read the screen correctly**, including the door code, block-by-block pay and the backup button.
+- **Trip pay:** "$2, or like £1.50 over here, wouldn't even cover a single bus fare." Fair would be the real return fare (£8 to £15) or about two hours' pay (£24 to £25).
+- **Asked what "late" means:** the top of the screen says "If they cancel late" without the cut-off time.
+- **Other worries:** finding the manager and no signal at big events; who is believed in a dispute; event managers too busy to set up a new app; fees or waits to cash out.
+
+## What round 5 tells us
+- **The problem is the same in the UK and the US.** Both workers had a shift cancelled hours before, were paid nothing, and had turned down other work. Weather and "operational" reasons are used to avoid paying, even on apps.
+- **Hirers already pay for late cancels**, by choice (Birmingham) or because an app makes them (Columbus). Hourfast lets a firm pay a fair, chosen amount instead of a four-hour minimum.
+- **Holding pay only from 6 hours before turned both hirers from "maybe" to "yes".** It is the answer to the cash flow objection that every hirer has raised.
+- **The 3% fee is not a worry.** Both hirers compare it with the 15% to 40% that agencies and apps add.
+- **Both hirers said yes to a test-money pilot.**
+- **The $2 trip pay in our demo looked too small to every worker.** Real answers ranged from £10 to £30 and $15 to $35. Workers and one hirer pointed to "about two hours' pay" when the worker is already travelling.
+- **The door code needs a backup** for big sites with no signal or no manager in sight. Both workers noticed and liked "They won't give me a code".
+
+## What we change, or say plainly, because of round 5
+| Point | Answer |
+|---|---|
+| "What counts as late?" | The cut-off is chosen by the firm and shown on the worker's screen before accepting. It should also be in the main line once pay is set aside |
+| Trip pay of $2 looks like nothing | The demo uses tiny amounts. Real firms choose it; we suggest about two hours' pay when the cut-off is close. Today it is capped at one block's pay, which may be too low for short blocks |
+| Two levels of trip pay (earlier or later cancel) | An idea for later. Today there is one cut-off and one amount |
+| No fee if nobody turns up | Already true: if nobody clocks in, everything goes back to the firm, fee included |
+| Fast refunds to the firm | Unused pay goes back by itself when the shift ends or is cancelled, with no support ticket |
+| No signal at the door | The worker's pay waits if the phone is offline, but typing the door code needs a connection. A code that works offline is an idea for later |
+| Manager can't be found, or won't give the code | "They won't give me a code": the worker taps "I'm at the door", and if the shift has not started within 15 minutes of the start, the trip pay is paid by itself |
+| Overtime, or sent home mid-block | A started block is paid in full. Adding an extra block on the night is not built yet |
+| Rebook a good worker | Not built. A worker's record of paid shifts is public, which is a start |
+| Cashing out fast with no fees, tax clarity, Right to Work checks | Need the licensed payroll partner in our roadmap. Not in this version |
+
 ## Still to ask
-Workers in more countries, and the pilot agency's own workers after their test shift.
+The pilot agency's own workers after their test shift, and workers outside the UK, US and our home country.

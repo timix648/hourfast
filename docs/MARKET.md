@@ -12,7 +12,7 @@ A casual worker travels to a shift, the shift is cancelled late, and they usuall
 |---|---|---|
 | **The user** | A person who travels for a one-off shift: usher, waiter, promoter, loader, relief driver | They spend money and turn down other work before they earn anything |
 | **The first customer** | An agency or event firm that books 10 to 200 casual staff in WhatsApp groups | It already pays something for late cancels, and no-shows hurt it most |
-| **Not for (yet)** | Firms already on a staffing app | Instawork, for example, usually pays up to four hours when a business cancels within 24 hours, and also finds the workers. We do neither |
+| **Not for (yet)** | Firms happy with a staffing app | Instawork, for example, usually pays up to four hours when a business cancels within 24 hours, and also finds the workers. We do neither. But a US hirer told us these apps add 25% to 40% to wages, and a Chicago worker was paid nothing when an app's shift was cancelled for weather |
 
 The agency is the customer, not the end client. In our interviews, almost every worker was booked through a middleman, and the middleman carries the risk when the end client pulls out.
 
@@ -46,20 +46,26 @@ That is one country's measured market. We have no reliable count for the other c
 
 ## What real people told us
 
-Eight interviews, all quoted without names. Full notes in [INTERVIEWS.md](INTERVIEWS.md).
+Twelve interviews in three countries, all quoted without names. Full notes in [INTERVIEWS.md](INTERVIEWS.md).
 
-**Workers (5):** an event usher, a relief driver, a student promoter, and a factory loader, all in the same country as our hirers, and a plumber in the United States.
-- All five had travelled to a job that was then cancelled, and were paid nothing.
-- All five lost more than the fare: each had turned down other paid work that day.
-- All five described chasing late pay, for two weeks to two months.
-- All five said they would choose a firm that locks the pay first. "Taking a casual gig feels like gambling with your transport money."
+**Workers (7):** an event usher, a relief driver, a student promoter and a factory loader in our home country; an events and bar worker in Manchester, UK; and a warehouse worker in Chicago and a plumber, both in the US.
+- All seven had a job cancelled late, after setting off or hours before, and were paid nothing.
+- All seven lost more than the fare: each had turned down other paid work that day.
+- All seven had waited for or chased pay, from days "in pending" to two months.
+- All seven said they would choose a firm that sets the pay aside first. "100%, I'm taking the one with the pay already set aside, no question."
+- Both workers shown the screen for a few seconds explained it correctly, including the door code and the backup button.
 
-**Hirers (3):**
+**Hirers (5):**
 - **A shop owner said no.** "In business, cash flow is everything."
 - **An event and cleaning hirer said yes, with conditions:** it must be trustworthy and easy, with low fees.
 - **An agency booking 80 to 120 shifts a month said yes in writing** to a test-money pilot with about 5 promoters. It already pays late-cancel transport "just to maintain goodwill", and sees 10 to 15% no-shows on new bookings.
+- **An events caterer in the UK and a warehouse shop in the US both said yes to a pilot.** Both began unsure because of cash flow, and both changed their answer on hearing pay is held only from 6 hours before: "the cash flow headache basically disappears."
+- **Both already pay for late cancels:** £37.50 each by choice in the UK, and a four-hour minimum of $75 to $80 each through a staffing app in the US.
+- **Both called the 3% fee "more than fair"**, against the 15% to 40% that agencies and staffing apps add.
 
-**What this does not prove.** Eight people cannot prove a market. The same worries came up again and again: cash flow for firms, and fast, free withdrawal for workers.
+**What the answers changed.** Workers and hirers alike thought our demo's $2 trip pay was far too small; their own answers ranged from £10 to £30 and $15 to $35, often "about two hours' pay". Workers also asked to see clearly what counts as "late", and for a backup when there is no signal or no manager at the door.
+
+**What this does not prove.** Twelve people cannot prove a market. The same worries came up again and again: cash flow for firms, and fast, free withdrawal for workers.
 
 ## Why now
 
@@ -74,7 +80,7 @@ Hourfast makes a late-cancel payment happen by itself. We do not claim it makes 
 ## Who pays, and how much
 
 - **The firm pays 3% of wages.** The worker pays nothing. A $72 shift earns us $2.16. The fee is shown before the firm confirms.
-- **The trip pay is chosen by the firm**, from $1 up to one block's pay. Every hirer we spoke to already pays something small for a same-day cancel.
+- **The trip pay is chosen by the firm**, from $1 up to one block's pay. Every hirer we spoke to already pays something for a same-day cancel.
 - **Routing cost:** in testing, one $24 payment cost $0.12 through our payment hub. The fee on it is $0.72, so $0.60 is left.
 - **The real cost is money held up.** A $72 shift holds $72 of the firm's money until each block is paid. This is why the firm can set pay aside as late as 6 hours before the start, and why "one block at a time" holds only the trip pay and the next block.
 
@@ -82,7 +88,7 @@ Hourfast makes a late-cancel payment happen by itself. We do not claim it makes 
 
 ## How we reach them
 
-1. **Start with agencies that already pay for late cancels.** The pilot agency runs a real brand activation through Hourfast with test money.
+1. **Start with agencies that already pay for late cancels.** The pilot agency runs a real brand activation through Hourfast with test money, and two more hirers (UK and US) have agreed to a test-money pilot.
 2. **Ride the channel they already use.** A shift is one link, shared in the same WhatsApp group. No app to download, no account for the worker.
 3. **One line in every job post:** "Pay set aside before you travel." Workers told us they would pick that post first, so firms fill shifts with people who trust them.
 4. **Workers carry it to the next firm.** A worker's record of paid shifts and no-shows is public, so good workers ask the next agency: "Do you set it aside?"
