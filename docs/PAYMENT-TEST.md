@@ -262,3 +262,13 @@ Live test: a worker said they were at the door; the firm pressed "Nobody is at t
 ## Safari engine (16 December)
 
 WebKit (the engine inside Safari), Playwright 1.59.1, emulating an iPhone 15 screen, in Microsoft's Playwright container. The home page, post-a-shift and /break render with nothing off the screen. On the judge page the browser made its own worker wallet (not our test phone), accepted a shift, the firm set the pay aside and cancelled late, and the $1.00 trip pay arrived in that wallet; the receipt's Ed25519 signature and the payment secret were checked in the browser, with no script errors. The pay took 118 s because the wallet was still finishing its first-time setup; it waited and then landed, as designed. A real iPhone has not been tried yet.
+
+## Can a firm pay from a phone wallet? (16 December, tested)
+
+We tried a firm paying the desk's hold from a hosted-LSP phone wallet (fiber-lsp-sdk 0.1.1), the same kind of wallet workers use, on a spare test phone:
+
+- **The hold itself works.** The phone wallet paid a $1 hold invoice; the desk saw it as Received while the phone was off.
+- **Only one at a time.** While that payment was held, the wallet would not start a second one (the SDK allows one open payment per wallet). A shift needs a hold for each block plus trip pay.
+- **A cancelled hold broke the wallet.** The desk cancelled the hold while the phone was off. When the phone came back, its signer refused the channel update: "TLC removed without a locally authorized resolution". That wallet can no longer use its channel. Returning unused pay to the firm is a cancel, so this is the common path, not an edge case.
+
+So firms keep two ways to pay: our payroll node (in real use, funded by the firm's bank transfer to a licensed payroll partner, so the firm needs no crypto) or their own Fiber node. Workers keep their own phone wallet. Both SDK findings are worth raising upstream.

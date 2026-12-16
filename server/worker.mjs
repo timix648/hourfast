@@ -78,6 +78,11 @@ if (cmd === 'open') {
       await step({ client: c, shift, secret: i => Buffer.from(storage.app[sid][i], 'hex'), send: send(sid), log, lookup: async h => (await (await fetch(`${api}/api/hashes/${h}`)).json()).shift });
       if (finished(shift) && !(await c.listPayments()).some(p => !p.complete)) { log('finished', sid); cur = null; } } catch (e) { log('retry:', e.message); }
     await sleep(700); }
+} else if (cmd === 'payinv') { // pay any invoice and report, then exit (the "phone" goes off): node worker.mjs judge1 payinv <invoice> [seconds]
+  let x; for (let i = 0; i < 40 && !(x = await ch()); i++) await sleep(1500); const t = Date.now();
+  try { const p = await c.payInvoice({ channelId: x.channelId, invoice: a[0], maxFee: 1000000n }); log('sent', p.paymentHash, p.status); for (let i = 0; i < (+a[1] || 20); i++) { const y = await c.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); log('status', y?.status, y?.complete ? 'complete' : '', ((Date.now() - t) / 1000).toFixed(1) + 's'); if (y?.complete) break; await sleep(1000); } }
+  catch (e) { log('FAILED', e.code ?? '', e.message); }
+} else if (cmd === 'chans') { for (let i = 0; i < 8; i++) { const l = await c.listChannels().catch(e => [{ error: e.message }]); log(JSON.stringify(l.map(x => x.error ? x : ({ ready: x.ready, closed: x.closed, state: x.state, local: String(x.localBalance), pending: x.pendingTlcs?.length ?? x.pending })))); await sleep(3000); }
 } else if (cmd === 'cashout') { const x = await ch(), { invoice } = await (await fetch(a[1] + '/api/wallet/cashout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cents: +a[0] }) })).json(), t = Date.now();
   const p = await c.payInvoice({ channelId: x.channelId, invoice, maxFee: 1000000n }); for (let i = 0; i < 60; i++) { const y = await c.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (y?.complete) { log('cash out', y.status, ((Date.now() - t) / 1000).toFixed(1) + 's'); break; } await sleep(1000); }
 } else if (cmd === 'prove') { const { challengeText } = await import('../wallet/income.mjs'); console.log(JSON.stringify(await (await wallet(name)).signer.signMessage(challengeText(a[0]))));
