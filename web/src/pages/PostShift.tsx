@@ -127,7 +127,7 @@ export default function PostShift() {
           <Err k="pay" /><Err k="trip" />
           <label className="field"><span>A cancel is late if it comes less than</span>
             <select value={f.cutoffHours} onChange={set('cutoffHours')}>
-              {['1', '2', '4', '6', '12', '24'].map(h => <option key={h} value={h}>{h} hour{h === '1' ? '' : 's'} before the start</option>)}
+              {['1', '2', '4', '6'].map(h => <option key={h} value={h}>{h} hour{h === '1' ? '' : 's'} before the start</option>)}
             </select>
           </label>
         </div>
