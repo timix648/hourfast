@@ -10,7 +10,7 @@ export function newCode() { const b = globalThis.crypto.getRandomValues(new Uint
   let s = ''; for (let i = 31; i >= 0; i--) s += A[Number(bits >> BigInt(i * 5) & 31n)]; return s.match(/.{4}/g).join('-'); } // 160 bits, 8 groups of 4
 
 export function parse(code) { const s = String(code).toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[I1]/g, 'L'); // forgive common misreads
-  if (s.length !== 32 || [...s].some(c => !A.includes(c))) throw Error('That recovery code is not complete. It has 8 groups of 4 letters and numbers.');
+  if (s.length !== 32 || [...s].some(c => !A.includes(c))) throw Error(s.length < 32 ? 'That recovery code is not complete. It has 8 groups of 4 letters and numbers.' : 'That recovery code does not look right. It has 8 groups of 4 letters and numbers.');
   let bits = 0n; for (const c of s) bits = bits << 5n | BigInt(A.indexOf(c)); return Uint8Array.from({ length: 20 }, (_, i) => Number(bits >> BigInt((19 - i) * 8) & 255n)); }
 
 const cache = new Map();
