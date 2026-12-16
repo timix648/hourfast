@@ -238,7 +238,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 | Our nodes did not reconnect after a crash, because they use private addresses | `ops/links.py` reconnects them every few seconds |
 | Payments only flow from firm to worker, so test dollars piled up at the LSP | A refill sends them back round, standing in for a firm's bank top-up |
 | A worker's wallet can receive only as much room as the LSP gave it | Cash out frees room |
-| A firm cancels late on a worker who never collects | Uncollected pay goes back after 12 hours, or 10 minutes on demo shifts |
+| A firm cancels late on a worker who never collects | Uncollected pay goes back after 12 hours, or 30 minutes on demo shifts |
 
 ## Limits
 

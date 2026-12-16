@@ -272,3 +272,12 @@ We tried a firm paying the desk's hold from a hosted-LSP phone wallet (fiber-lsp
 - **A cancelled hold broke the wallet.** The desk cancelled the hold while the phone was off. When the phone came back, its signer refused the channel update: "TLC removed without a locally authorized resolution". That wallet can no longer use its channel. Returning unused pay to the firm is a cancel, so this is the common path, not an edge case.
 
 So firms keep two ways to pay: our payroll node (in real use, funded by the firm's bank transfer to a licensed payroll partner, so the firm needs no crypto) or their own Fiber node. Workers keep their own phone wallet. Both SDK findings are worth raising upstream.
+
+## First outside test (16 December, evening)
+
+A firm and a worker on their own phones in Nigeria ran a 4-part demo shift ("Emergency Leak Repair", $8 + $1 trip pay). The firm posted with a job description and contact, the worker accepted in their browser with no sign-up, the pay locked in by itself, and the worker clocked in with the door code. Parts 1 to 3 ($6.00) reached the worker's own phone wallet; part 4 ($2.00) went back to the firm.
+
+What went wrong, and what changed:
+- **The worker's wallet took about 6 minutes to open.** Our hub kept its spare CKB in one cell, so it funded new worker channels one at a time, and an automated test had just opened about 10 wallets. The hub now has its CKB in 9 separate cells, so several workers can open wallets at once.
+- **Part 4 was returned.** A phone prepares one payment at a time; part 3 waited while the phone was closed, and part 4 passed the 10-minute demo window. Demo shifts now wait 30 minutes for the phone (real shifts: 12 hours, unchanged).
+- **Screens:** the firm's headline kept naming the first part after the work time was over, and the worker's line said "Paid at 11:28" before the pay could arrive. Both now say what is happening. The worker screen now says the pay goes to a wallet made on their phone that only their phone can spend, and shows its total as it grows.

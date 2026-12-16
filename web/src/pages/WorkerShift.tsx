@@ -123,7 +123,7 @@ export default function WorkerShift() {
           {mine && !viewOnly && shift.demoBlockSeconds && !done && shift.state !== 'ACCEPTED' && <PhoneSwitch wallet={wallet} />}
 
           {mine && shift.state !== 'DONE' && wallet.balance !== null && (
-            <p className="quiet small">Your wallet holds {money(wallet.balance)} of test money, from all your shifts.</p>
+            <p className="quiet small">Your wallet on this phone holds <b>{money(wallet.balance)}</b> of test money{wallet.balance >= 100 ? <>: {money(100)} that Hourfast put in to open it, and {money(wallet.balance - 100)} from your shifts</> : null}.</p>
           )}
 
           {mine && !viewOnly && (
@@ -189,7 +189,7 @@ function Amount({ cents, of }: { cents: number; of?: number }) {
   );
 }
 
-/** "Working 6:00 to 7:30 PM. Paid at 7:30 PM." with a countdown: workers think in times, not blocks. */
+/** "Working 6:00 to 7:30 PM. Its pay is sent when it ends, at 7:30 PM." with a countdown: workers think in times, not blocks. */
 function BlockLine({ shift: s }: { shift: Shift }) {
   const now = useNow(1000);
   const b = currentBlock(s);
@@ -200,7 +200,7 @@ function BlockLine({ shift: s }: { shift: Shift }) {
   const mmss = left === null ? '' : left >= 3600 ? `${Math.floor(left / 3600)} h ${Math.floor((left % 3600) / 60)} min` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return (
     <>
-      Working {partRange(s, b.i)}. Paid <span className="it">{paidAtWords(s, b.i)}.</span>
+      Working {partRange(s, b.i)}. <span className="it">Its pay is sent when it ends, {paidAtWords(s, b.i)}.</span>
       {left !== null && left > 0 && <span className="next quiet" style={{ display: 'block', fontSize: 17, letterSpacing: 0 }}>{mmss} left</span>}
     </>
   );
@@ -360,7 +360,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   if (waiting && since.current === null) since.current = now;
   if (!waiting) since.current = null;
   const slow = waiting && since.current !== null && now - since.current > 180e3;
-  const lapse = s.demoBlockSeconds ? '10 minutes (demo)' : '12 hours';
+  const lapse = s.demoBlockSeconds ? '30 minutes (demo)' : '12 hours';
 
   let body: JSX.Element | null = null;
   if (wallet.paused) body = <p className="advice-line wait">Phone off (pretend). Your pay will wait for you.</p>;
@@ -386,6 +386,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
       {body}
       {slow && !wallet.paused && <p className="small">This is taking longer than usual. Keep this page open, and tell {s.firm.name} if it has not changed soon.</p>}
       {owed && <p className="quiet small">If your phone is off, your pay waits for you, up to {lapse} after each part ends.</p>}
+      <p className="quiet small">Your pay goes to a wallet we made on this phone, in this browser, when you accepted. Only this phone can spend it, and it signs for your pay by itself.</p>
     </div>
   );
 }
@@ -504,6 +505,9 @@ function useWalletFor(shiftId: string, workerKey: string | undefined, active: bo
   const [paused, setPaused] = useState(false);
   const ref = useRef<HourfastWallet | null>(null);
   const pausedRef = useRef(false);
+
+  // Keep the wallet total current as parts are paid (a local read, no network cost).
+  useEffect(() => { if (!active) return; const t = setInterval(() => { const w = ref.current; if (w && !pausedRef.current) w.balanceCents().then(setBalance, () => {}); }, 15000); return () => clearInterval(t); }, [active]);
 
   const start = () => {
     const w = ref.current; if (!w || pausedRef.current) return;
