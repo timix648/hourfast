@@ -13,10 +13,14 @@ export async function lendTestPhone(s, api) {
     const n = s.blocks.length + 1, hashes = last(await run(phone, 'hashes', s.id, n));
     const r = await fetch(`${api}/api/shifts/${s.id}/accept`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workerName: 'Test phone', hashes }) }), d = await r.json();
     if (!r.ok) throw Error(d.message || 'accept failed');
-    const p = spawn(NODE, ['worker.mjs', phone, 'work', s.id, api, d.workerKey, 1500], { cwd: DIR, stdio: 'ignore' });
-    p.on('exit', async () => { // keep room to receive the next judge's pay
-      try { const b = last(await run(phone, 'balance')); if (b.room < 10) await run(phone, 'cashout', 2000, api); } catch {}
-      busy.delete(phone); });
+    // Work in short rounds: a fresh process each round renews the wallet's login, so one stuck connection cannot strand the pay.
+    (async () => { const end = Date.now() + 30 * 60000; try {
+      while (Date.now() < end) {
+        await new Promise(ok => spawn(NODE, ['worker.mjs', phone, 'work', s.id, api, d.workerKey, 90], { cwd: DIR, stdio: 'ignore' }).on('exit', ok));
+        const x = await fetch(`${api}/api/shifts/${s.id}`).then(r => r.json()).catch(() => null), sh = x?.shift;
+        if (sh && ['DONE', 'NO_SHOW', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(sh.state) && ![...sh.blocks, sh.trip].some(b => ['DUE', 'PAYING', 'SET_ASIDE', 'STARTED'].includes(b.state))) break; }
+      try { const b = last(await run(phone, 'balance')); if (b.room < 10) await run(phone, 'cashout', 2000, api); } catch {} // keep room for the next judge
+      } finally { busy.delete(phone); } })();
     return { phone, workerKey: d.workerKey };
   } catch (e) { busy.delete(phone); throw e; }
 }
