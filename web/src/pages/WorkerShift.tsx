@@ -4,7 +4,7 @@ import { api, saved, Shift } from '../api';
 import { getWallet, HourfastWallet, WalletStatus } from '../wallet';
 import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift } from '../ui';
 import {
-  blockLength, clock, currentBlock, FINAL, holdWord, money, paidCents, shiftPayCents, tripCents, when, workerHeadline, startLine,
+  blockLength, clock, currentBlock, FINAL, holdWord, money, paidCents, shiftPayCents, tripCents, when, workerHeadline, startLine, hours, lateWords,
 } from '../words';
 
 const WALLET_READY = 'hf.walletReady';
@@ -72,7 +72,7 @@ export default function WorkerShift() {
         {error && <p className="err" role="status">We lost touch with Hourfast for a moment. Trying again.</p>}
 
         {!takenByOther && shift.state === 'PROPOSED' && (
-          <p className="promise">Hourfast holds your pay before you travel. If they cancel late, <span className="it">you are paid for the trip.</span></p>
+          <p className="promise">Hourfast holds your pay before you travel. If they cancel {lateWords(shift)}, <span className="it">you are paid for the trip.</span></p>
         )}
 
         {!takenByOther && shift.state === 'PROPOSED' && (
@@ -132,7 +132,7 @@ function Hero({ shift, tone }: { shift: Shift; tone: string }) {
       {s.state === 'IN_PROGRESS' && <Progress shift={s} />}
       <h1 id="headline" className="hero rise d2">
         {s.state === 'IN_PROGRESS' ? <BlockLine shift={s} />
-          : s.state === 'SET_ASIDE' && tripCents(s) ? <>{money(shiftPayCents(s))} set aside. If they cancel late, <span className="it">{money(tripCents(s))} is yours</span> for the trip.</>
+          : s.state === 'SET_ASIDE' && tripCents(s) ? <>{money(shiftPayCents(s))} set aside. If they cancel {lateWords(s)}, <span className="it">{money(tripCents(s))} is yours</span> for the trip.</>
           : workerHeadline(s)}
       </h1>
     </div>
@@ -327,7 +327,6 @@ function Details({ shift: s }: { shift: Shift }) {
   );
 }
 
-const hours = (m: number) => m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} minutes`;
 
 function Holds({ shift: s }: { shift: Shift }) {
   if (['PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'NOT_FUNDED'].includes(s.state)) return null;

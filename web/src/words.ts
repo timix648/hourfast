@@ -25,13 +25,18 @@ export const paidCents = (s: Shift) => s.totals?.paidCents ?? s.blocks.filter(is
 export const currentBlock = (s: Shift) =>
   s.blocks.find(b => b.state === 'STARTED') ?? s.blocks.find(b => ['DUE', 'PAYING', 'REVIEW'].includes(b.state)) ?? null;
 
+/** The firm's late-cancel cut-off in words, e.g. "2 hours" or "90 minutes". */
+export const hours = (m: number) => m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} minutes`;
+/** What "late" means for this shift, so the worker never has to guess. */
+export const lateWords = (s: Shift) => `less than ${hours(s.cutoffMinutes)} before`;
+
 export function workerHeadline(s: Shift): string {
   const pay = money(shiftPayCents(s)), trip = money(tripCents(s));
   switch (s.state) {
     case 'PROPOSED': return `${pay} for this shift. Nothing is set aside yet.`;
     case 'ACCEPTED': return "Accepted. Waiting for the firm to set your pay aside. Don't travel yet.";
     case 'SETTING_ASIDE': return 'Setting your pay aside.';
-    case 'SET_ASIDE': return tripCents(s) ? `${pay} set aside. If they cancel late, ${trip} is yours for the trip.` : `${pay} set aside.`;
+    case 'SET_ASIDE': return tripCents(s) ? `${pay} set aside. If they cancel ${lateWords(s)}, ${trip} is yours for the trip.` : `${pay} set aside.`;
     case 'IN_PROGRESS': {
       const b = currentBlock(s), n = b ? b.i + 1 : s.blocks.filter(isPaid).length;
       return `Block ${n} of ${s.blocks.length}. ${money(paidCents(s))} paid so far.`;
