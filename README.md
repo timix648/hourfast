@@ -254,6 +254,9 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 - The desk and a worker together could collect for work that was not done. The signed log is evidence, not prevention.
 - If the phone stays off more than 12 hours after a block ends, that payment fails and goes back to the firm. We tested 10 minutes on our server and 151 seconds on a real phone.
 - A lost phone: with the recovery code the worker still collects every block not yet paid (tested on testnet). Money already received in the old phone's channel is not recovered yet: the full wallet backup was 2.2 to 13 MB in our tests, too big to send after each payment.
+- "I'm at the door" is the worker's word. A worker who taps it from home and never clocks in gets the trip pay 15 minutes after the start. The firm has no "nobody is here" button yet; a dispute step comes before real money.
+- Anyone who has a shift's link can accept it first. On this test site that is fine; with real money the invite link needs its own secret.
+- On the test network a worker's wallet can receive $30 before it cashes out, so a shift is capped at $30 of wages and trip pay.
 - Paying wages in a token is restricted in many places. Real use needs a licensed payroll partner.
 - Twelve interviews so far, in Nigeria, the UK and the US ([docs/INTERVIEWS.md](docs/INTERVIEWS.md)). Workers: seven, in events, bar work, driving, loading, warehouses and plumbing; every one had a shift cancelled late and was paid nothing, and all would choose a firm that sets pay aside first. Hirers: five; a shop owner said no (cash flow), one said yes with conditions, and three said yes to a test-money pilot, one in writing. Two hirers changed from unsure to yes once they heard pay is held only from 6 hours before the start. That is a start, not proof of a market.
 

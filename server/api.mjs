@@ -52,7 +52,8 @@ function statement(w, csv) {
   const st = attest({ kind: 'income-statement', worker: w, network: 'ckb-testnet', currency: 'SUSD (test dollars)', generatedAt: new Date().toISOString(), totalCents: pays.reduce((a, p) => a + p.cents, 0),
     months: JSON.stringify(months), payments: JSON.stringify(pays) });
   if (!csv) return { ...st, months, payments: pays, receiptKey: publicKey, howToCheck: 'Ed25519 over the canonical JSON of every field except signature, with months and payments as the JSON strings; key in docs/receipt-key.json. sha256(secret) equals paymentHash for each payment.' };
-  const esc = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  // A cell starting with = + - @ would run as a formula in a spreadsheet: prefix it with ' so it stays text (negative numbers are ours, not typed text).
+  const esc = v => { let t = String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const lines = [['date', 'shift', 'firm', 'what', 'amount_usd', 'payment_hash', 'secret'].join(','), ...pays.map(p => [p.date, p.shift, p.firmName || p.firm, p.what, (p.cents / 100).toFixed(2), p.paymentHash, p.secret].map(esc).join(','))];
   lines.push('', `total,,,,${(st.totalCents / 100).toFixed(2)}`, `# Test money on CKB testnet. Signed version: /api/workers/${w}/statement (signature ${st.signature})`);
   return { __raw: { type: 'text/csv; charset=utf-8', body: lines.join('\n') + '\n', filename: `hourfast-income-${w.slice(0, 10)}.csv` } };
@@ -81,6 +82,10 @@ function summary() {
 db.exec('CREATE TABLE IF NOT EXISTS hits(kind TEXT, who TEXT, at INT); CREATE INDEX IF NOT EXISTS hits_k ON hits(kind, who, at)');
 const hitCount = db.prepare('SELECT count(*) n FROM hits WHERE kind = ? AND who = ? AND at > ?'), hitAdd = db.prepare('INSERT INTO hits VALUES(?, ?, ?)'), hitPrune = db.prepare('DELETE FROM hits WHERE at < ?');
 const hits = (kind, who, ms) => hitCount.get(kind, who, Date.now() - ms).n, hit = (kind, who) => hitAdd.run(kind, who, Date.now());
+// Plain per-address limits for public routes that cost us work: accepting a shift and asking for a cash-out invoice.
+// Short cache for the heavy public reads, so a loop of requests cannot slow the payment engine on the same thread.
+const cache = new Map(), cached = (k, ms, f) => { const c = cache.get(k); if (c && Date.now() - c.at < ms) return c.v; const v = f(); cache.set(k, { at: Date.now(), v }); return v; };
+const limit = (kind, ip, perHour, msg) => { if (ip === 'local' || TEAM.includes(ip)) return; if (hits(kind, ip, 36e5) >= perHour) throw new Bad(429, 'slow_down', msg); hit(kind, ip); };
 setInterval(() => hitPrune.run(Date.now() - 2 * 864e5), 36e5).unref();
 const lastStop = () => db.prepare("SELECT who, at FROM hits WHERE kind = 'break' ORDER BY at DESC LIMIT 1").get();
 { const l = lastStop(); if (l) { lastBreak = l.at; lastWhat = l.who; } }
@@ -128,6 +133,8 @@ function postShift(b, given = {}) {
     const starts = b.startsAt ? Date.parse(b.startsAt) : Date.now(), mins = b.blockMinutes ?? 90, cut = Math.min(360, Math.max(0, Number(b.cutoffMinutes ?? 120) || 0)), demo = b.demoBlockSeconds ?? null, lockMode = b.lockMode === 'rolling' ? 'rolling' : 'all', trip = b.tripPayCents ?? Math.max(100, Math.round(b.payPerBlockCents / 200) * 100);
     if (!text(b.title, 80) || !int(b.blocks, 1, 8) || !int(b.payPerBlockCents, 100, 10000)) throw new Bad(400, 'bad_input', 'Need a title, 1 to 8 blocks, and pay per block from $1 to $100.');
     if (demo !== null && starts - Date.now() > 2 * 3600000) throw new Bad(400, 'bad_input', 'A demo shift must start within 2 hours.');
+    // A test wallet can receive $30 (its channel's room), and the demo firm's total lock is shared by everyone: keep one shift within that.
+    if (b.blocks * b.payPerBlockCents + trip > 3000) throw new Bad(400, 'too_big', 'On the test network a worker\'s wallet holds up to $30, so keep the wages plus trip pay at $30 or less. For example 4 blocks of $6 and $3 trip pay.');
     if (!int(trip, 100, b.payPerBlockCents)) throw new Bad(400, 'bad_input', 'Trip pay must be from $1 up to the pay for one block.');
     if (!Number.isFinite(starts) || !int(mins, 15, 480) || mins * b.blocks > 480 || !int(cut, 0, 1440) || (demo !== null && !int(demo, 5, 600))) throw new Bad(400, 'bad_input', 'Check the start time, block length (a shift is at most 8 hours) and cut-off.');
     const key = given.key ?? randomBytes(24).toString('base64url'), fee = Math.ceil(b.payPerBlockCents * 0.03);
@@ -157,7 +164,7 @@ const routes = [
   ['GET', /^\/api\/shifts\/(\w+)\/contact$/, ([i], _b, k) => { const s = get(i); try { who(s, 'worker', k); } catch { try { who(s, 'firm', k); } catch { throw new Bad(403, 'not_yours', 'Only the worker who accepted can see the contact.'); } } return { contact: s.contact || '' }; }],
   ['GET', /^\/api\/shifts\/(\w+)$/, ([i]) => ({ shift: view(get(i)) })],
   ['GET', /^\/api\/hashes\/(0x[0-9a-f]{64})$/, ([h]) => { const r = q.byHash.get('%' + h + '%'); if (!r) throw new Bad(404, 'not_found', 'Unknown payment.'); return { shift: view(JSON.parse(r.body)) }; }],
-  ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');
+  ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b, _k, ip) => { const s = get(i); need(s, 'PROPOSED'); limit('accept', ip, 30, 'Too many shifts accepted from here this hour. Try again later.');
     if (!text(b.workerName, 40) || !Array.isArray(b.hashes) || b.hashes.length !== items(s).length || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name, one different hash per block, and one more for trip pay.');
     // Every hash must be new: a hash used by another shift would point at that shift's hold, so the desk could pay out money this firm never set aside.
     if (b.hashes.some(h => q.byHash.get('%' + h + '%'))) throw new Bad(409, 'hash_used', 'These payment codes were already used for another shift. Open the shift again to make new ones.');
@@ -195,13 +202,13 @@ routes.push(
     say(s, 'cancelled', late ? 'Firm cancelled late.' : 'Firm cancelled in time.', { late }); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'IN_PROGRESS'); s.endedEarlyAt ??= Date.now(); say(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.'); engine.one(s.id); return { shift: view(s) }; }],
   ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const entries = record.log(f), st = record.state, on = st.data?.firm === f; return { firmId: f, ...counts(entries), entries, cellTxHash: on ? st.txHash : null, cell: on ? { type: { code_hash: TYPE_ID, hash_type: 'type', args: st.typeArgs }, publishedAt: st.at, shiftsOnChain: st.data.shifts } : null }; }],
-  ['GET', /^\/api\/proof\/summary$/, () => summary()],
+  ['GET', /^\/api\/proof\/summary$/, () => cached('summary', 5000, summary)],
   ['GET', /^\/api\/receipts\/key$/, () => ({ alg: 'Ed25519', x: publicKey })],
   ['GET', /^\/api\/shifts\/(\w+)\/receipt$/, ([i]) => receipt(get(i))],
   ['GET', /^\/api\/workers\/(0x[0-9a-f]{40})\/record$/, ([w]) => workerRecord(w)],
   ['GET', /^\/api\/workers\/(0x[0-9a-f]{40})\/statement(\.csv)?$/, ([w, csv]) => statement(w, csv)],
-  ['GET', /^\/api\/evidence$/, () => ({ app: 'hourfast', exportedAt: new Date().toISOString(), receiptKey: { alg: 'Ed25519', x: publicKey }, summary: summary(), firmRecord: { ...record.state, typeId: TYPE_ID }, receipts: q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.closedAt).map(receipt) })],
-  ['POST', /^\/api\/wallet\/cashout$/, async (_, b) => { if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
+  ['GET', /^\/api\/evidence$/, () => cached('evidence', 15000, () => ({ app: 'hourfast', exportedAt: new Date().toISOString(), receiptKey: { alg: 'Ed25519', x: publicKey }, summary: summary(), firmRecord: { ...record.state, typeId: TYPE_ID }, receipts: q.everything.all().map(r => JSON.parse(r.body)).filter(s => s.closedAt).map(receipt) }))],
+  ['POST', /^\/api\/wallet\/cashout$/, async (_, b, _k, ip) => { limit('cashout', ip, 20, 'Too many cash-outs from here this hour. Try again later.'); if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
     const { invoice_address } = await rpc('T', 'new_invoice', { amount: units(b.cents), currency: 'Fibt', payment_preimage: '0x' + randomBytes(32).toString('hex'), hash_algorithm: 'sha256', udt_type_script: UDT, expiry: '0x258', description: 'Hourfast test cash out' }); return { invoice: invoice_address }; }],
   ['POST', /^\/api\/demo\/break$/, (_, b, k, ip) => breakIt(b.what, b.shiftId, k, ip)],
   // A judge with no second phone can borrow one of our test phones for a fresh demo shift. Real Fiber wallet, run by us.
@@ -213,12 +220,12 @@ routes.push(
     const x = get(i); x.testPhone = true; say(x, 'test_phone', 'Our test phone accepted the shift. It is a real Fiber wallet run by Hourfast, so its keys are ours.');
     return { shift: view(x), workerKey: got.workerKey, doorCode: x.doorCode }; }],
   ['GET', /^\/api\/demo\/status$/, () => ({ lastBreak: lastBreak ? { what: lastWhat, at: new Date(lastBreak).toISOString() } : null, testPhonesFree: testPhonesFree() })],
-  ['GET', /^\/api\/proof$/, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) })],
+  ['GET', /^\/api\/proof$/, () => cached('proof', 5000, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) }))],
 );
 const server = http.createServer(async (rq, r) => {
   const u = new URL(rq.url, 'http://x'); r.setHeader('Access-Control-Allow-Origin', process.env.WEB_ORIGIN || '*'); r.setHeader('Access-Control-Allow-Headers', 'content-type,authorization'); r.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   if (rq.method === 'OPTIONS') return r.writeHead(204).end();
-  if (u.pathname === '/api/events') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); r.write(': ok\n\n'); const c = { res: r, shift: u.searchParams.get('shift') }; clients.add(c); rq.on('close', () => clients.delete(c)); return; }
+  if (u.pathname === '/api/events') { if (clients.size >= 300) { r.writeHead(503, { 'content-type': 'application/json' }); return r.end('{"error":"busy","message":"Too many live screens open. The page still updates every few seconds."}'); } r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); r.write(': ok\n\n'); const c = { res: r, shift: u.searchParams.get('shift') }; clients.add(c); rq.on('close', () => clients.delete(c)); return; }
   const send = (c, o) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
   try { let raw = ''; for await (const d of rq) { raw += d; if (raw.length > 2e4) throw new Bad(413, 'too_big', 'Too much data.'); }
     let body = {}; if (raw) try { body = JSON.parse(raw) ?? {}; } catch { throw new Bad(400, 'bad_json', 'That is not valid JSON.'); }

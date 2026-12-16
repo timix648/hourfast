@@ -15,6 +15,7 @@ mock.module('../nodes.mjs', { namedExports: {
     if (n === 'D' && m === 'new_invoice') { const i = { status: 'Open', invoice_address: 'hold:' + p.payment_hash, invoice: { amount: p.amount } }; sim.invoices.set(p.payment_hash, i); return i; }
     if (n === 'E' && m === 'send_payment') { const h = p.invoice.slice(5); if (sim.firmFails) { sim.firmPays.set(h, { status: 'Failed' }); return {}; } sim.invoices.get(h).status = 'Received'; sim.firmPays.set(h, { status: 'Inflight' }); return {}; }
     if (n === 'D' && m === 'send_payment') { const h = p.invoice.slice(7); sim.deskPays.set(h, sim.phoneOn ? { status: 'Success', payment_preimage: sim.secrets.get(h) } : { status: 'Inflight' }); return {}; }
+    if (n === 'D' && m === 'settle_invoice' && sim.loseSettle) { sim.loseSettle--; return {}; }
     if (n === 'D' && m === 'settle_invoice') { const i = sim.invoices.get(p.payment_hash); assert.equal('0x' + createHash('sha256').update(Buffer.from(p.payment_preimage.slice(2), 'hex')).digest('hex'), p.payment_hash, 'settled with the right secret'); i.status = 'Paid'; sim.firmPays.get(p.payment_hash).status = 'Success'; return {}; }
     if (n === 'D' && m === 'cancel_invoice') { const i = sim.invoices.get(p.payment_hash); i.status = 'Cancelled'; const f = sim.firmPays.get(p.payment_hash); if (f) f.status = 'Failed'; return {}; }
     if (n === 'D' && m === 'list_channels') return { channels: [] };
@@ -111,6 +112,13 @@ test('a hash already held for a different amount (reused from another shift) is 
   fresh(); const x = setup(); x.accept(); const h = x.s.blocks[0].hash; sim.invoices.set(h, { status: 'Received', invoice_address: 'hold:' + h, invoice: { amount: '0x1' } });
   await x.setAside(); await x.run();
   assert.equal(x.s.state, 'NOT_FUNDED'); assert.equal(sim.calls.filter(c => c === 'D.send_payment').length, 0); assert.equal(sim.invoices.get(h).status, 'Received');
+});
+
+test('a settle lost in a desk crash is sent again, so the firm pay is still collected', async () => {
+  fresh(); sim.loseSettle = 1; const x = setup({ blocks: 1 }); x.accept(); await x.setAside();
+  x.clockIn(); clock(1); await x.run(); x.phoneInvoices(); clock(H); await x.run(5);
+  assert.equal(x.s.blocks[0].state, 'PAID_WORKER', 'the first settle was lost');
+  clock(31000); await x.run(5); assert.equal(x.s.blocks[0].state, 'CLAIMED');
 });
 
 test('rolling lock: only trip pay and block 1 are locked at first; block 2 is locked while block 1 runs', async () => {

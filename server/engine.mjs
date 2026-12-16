@@ -108,8 +108,9 @@ export class Engine {
   async collect(s, b) {
     const i = await invoice('D', b.hash); if (i.status === 'Paid') return this.set(s, b, 'CLAIMED', `Block ${b.i + 1} collected from the firm.`);
     if (i.status !== 'Received') throw Error('cannot collect ' + i.status);
-    if (b.collecting) return; const p = await payment('D', b.hash); b.preimage = p.payment_preimage; // the phone revealed this when it took the pay
-    await rpc('D', 'settle_invoice', { payment_hash: b.hash, payment_preimage: p.payment_preimage }); b.collecting = true;
+    // Settle, then wait. If the hold is still only Received 30 s later (the desk died before the settle stuck), settle again: repeating it is safe.
+    if (b.collectingAt && Date.now() - b.collectingAt < 30000) return; const p = await payment('D', b.hash); b.preimage = p.payment_preimage; // the phone revealed this when it took the pay
+    await rpc('D', 'settle_invoice', { payment_hash: b.hash, payment_preimage: p.payment_preimage }); b.collectingAt = Date.now(); delete b.collecting;
   }
   settleState(s) {
     if (s.state === 'IN_PROGRESS' && items(s).every(b => ['CLAIMED', 'RETURNED', 'REVIEW'].includes(b.state))) { s.state = 'DONE'; this.say(s, 'shift_done', 'Shift finished.'); }
