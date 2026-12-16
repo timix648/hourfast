@@ -5,7 +5,7 @@ import { Copy, Loading, Page, Problem } from '../ui';
 import { clock, day, money } from '../words';
 
 const OUTCOME: Record<string, string> = {
-  DONE: 'Finished and paid', CANCELLED_LATE: 'Cancelled late, trip paid', CANCELLED_EARLY: 'Cancelled in time',
+  DONE: 'Finished and paid', CANCELLED_LATE: 'Cancelled late', CANCELLED_EARLY: 'Cancelled in time',
   NO_SHOW: 'Nobody clocked in', NOT_FUNDED: 'Could not set aside', PROPOSED: 'Waiting for a worker',
   ACCEPTED: 'Accepted', SETTING_ASIDE: 'Setting aside', SET_ASIDE: 'Set aside', IN_PROGRESS: 'Running',
 };
@@ -14,6 +14,30 @@ const paid = (h: Hold) => h.state === 'PAID_WORKER' || h.state === 'CLAIMED';
 const holdsOf = (r: ProofRun) => [...r.blocks, ...(r.trip ? [r.trip] : [])];
 const startOf = (r: ProofRun) => Date.parse(r.events[0]?.at || '') || 0;
 const problemRun = (r: ProofRun) => r.state === 'NOT_FUNDED' || holdsOf(r).some(h => h.state === 'REVIEW');
+
+/** What happened, in words that are true for this run. A late cancel says whether the trip pay really arrived. */
+function outcome(r: ProofRun): string {
+  if (r.state !== 'CANCELLED_LATE') return OUTCOME[r.state] || r.state;
+  const t = r.trip;
+  if (!t || t.state === 'PROPOSED') return 'Cancelled late, before the pay was set aside';
+  if (paid(t)) return 'Cancelled late, trip paid';
+  if (t.state === 'RETURNED') return 'Cancelled late, trip pay not collected';
+  if (t.state === 'REVIEW') return 'Cancelled late, trip pay being checked';
+  return 'Cancelled late, trip pay on its way';
+}
+
+/** One plain summary of where the money went, instead of a chip per block. */
+function moneyLine(r: ProofRun): string {
+  const h = holdsOf(r), sum = (f: (x: Hold) => boolean) => h.filter(f).reduce((a, x) => a + x.payCents, 0);
+  const got = sum(paid), back = sum(x => x.state === 'RETURNED'), moving = sum(x => ['DUE', 'PAYING'].includes(x.state)), check = h.filter(x => x.state === 'REVIEW').length;
+  const parts: string[] = [];
+  if (got) parts.push(`${money(got)} paid to the worker`);
+  if (moving) parts.push(`${money(moving)} on its way`);
+  if (back) parts.push(`${money(back)} back to the firm`);
+  if (check) parts.push(`${check === 1 ? 'one payment' : check + ' payments'} being checked`);
+  if (!parts.length) parts.push(h.every(x => x.state === 'PROPOSED') ? 'Nothing was set aside' : `${money(sum(x => ['SET_ASIDE', 'STARTED'].includes(x.state)))} set aside`);
+  return parts.join(', ');
+}
 
 /** Honest context for runs that look wrong. */
 const NOTES: Record<string, string> = {
@@ -49,13 +73,12 @@ export default function Proof() {
 
   const all = runs.flatMap(holdsOf);
   const review = all.filter(h => h.state === 'REVIEW');
-  const byState = runs.reduce<Record<string, number>>((a, r) => ({ ...a, [r.state]: (a[r.state] || 0) + 1 }), {});
   const shown = [...runs].sort((x, y) => startOf(y) - startOf(x)).filter(r => filter === 'all' || problemRun(r));
 
   return (
     <Page wide title="Proof" mock={mock}>
       <h1 className="title rise">Every run, <span className="it">as it happened.</span></h1>
-      <p className="lede">Each line is a shift run on the test network through our real payment path, including the ones that went wrong. Nothing here is edited.</p>
+      <p className="lede">Every shift tried on this site, with real test payments. The ones that went wrong stay too.</p>
 
       {runs.length === 0 ? <p className="quiet">No runs yet.</p> : (
         <>
@@ -67,14 +90,11 @@ export default function Proof() {
           </dl>
           {sum && (
             <p className="small">
-              {sum.secondsToSetAsideMedian !== null && <>Setting pay aside takes {secs(sum.secondsToSetAsideMedian)} (median). </>}
-              {sum.secondsPayWaitedMedian !== null && <>Once sent, pay reached the phone in {secs(sum.secondsPayWaitedMedian)} (median); the longest wait, with the phone off, was {secs(sum.secondsPayWaitedLongest!)}. </>}
-              {sum.lateCancels.total > 0 && <>Of {sum.lateCancels.total} late cancels, the trip pay reached the worker in {sum.lateCancels.tripPaid}.</>}
+              {sum.secondsToSetAsideMedian !== null && <>Pay is usually set aside in about {secs(sum.secondsToSetAsideMedian)}. </>}
+              {sum.secondsPayWaitedMedian !== null && <>It usually reaches the phone {secs(sum.secondsPayWaitedMedian)} after a block ends. </>}
+              {sum.lateCancels.total > 0 && <>In {sum.lateCancels.tripPaid} of {sum.lateCancels.total} late cancels, the worker got the trip pay.</>}
             </p>
           )}
-          <p className="quiet small">
-            {Object.entries(byState).map(([k, v]) => `${OUTCOME[k] || k}: ${v}`).join(', ')}
-          </p>
 
           <div className="row" role="group" aria-label="Show">
             <button className="btn ghost small" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All runs</button>
@@ -125,12 +145,17 @@ function Run({ r }: { r: ProofRun }) {
     <li className={'run' + (problemRun(r) ? ' bad' : '')}>
       <span className="t">{first ? clock(first) : ''}</span>
       <span className="what">
-        <b>{OUTCOME[r.state] || r.state}</b>{t ? `, ${t}` : ''}. <Link className="quiet small" to={'/firm/s/' + r.shiftId}>{r.shiftId}</Link>
+        <b>{outcome(r)}</b>{t ? `, ${t}` : ''}.
         {note && <span className="explain quiet" style={{ display: 'block' }}>{note}</span>}
       </span>
       <span className="chips">
-        {r.blocks.map(b => <HoldChip key={b.i} h={b} label={'Block ' + (b.i + 1)} />)}
-        {r.trip ? <HoldChip h={r.trip} label="Trip" /> : null}
+        <span>{moneyLine(r)}.</span>
+        <details className="more">
+          <summary>Details</summary>
+          <p className="small" style={{ margin: '6px 0' }}><Link to={'/firm/s/' + r.shiftId}>Open this shift</Link> <span className="quiet">({r.shiftId})</span></p>
+          {r.blocks.map(b => <HoldChip key={b.i} h={b} label={'Block ' + (b.i + 1)} />)}
+          {r.trip ? <HoldChip h={r.trip} label="Trip" /> : null}
+        </details>
       </span>
     </li>
   );
@@ -141,7 +166,7 @@ function Group({ runs }: { runs: ProofRun[] }) {
   const r = runs[0], first = r.events[0]?.at;
   const what = r.state === 'CANCELLED_EARLY' && holdsOf(r).every(h => h.state === 'PROPOSED')
     ? `${runs.length} load-test shifts, cancelled in time, nothing set aside`
-    : `${runs.length} load-test shifts, ${(OUTCOME[r.state] || r.state).toLowerCase()}`;
+    : `${runs.length} load-test shifts, ${outcome(r).toLowerCase()}`;
   if (open) return <>{runs.map(x => <Run key={x.shiftId} r={x} />)}</>;
   return (
     <li className="run group">
@@ -153,10 +178,10 @@ function Group({ runs }: { runs: ProofRun[] }) {
 }
 
 function HoldChip({ h, label }: { h: Hold; label: string }) {
-  const word = paid(h) ? 'paid' : h.state === 'RETURNED' ? 'back' : h.state === 'REVIEW' ? 'checking' : h.state === 'PROPOSED' ? 'never set aside' : h.state.toLowerCase().replace('_', ' ');
+  const word = paid(h) ? 'paid' : h.state === 'RETURNED' ? 'back' : h.state === 'REVIEW' ? 'checking' : h.state === 'PROPOSED' ? 'not set aside' : h.state.toLowerCase().replace('_', ' ');
   return (
     <details className={'chip ' + h.state.toLowerCase()}>
-      <summary>{money(h.payCents)} {word}<span className="sr-only">, {label}</span></summary>
+      <summary>{label}: {money(h.payCents)} {word}</summary>
       {h.hash && <span className="hash"><code>{h.hash}</code> <Copy text={h.hash} label="Copy" /></span>}
     </details>
   );
