@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, saved } from '../api';
 import { Action, Arrow, Copy, Page, useCountUp } from '../ui';
@@ -12,13 +12,20 @@ const FEE_PERCENT = 3;
 /** A new test wallet can receive $30 in total (docs/BUILD.md). */
 const MAX_TEST_CENTS = 3000;
 
+/** How a shift of whole hours is split into paid parts: about every 2 hours, every part the same length. */
+const defaultParts = (hours: number) => Math.max(1, Math.ceil(hours / 2));
+/** Part counts that split the shift into whole minutes, at least 15 each, at most 8 parts. */
+const partChoices = (hours: number) => [1, 2, 3, 4, 5, 6, 7, 8].filter(n => (hours * 60) % n === 0 && (hours * 60) / n >= 15);
+
 export default function PostShift() {
   const navigate = useNavigate();
   // This is a test site, so short demo blocks are on by default: a judge who posts the defaults sees it finish in minutes.
   const soon = new Date(Date.now() + 30 * 60e3); soon.setSeconds(0, 0);
+  // A firm thinks in hours and an hourly rate. We split the shift into paid parts behind the scenes.
+  // "Quick test" plays each hour as one minute, so a judge sees a whole shift paid in a few minutes.
   const [f, setF] = useState({
     firmName: saved.firmName(), title: 'Waiter', place: '', details: '', contact: '', startsAt: localInput(soon),
-    workers: 1, blocks: 3, blockMinutes: 90, pay: '6', trip: '3', cutoffHours: '2', autoLock: true, demo: true, demoSeconds: '60',
+    workers: 1, hours: 3, parts: 0, rate: '6', trip: '3', cutoffHours: '2', autoLock: true, demo: true,
   });
   const [tried, setTried] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -29,32 +36,36 @@ export default function PostShift() {
     const v = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
     setF(o => {
       const n = { ...o, [k]: v } as typeof f;
-      // A demo shift must start within 2 hours, so move the start close when demo is switched on.
-      if (k === 'demo' && v && Date.parse(o.startsAt) - Date.now() > 2 * 3600e3) n.startsAt = localInput(new Date(Date.now() + 30 * 60e3));
-      // Suggest half a block for the trip pay until the firm picks its own: every worker we asked found less too small.
-      if (k === 'pay' && !touchedTrip) n.trip = String(Math.max(1, Math.round(Number(v) / 2)));
+      // Suggest half a part's pay for the trip until the firm picks its own: every worker we asked found less too small.
+      if (k === 'rate' && !touchedTrip) n.trip = String(Math.max(1, Math.round(Number(v) * (o.demo ? 1 : (o.hours / (o.parts || defaultParts(o.hours)))) / 2)));
       return n;
     });
     if (k === 'trip') setTouchedTrip(true);
   };
 
-  const pay = toCents(f.pay), trip = toCents(f.trip), wages = pay * f.blocks;
+  // Quick test: one part per hour, each played as one minute. Real times: about one part every 2 hours.
+  const blocks = f.demo ? f.hours : (f.parts && partChoices(f.hours).includes(f.parts) ? f.parts : defaultParts(f.hours));
+  const blockMinutes = f.demo ? 60 : (f.hours * 60) / blocks;
+  const rate = toCents(f.rate), pay = Math.round(rate * blockMinutes / 60), trip = toCents(f.trip), wages = pay * blocks;
+  const startMs = f.demo ? Date.now() + 30 * 60e3 : Date.parse(f.startsAt);
+  const at = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const paidAt = Array.from({ length: blocks }, (_, i) => at(startMs + (i + 1) * blockMinutes * 60e3));
   // Each problem names its field, and shows only after the first Post or after the person leaves that field.
   const all = useMemo(() => {
     const p: [string, string][] = [];
     if (!f.firmName.trim()) p.push(['firmName', 'Add your firm\'s name.']);
     if (!f.title.trim()) p.push(['title', 'Add a job title.']);
-    if (!(pay >= 100 && pay <= 10000)) p.push(['pay', 'Pay per block must be from $1 to $100.']);
-    if (!(trip >= 100 && trip <= pay)) p.push(['trip', 'Trip pay must be from $1 up to the pay for one block.']);
-    if (!f.startsAt || isNaN(Date.parse(f.startsAt))) p.push(['startsAt', 'Pick a start time.']);
-    else if (Date.parse(f.startsAt) < Date.now() - 60e3) p.push(['startsAt', 'The start time has passed.']);
-    if (f.demo && !(Number(f.demoSeconds) >= 5 && Number(f.demoSeconds) <= 600)) p.push(['demoSeconds', 'Demo blocks must last 5 to 600 seconds.']);
-    if (f.demo && Date.parse(f.startsAt) - Date.now() > 2 * 3600e3) p.push(['startsAt', 'A demo shift must start within 2 hours.']);
-    if (!f.demo && f.blocks * f.blockMinutes > 480) p.push(['blocks', 'A shift is at most 8 hours.']);
+    if (!(rate > 0)) p.push(['rate', 'Add the pay per hour.']);
+    else if (!(pay >= 100 && pay <= 10000)) p.push(['rate', `Each paid part would be ${money(pay)}. Keep it from $1 to $100.`]);
+    if (!(trip >= 100 && trip <= pay)) p.push(['trip', `Trip pay must be from $1 up to ${money(Math.max(100, pay))}, the pay for one part.`]);
+    if (!f.demo) {
+      if (!f.startsAt || isNaN(Date.parse(f.startsAt))) p.push(['startsAt', 'Pick a start time.']);
+      else if (Date.parse(f.startsAt) < Date.now() - 60e3) p.push(['startsAt', 'The start time has passed.']);
+    }
     // A new worker's test wallet can receive $30 in total, so a bigger shift could not be paid on this test site.
-    if (pay >= 100 && trip >= 100 && wages + trip > MAX_TEST_CENTS) p.push(['pay', `On this test site a new worker can receive up to ${money(MAX_TEST_CENTS)} in total. Lower the pay so wages and trip pay add up to ${money(MAX_TEST_CENTS)} or less.`]);
+    if (pay >= 100 && trip >= 100 && wages + trip > MAX_TEST_CENTS) p.push(['rate', `On this test site a worker can receive up to ${money(MAX_TEST_CENTS)} in all. Wages and trip pay come to ${money(wages + trip)}: lower the pay or the hours.`]);
     return p;
-  }, [f, pay, trip, wages]);
+  }, [f, rate, pay, trip, wages]);
   const problems = all.filter(([k]) => tried || touched[k]).map(([, m]) => m);
   const bad = (k: string) => (tried || touched[k]) && all.some(([x]) => x === k);
   /** The message for one field, shown right under it. */
@@ -62,10 +73,18 @@ export default function PostShift() {
     const m = (tried || touched[k]) ? all.filter(([x]) => x === k).map(([, t]) => t) : [];
     return m.length ? <p className="err small" id={'e-' + k} role="alert">{m[0]}</p> : null;
   };
-  const total = useCountUp(lockFor(f.blocks, pay, trip), 400);
+  const total = useCountUp(lockFor(blocks, pay, trip), 120);
+  // On a phone the total and the Post button sit below a long form: a small bar keeps them in reach until the real ones show.
+  const aside = useRef<HTMLElement>(null);
+  const [asideSeen, setAsideSeen] = useState(false);
+  useEffect(() => {
+    const el = aside.current; if (!el || !('IntersectionObserver' in window)) return;
+    const o = new IntersectionObserver(([e]) => setAsideSeen(e.isIntersecting), { threshold: 0.2 });
+    o.observe(el); return () => o.disconnect();
+  }, [posted]);
 
   if (posted) {
-    const text = `${f.title} shift, ${f.blocks} × ${money(pay)}. Pay locked in before you travel: ${posted.url}`;
+    const text = `${f.title} shift, ${money(wages)} for ${f.hours} hour${f.hours === 1 ? '' : 's'}. Pay locked in before you travel: ${posted.url}`;
     return (
       <Page wide title="Share your shift">
         <section className="stack narrow">
@@ -102,50 +121,56 @@ export default function PostShift() {
           <p className="quiet small" style={{ marginTop: -8 }}>Anyone with the shift link can read this. Keep private details for the contact below.</p>
           <label className="field"><span>Your contact for the worker <em>(optional)</em></span><input value={f.contact} onChange={set('contact')} maxLength={120} placeholder="WhatsApp +44 7700 900123, ask for Sam" /></label>
           <p className="quiet small" style={{ marginTop: -8 }}>Only the worker who accepts sees this.</p>
-          <label className="field"><span>Starts</span><input id="f-startsAt" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} /><Err k="startsAt" /></label>
+          <fieldset className="mode">
+            <legend>How should it run?</legend>
+            <label className={f.demo ? 'on' : ''}><input type="radio" name="mode" checked={f.demo} onChange={() => setF(o => ({ ...o, demo: true }))} /><span><b>Quick test</b> Each hour plays as one minute. Up to {money(MAX_TEST_CENTS)}.</span></label>
+            <label className={!f.demo ? 'on' : ''}><input type="radio" name="mode" checked={!f.demo} onChange={() => setF(o => ({ ...o, demo: false }))} /><span><b>Real times</b> Paid at the real times of the shift.</span></label>
+          </fieldset>
+          {!f.demo && <label className="field"><span>Starts</span><input id="f-startsAt" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} /><Err k="startsAt" /></label>}
           <div className="pair">
-            <label className="field"><span>Blocks</span>
-              <select id="f-blocks" value={f.blocks} onChange={e => setF(o => ({ ...o, blocks: Number(e.target.value) }))}>
-                {[1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Minutes each</span>
-              <select value={f.blockMinutes} onChange={e => setF(o => ({ ...o, blockMinutes: Number(e.target.value) }))}>
-                {[30, 60, 90, 120, 150].map(m => <option key={m} value={m}>{m}</option>)}
+            <label className="field"><span>Pay per hour ($)</span><input type="number" inputMode="decimal" min={1} step="0.01" id="f-rate" value={f.rate} onChange={set('rate')} onBlur={blur('rate')} aria-invalid={bad('rate')} /></label>
+            <label className="field"><span>How many hours</span>
+              <select id="f-hours" value={f.hours} onChange={e => setF(o => ({ ...o, hours: Number(e.target.value), parts: 0 }))}>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n} hour{n === 1 ? '' : 's'}</option>)}
               </select>
             </label>
           </div>
-          <p className="quiet small" style={{ marginTop: -8 }}>The shift is split into blocks, up to 8 hours in all (for example 4 blocks of 120 minutes). The worker is paid as each block ends.{!f.demo && pay > 0 && <> That is {money(Math.round(pay * 60 / f.blockMinutes))} an hour.</>}</p>
-          <Err k="blocks" />
-          <label className="check"><input type="checkbox" checked={f.demo} onChange={set('demo')} />
-            <span>Short demo blocks ({f.demoSeconds || 60} seconds) <span className="quiet" style={{ fontWeight: 400 }}>instead of {f.blockMinutes} minutes</span></span>
-          </label>
-          {f.demo && (
-            <label className="field"><span>Seconds per block</span><input type="number" min={5} max={600} value={f.demoSeconds} onChange={set('demoSeconds')} onBlur={blur('demoSeconds')} aria-invalid={bad('demoSeconds')} id="f-demoSeconds" /><Err k="demoSeconds" /></label>
+          <Err k="rate" />
+          <p className="quiet small" style={{ marginTop: -8 }}>
+            {blocks === 1 ? `Paid when it ends, at ${paidAt[0]}.` : `Paid ${blocks} times as it goes: ${paidAt.join(', ')}.`}
+            {f.demo && ' (Each hour is one minute in a quick test.)'}
+          </p>
+          {!f.demo && partChoices(f.hours).length > 1 && (
+            <details className="menu">
+              <summary>Change how often the worker is paid</summary>
+              <label className="field"><span>Paid in</span>
+                <select value={blocks} onChange={e => setF(o => ({ ...o, parts: Number(e.target.value) }))}>
+                  {partChoices(f.hours).map(n => <option key={n} value={n}>{n === 1 ? 'one payment at the end' : `${n} parts of ${(f.hours * 60) / n} minutes`}</option>)}
+                </select>
+              </label>
+            </details>
           )}
-          <div className="pair">
-            <label className="field"><span>Pay per block ($)</span><input type="number" inputMode="decimal" min={1} max={100} step="0.01" id="f-pay" value={f.pay} onChange={set('pay')} onBlur={blur('pay')} aria-invalid={bad('pay')} /></label>
-            <label className="field"><span>Trip pay if you cancel late ($)</span><input type="number" inputMode="decimal" min={1} step="0.01" id="f-trip" value={f.trip} onChange={set('trip')} onBlur={blur('trip')} aria-invalid={bad('trip')} aria-describedby="trip-help" /></label>
-          </div>
-          <p id="trip-help" className="quiet small">From $1 up to one block's pay. We suggest half a block: workers told us less does not cover the trip.</p>
-          <Err k="pay" /><Err k="trip" />
+          <label className="field"><span>Trip pay if you cancel late ($)</span><input type="number" inputMode="decimal" min={1} step="0.01" id="f-trip" value={f.trip} onChange={set('trip')} onBlur={blur('trip')} aria-invalid={bad('trip')} aria-describedby="trip-help" /></label>
+          <p id="trip-help" className="quiet small">Goes to the worker by itself if you cancel late. Up to {money(Math.max(100, pay))}. Workers told us it should at least cover the fare.</p>
+          <Err k="trip" />
           <label className="field"><span>A cancel is late if it comes less than</span>
             <select value={f.cutoffHours} onChange={set('cutoffHours')}>
               {['1', '2', '4', '6'].map(h => <option key={h} value={h}>{h} hour{h === '1' ? '' : 's'} before the start</option>)}
             </select>
           </label>
-          <label className="check"><input type="checkbox" checked={f.autoLock} onChange={e => setF({ ...f, autoLock: e.target.checked })} /> <span>Lock in the pay for me as soon as it is allowed (6 hours before the start), so I cannot forget</span></label>
         </div>
 
-        <aside className="total" aria-live="polite">
+        <aside className="total" aria-live="polite" ref={aside}>
           <p className="quiet">{f.workers > 1 ? `You lock in, for ${f.workers} workers` : 'You lock in'}</p>
           <p className="amount">{money(total * f.workers)}</p>
           <dl className="sum">
-            {f.workers > 1 && <div><dt>Each worker</dt><dd>{money(lockFor(f.blocks, pay, trip))}</dd></div>}
-            <div><dt>Wages, {f.blocks} × {money(pay)}</dt><dd>{money(wages)}</dd></div>
+            {f.workers > 1 && <div><dt>Each worker</dt><dd>{money(lockFor(blocks, pay, trip))}</dd></div>}
+            <div><dt>Wages, {f.hours} hour{f.hours === 1 ? '' : 's'}</dt><dd>{money(wages)}</dd></div>
             <div><dt>Trip pay</dt><dd>{money(trip)}</dd></div>
-            <div><dt>Our fee, {FEE_PERCENT}%</dt><dd>{money(f.blocks * feeFor(pay) + feeFor(trip))}</dd></div>
+            <div><dt>Hourfast fee ({FEE_PERCENT}%, only on what is paid out)</dt><dd>{money(blocks * feeFor(pay) + feeFor(trip))}</dd></div>
           </dl>
+          <label className="check"><input type="checkbox" checked={f.autoLock} onChange={e => setF({ ...f, autoLock: e.target.checked })} /> <span>Lock it in for me</span></label>
+          <p className="quiet small" style={{ marginTop: -6 }}>We lock it in {SET_ASIDE_HOURS} hours before the start, or as soon as someone accepts if that is later, so you cannot forget.</p>
           <p className="quiet small">Nothing is taken now. It comes from your Hourfast payroll account (in real use topped up by bank transfer; here, test money). You lock it in after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
           {tried && problems.length > 0 && <p className="err small">Please fix the {problems.length === 1 ? 'field' : 'fields'} marked in red.</p>}
           <Action kind="go" busyText="Posting" onRun={async () => {
@@ -157,9 +182,9 @@ export default function PostShift() {
             }
             const body = {
               firmName: f.firmName.trim(), title: f.title.trim(), place: f.place.trim(), details: f.details.trim(), contact: f.contact.trim(),
-              startsAt: new Date(f.startsAt).toISOString(), blocks: f.blocks, blockMinutes: f.blockMinutes,
+              startsAt: new Date(startMs).toISOString(), blocks, blockMinutes,
               payPerBlockCents: pay, tripPayCents: trip, cutoffMinutes: Number(f.cutoffHours) * 60, autoLock: f.autoLock,
-              ...(f.demo ? { demoBlockSeconds: Number(f.demoSeconds) } : {}),
+              ...(f.demo ? { demoBlockSeconds: 60 } : {}),
             };
             saved.setFirmName(f.firmName.trim());
             if (f.workers > 1) {
@@ -176,6 +201,12 @@ export default function PostShift() {
           }}>{f.workers > 1 ? `Post and get ${f.workers} links` : 'Post and get the link'}</Action>
         </aside>
       </form>
+      {!asideSeen && (
+        <div className="post-bar" aria-hidden="true">
+          <span><span className="quiet small">You lock in</span> <b>{money(total * f.workers)}</b></span>
+          <button type="button" className="btn go small" tabIndex={-1} onClick={() => aside.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Review and post</button>
+        </div>
+      )}
     </Page>
   );
 }

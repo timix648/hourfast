@@ -337,3 +337,19 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .clock { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 6px; }
 .clock li { color: var(--money); font-weight: 600; font-size: 16px; }
 .more-tries { margin-top: 14px; }
+
+/* Post a shift: quick test or real times. */
+.mode { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 10px; }
+.mode legend { font-weight: 600; font-size: 15px; margin-bottom: 8px; padding: 0; }
+.mode label { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--line); cursor: pointer; font-size: 16px; line-height: 1.35; }
+.mode label.on { border-color: var(--ink); background: var(--sheet); }
+.mode input { width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; accent-color: var(--money); flex: none; }
+.mode b { display: block; font-size: 17px; }
+@media (min-width: 560px) { .mode { grid-template-columns: 1fr 1fr; } }
+/* On phones, keep the total and the way to Post in reach. */
+.post-bar { display: none; }
+@media (max-width: 819px) {
+  .post-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px rgba(22, 21, 19, .08); }
+  .post-bar b { font-size: 22px; letter-spacing: -0.03em; }
+  .post-bar .btn { min-height: 44px; }
+}
