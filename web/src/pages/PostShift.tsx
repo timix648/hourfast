@@ -18,7 +18,7 @@ export default function PostShift() {
   const soon = new Date(Date.now() + 30 * 60e3); soon.setSeconds(0, 0);
   const [f, setF] = useState({
     firmName: saved.firmName(), title: 'Waiter', place: '', startsAt: localInput(soon),
-    workers: 1, blocks: 3, blockMinutes: 90, pay: '6', trip: '3', cutoffHours: '2', demo: true, demoSeconds: '60',
+    workers: 1, blocks: 3, blockMinutes: 90, pay: '6', trip: '3', cutoffHours: '2', autoLock: true, demo: true, demoSeconds: '60',
   });
   const [tried, setTried] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -102,7 +102,7 @@ export default function PostShift() {
           <div className="pair">
             <label className="field"><span>Blocks</span>
               <select id="f-blocks" value={f.blocks} onChange={e => setF(o => ({ ...o, blocks: Number(e.target.value) }))}>
-                <option value={1}>1</option><option value={2}>2</option><option value={3}>3</option>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <label className="field"><span>Minutes each</span>
@@ -111,7 +111,7 @@ export default function PostShift() {
               </select>
             </label>
           </div>
-          <p className="quiet small" style={{ marginTop: -8 }}>The shift is split into blocks. The worker is paid as each block ends.</p>
+          <p className="quiet small" style={{ marginTop: -8 }}>The shift is split into blocks, up to 8 hours in all (for example 4 blocks of 120 minutes). The worker is paid as each block ends.{!f.demo && pay > 0 && <> That is {money(Math.round(pay * 60 / f.blockMinutes))} an hour.</>}</p>
           <Err k="blocks" />
           <label className="check"><input type="checkbox" checked={f.demo} onChange={set('demo')} />
             <span>Short demo blocks ({f.demoSeconds || 60} seconds) <span className="quiet" style={{ fontWeight: 400 }}>instead of {f.blockMinutes} minutes</span></span>
@@ -130,6 +130,7 @@ export default function PostShift() {
               {['1', '2', '4', '6'].map(h => <option key={h} value={h}>{h} hour{h === '1' ? '' : 's'} before the start</option>)}
             </select>
           </label>
+          <label className="check"><input type="checkbox" checked={f.autoLock} onChange={e => setF({ ...f, autoLock: e.target.checked })} /> <span>Set the pay aside for me as soon as it is allowed (6 hours before the start), so I cannot forget</span></label>
         </div>
 
         <aside className="total" aria-live="polite">
@@ -153,7 +154,7 @@ export default function PostShift() {
             const body = {
               firmName: f.firmName.trim(), title: f.title.trim(), place: f.place.trim(),
               startsAt: new Date(f.startsAt).toISOString(), blocks: f.blocks, blockMinutes: f.blockMinutes,
-              payPerBlockCents: pay, tripPayCents: trip, cutoffMinutes: Number(f.cutoffHours) * 60,
+              payPerBlockCents: pay, tripPayCents: trip, cutoffMinutes: Number(f.cutoffHours) * 60, autoLock: f.autoLock,
               ...(f.demo ? { demoBlockSeconds: Number(f.demoSeconds) } : {}),
             };
             saved.setFirmName(f.firmName.trim());

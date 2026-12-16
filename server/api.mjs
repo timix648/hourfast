@@ -14,7 +14,7 @@ for (const r of q.everything.all()) { const x = JSON.parse(r.body); if (x.closed
 class Bad extends Error { constructor(code, error, message) { super(message); this.code = code; this.error = error; } }
 const pub = b => ({ i: b.i, payCents: b.payCents, hash: b.hash, state: b.state, hasInvoice: !!b.workerInvoice });
 const view = s => { const sum = f => s.blocks.filter(f).reduce((a, b) => a + b.payCents, 0);
-  return { id: s.id, firm: s.firm, lockMode: s.lockMode || 'all', title: s.title, place: s.place, startsAt: s.startsAt, blockMinutes: s.blockMinutes, cutoffMinutes: s.cutoffMinutes, payPerBlockCents: s.payPerBlockCents, feeCents: s.feeCents, worker: s.worker, state: s.state, demoBlockSeconds: s.demoBlockSeconds,
+  return { id: s.id, firm: s.firm, lockMode: s.lockMode || 'all', title: s.title, place: s.place, startsAt: s.startsAt, blockMinutes: s.blockMinutes, cutoffMinutes: s.cutoffMinutes, autoLock: !!s.autoLock, lockOpensAt: new Date(Date.parse(s.startsAt) - 6 * 3600000).toISOString(), payPerBlockCents: s.payPerBlockCents, feeCents: s.feeCents, worker: s.worker, state: s.state, demoBlockSeconds: s.demoBlockSeconds,
     openBy: s.firstDueAt ? new Date(s.firstDueAt + 12 * 3600000).toISOString() : null, lockCents: items(s).reduce((a, b) => a + b.payCents + b.feeCents, 0), trip: pub(s.trip), blocks: s.blocks.map(pub), events: s.events, createdAt: s.createdAt,
     payer: s.payer || 'demo', testPhone: !!s.testPhone, payTheseInvoices: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? items(s).filter(b => b.holdInvoice && b.state === 'PROPOSED').map(b => ({ item: b.trip ? 'trip' : 'block ' + (b.i + 1), cents: b.payCents + b.feeCents, invoice: b.holdInvoice, paid: !!b.heldAt })) : [], payBy: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? new Date(s.askedAt + 30 * 60000).toISOString() : null, arrivedAt: s.arrivedAt ? new Date(s.arrivedAt).toISOString() : null, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded,
     totals: { setAsideCents: sum(b => ['SET_ASIDE', 'STARTED', 'DUE', 'PAYING'].includes(b.state)), paidCents: sum(b => ['PAID_WORKER', 'CLAIMED'].includes(b.state)) + (['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0), returnedCents: sum(b => b.state === 'RETURNED') } }; };
@@ -126,12 +126,12 @@ function rosterView(r) { const shifts = rosterShifts(r); if (!shifts.length) thr
 // One shift. A roster calls this once per worker slot with the same firm key.
 function postShift(b, given = {}) {
     const starts = b.startsAt ? Date.parse(b.startsAt) : Date.now(), mins = b.blockMinutes ?? 90, cut = Math.min(360, Math.max(0, Number(b.cutoffMinutes ?? 120) || 0)), demo = b.demoBlockSeconds ?? null, lockMode = b.lockMode === 'rolling' ? 'rolling' : 'all', trip = b.tripPayCents ?? Math.max(100, Math.round(b.payPerBlockCents / 200) * 100);
-    if (!text(b.title, 80) || !int(b.blocks, 1, 3) || !int(b.payPerBlockCents, 100, 10000)) throw new Bad(400, 'bad_input', 'Need a title, 1 to 3 blocks, and pay per block from $1 to $100.');
+    if (!text(b.title, 80) || !int(b.blocks, 1, 8) || !int(b.payPerBlockCents, 100, 10000)) throw new Bad(400, 'bad_input', 'Need a title, 1 to 8 blocks, and pay per block from $1 to $100.');
     if (demo !== null && starts - Date.now() > 2 * 3600000) throw new Bad(400, 'bad_input', 'A demo shift must start within 2 hours.');
     if (!int(trip, 100, b.payPerBlockCents)) throw new Bad(400, 'bad_input', 'Trip pay must be from $1 up to the pay for one block.');
     if (!Number.isFinite(starts) || !int(mins, 15, 480) || mins * b.blocks > 480 || !int(cut, 0, 1440) || (demo !== null && !int(demo, 5, 600))) throw new Bad(400, 'bad_input', 'Check the start time, block length (a shift is at most 8 hours) and cut-off.');
     const key = given.key ?? randomBytes(24).toString('base64url'), fee = Math.ceil(b.payPerBlockCents * 0.03);
-    const s = { id: 'sh_' + randomBytes(4).toString('hex'), firm: { id: 'firm_demo', name: text(b.firmName, 60) || 'Demo Catering' }, title: text(b.title, 80), place: text(b.place, 80), startsAt: new Date(starts).toISOString(), blockMinutes: mins, cutoffMinutes: cut, demoBlockSeconds: demo, blockMs: demo ? demo * 1000 : mins * 60000, lockMode, payPerBlockCents: b.payPerBlockCents, feeCents: fee * b.blocks, worker: null, state: 'PROPOSED', doorCode: String(1000 + randomBytes(2).readUInt16BE() % 9000), doorTries: 0, firmKey: sha(key), blocks: Array.from({ length: b.blocks }, (_, i) => ({ i, payCents: b.payPerBlockCents, feeCents: fee, hash: null, state: 'PROPOSED' })), trip: { i: b.blocks, trip: true, payCents: trip, feeCents: Math.ceil(trip * 0.03), hash: null, state: 'PROPOSED' }, events: [], createdAt: new Date().toISOString() };
+    const s = { id: 'sh_' + randomBytes(4).toString('hex'), firm: { id: 'firm_demo', name: text(b.firmName, 60) || 'Demo Catering' }, title: text(b.title, 80), place: text(b.place, 80), startsAt: new Date(starts).toISOString(), blockMinutes: mins, cutoffMinutes: cut, demoBlockSeconds: demo, blockMs: demo ? demo * 1000 : mins * 60000, lockMode, payPerBlockCents: b.payPerBlockCents, feeCents: fee * b.blocks, worker: null, state: 'PROPOSED', doorCode: String(1000 + randomBytes(2).readUInt16BE() % 9000), doorTries: 0, firmKey: sha(key), blocks: Array.from({ length: b.blocks }, (_, i) => ({ i, payCents: b.payPerBlockCents, feeCents: fee, hash: null, state: 'PROPOSED' })), trip: { i: b.blocks, trip: true, payCents: trip, feeCents: Math.ceil(trip * 0.03), hash: null, state: 'PROPOSED' }, events: [], createdAt: new Date().toISOString(), ...(b.autoLock ? { autoLock: true } : {}) };
     if (given.roster) s.roster = given.roster;
     say(s, 'shift_posted', 'Shift posted.'); return { shift: view(s), doorCode: s.doorCode, firmKey: key, inviteUrl: '/s/' + s.id }; }
 const routes = [
@@ -158,16 +158,22 @@ const routes = [
   ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');
     if (!text(b.workerName, 40) || !Array.isArray(b.hashes) || b.hashes.length !== items(s).length || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name, one different hash per block, and one more for trip pay.');
     const key = randomBytes(24).toString('base64url'); s.worker = { name: text(b.workerName, 40), ...(/^0x[0-9a-f]{40}$/.test(b.workerLock || '') ? { lock: b.workerLock } : {}) }; s.workerKey = sha(key); items(s).forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; say(s, 'shift_accepted', `${s.worker.name} accepted.`); return { shift: view(s), workerKey: key }; }],
-  ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], body, k) => { const s = get(i); who(s, 'firm', k); need(s, 'ACCEPTED');
+  ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], body, k) => { const s = get(i); who(s, 'firm', k); need(s, 'ACCEPTED'); return { shift: view(setAside(s, body.payWith === 'own')) }; }],
+  // The firm can ask us to set the pay aside by itself the moment the 6-hour window opens, so a busy firm cannot forget.
+  ['POST', /^\/api\/shifts\/(\w+)\/auto-lock$/, ([i], b, k) => { const s = get(i); who(s, 'firm', k); if (!['PROPOSED', 'ACCEPTED'].includes(s.state)) throw new Bad(409, 'wrong_state', 'The pay is already set aside or the shift is closed.');
+    s.autoLock = !!b.on; say(s, 'auto_lock', s.autoLock ? 'The pay will be set aside by itself when the 6-hour window opens.' : 'Automatic set-aside turned off.'); return { shift: view(s) }; }],
+];
+function setAside(s, own) {
     // payWith 'own': the firm pays the desk's hold invoices from any Fiber wallet it runs, not from our demo firm node.
-    const own = body.payWith === 'own'; if (own && s.lockMode === 'rolling') throw new Bad(400, 'bad_input', 'Paying from your own wallet needs the whole shift set aside at once.');
+    if (own && s.lockMode === 'rolling') throw new Bad(400, 'bad_input', 'Paying from your own wallet needs the whole shift set aside at once.');
     if (own && !s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'When you pay from your own wallet, set the pay aside within 6 hours of the start.');
     // 6 h: the hold lasts 63 h and the desk pays only while 36 h 21 m remain. The phone can prepare only the running block's
     // payment, so a phone that goes off early needs the full 12 h promise on the last block: 6 + 8 + 12 + 36 h 21 m = 62 h 21 m.
     // At 12 h the real window for the last block was only 6 h 39 m.
     if (!s.demoBlockSeconds && Date.parse(s.startsAt) - Date.now() > 6 * 3600000) throw new Bad(409, 'too_early', 'Set the pay aside within 6 hours of the start.');
     const lockWant = (s.lockMode === 'rolling' ? [s.trip, s.blocks[0]] : items(s)).reduce((a, b) => a + b.payCents + b.feeCents, 0); if (!own && lockedCents() + lockWant > LOCK_CAP) throw new Bad(429, 'busy', 'The demo firm has a lot of pay set aside right now. Please try again in a few minutes.');
-    if (own) s.payer = 'own'; s.state = 'SETTING_ASIDE'; s.askedAt = Date.now(); say(s, 'setting_aside', own ? 'Waiting for the firm to pay the hold invoices from its own wallet.' : 'Setting the pay aside.'); engine.one(s.id); return { shift: view(s) }; }],
+    if (own) s.payer = 'own'; s.state = 'SETTING_ASIDE'; s.askedAt = Date.now(); say(s, 'setting_aside', own ? 'Waiting for the firm to pay the hold invoices from its own wallet.' : 'Setting the pay aside.'); engine.one(s.id); return s; }
+routes.push(
   ['POST', /^\/api\/shifts\/(\w+)\/blocks\/(\d)\/invoice$/, async ([i, n], b, k) => { const s = get(i), x = items(s)[n]; who(s, 'worker', k); if (!x) throw new Bad(404, 'not_found', 'No such block.');
     if (x.workerInvoice === b.invoice) return { shift: view(s) }; if (!['SET_ASIDE', 'STARTED', 'DUE'].includes(x.state)) throw new Bad(409, 'wrong_state', 'This block does not need an invoice now.');
     const { invoice: v } = await rpc('D', 'parse_invoice', { invoice: text(b.invoice, 4000) }).catch(() => { throw new Bad(400, 'bad_invoice', 'That is not a valid invoice.'); }), at = t => v.data.attrs.map(o => o[t]).find(y => y !== undefined);
@@ -204,7 +210,7 @@ const routes = [
     return { shift: view(x), workerKey: got.workerKey, doorCode: x.doorCode }; }],
   ['GET', /^\/api\/demo\/status$/, () => ({ lastBreak: lastBreak ? { what: lastWhat, at: new Date(lastBreak).toISOString() } : null, testPhonesFree: testPhonesFree() })],
   ['GET', /^\/api\/proof$/, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) })],
-];
+);
 const server = http.createServer(async (rq, r) => {
   const u = new URL(rq.url, 'http://x'); r.setHeader('Access-Control-Allow-Origin', process.env.WEB_ORIGIN || '*'); r.setHeader('Access-Control-Allow-Headers', 'content-type,authorization'); r.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   if (rq.method === 'OPTIONS') return r.writeHead(204).end();
@@ -219,5 +225,7 @@ const server = http.createServer(async (rq, r) => {
 });
 server.keepAliveTimeout = 75000; server.headersTimeout = 80000; // longer than the web server in front of us
 server.listen(PORT, '127.0.0.1', () => console.log('Hourfast API on', PORT));
+if (!process.env.NO_ENGINE) setInterval(() => { for (const id of store.active()) { const s = store.get(id); // automatic set-aside once the window opens
+  if (s.autoLock && s.state === 'ACCEPTED' && (s.demoBlockSeconds || Date.parse(s.startsAt) - Date.now() <= 6 * 3600000)) try { setAside(s, false); } catch (e) { if (s.autoErr !== e.message) { s.autoErr = e.message; store.save(s); } } } }, 5000).unref();
 if (!process.env.NO_ENGINE) setInterval(() => engine.tick(), 1000); // NO_ENGINE=1 for a copy of the live database: never two engines on the same nodes
 if (process.env.ACCEPT_WALLETS) { let on = false; setInterval(async () => { if (on) return; on = true; await onboard.accept().catch(e => console.error('accept', e.message)); on = false; }, 1500); }

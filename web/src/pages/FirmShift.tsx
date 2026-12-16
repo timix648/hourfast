@@ -47,6 +47,7 @@ export default function FirmShift() {
               <Action kind="go" disabled={tooEarly} busyText="Setting aside" onRun={async () => setShift((await api.setAside(s.id, key)).shift)}>
                 Set aside {money(lockCents(s))}
               </Action>
+              {tooEarly && key && <label className="check"><input type="checkbox" checked={!!s.autoLock} onChange={async e => setShift((await api.autoLock(s.id, key, e.target.checked)).shift)} /> <span>{s.autoLock ? `We will set it aside by itself at ${when(s.lockOpensAt!)}. Keep enough in the wallet.` : 'Set it aside for me when the window opens'}</span></label>}
               <OwnWalletChoice shift={s} firmKey={key} now={now} onDone={setShift} />
             </div>
           )}

@@ -20,6 +20,7 @@ export interface Shift {
   startsAt: string;
   blockMinutes: number;
   cutoffMinutes: number;
+  autoLock?: boolean; lockOpensAt?: string;
   payPerBlockCents: number;
   feeCents: number;
   lockCents?: number;
@@ -92,7 +93,7 @@ async function call<T>(path: string, body?: unknown, key?: string): Promise<T> {
 export interface NewShift {
   firmName: string; title: string; place: string; startsAt: string;
   blocks: number; blockMinutes: number; payPerBlockCents: number; tripPayCents: number;
-  cutoffMinutes: number; demoBlockSeconds?: number; lockMode?: 'all' | 'rolling';
+  cutoffMinutes: number; autoLock?: boolean; demoBlockSeconds?: number; lockMode?: 'all' | 'rolling';
 }
 
 export const api = {
@@ -102,6 +103,7 @@ export const api = {
     call<{ shift: Shift; workerKey?: string }>(`/shifts/${id}/accept`, { workerName, hashes, ...(workerLock ? { workerLock } : {}) }),
   borrow: (id: string, firmKey?: string) => call<{ shift: Shift; workerKey: string; doorCode: string }>(`/shifts/${id}/test-phone`, {}, firmKey),
   arrived: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/arrived`, {}, key),
+  autoLock: (id: string, key: string, on: boolean) => call<{ shift: Shift }>(`/shifts/${id}/auto-lock`, { on }, key),
   setAside: (id: string, key?: string, payWith?: 'own') => call<{ shift: Shift }>(`/shifts/${id}/set-aside`, payWith ? { payWith } : {}, key),
   clockIn: (id: string, doorCode: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/clock-in`, { doorCode }, key),
   cancel: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/cancel`, {}, key),

@@ -23,7 +23,7 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | | |
 |---|---|
 | Shifts run on the live site (testnet, real Fiber payments) | **128** checked on 16 Dec (the live count at [/proof](https://hourfast.tech/proof) keeps growing), failures included |
-| Payments proven by the worker's own secret | **105** on 16 Dec (79 shift blocks, 26 trip payments), $140.00; [check them yourself](#try-it-about-5-minutes) with `node ops/verify-evidence.mjs` |
+| Payments proven by the worker's own secret | **105** on 16 Dec (79 shift blocks, 26 trip payments), $140.00; [check them yourself](#try-it-2-minutes-with-our-test-phone-5-with-your-own) with `node ops/verify-evidence.mjs` |
 | Scenario tests on testnet | **11 of 11** exact to the cent by the firm's own payment records, plus lost phone, firm paying from its own wallet, and speed runs |
 | Failure test | **20 of 20** random shifts correct while we killed the payment desk 6 times, the backend 5 times and the phone 7 times |
 | Speed (new wallet) | set aside in **1.4 s**, a finished block reaches the worker in **10.5 s**, the desk collects in **1 s** |
@@ -58,9 +58,17 @@ git clone https://github.com/timix648/hourfast.git && cd hourfast
 node ops/verify-evidence.mjs          # Node 20 or newer, no install needed
 ```
 
-![An earlier run of the evidence check: 62 of 62 receipts signed correctly, 72 paid blocks proven by the worker's own secret worth $84.00, and the firm's record on CKB matching.](docs/images/verify-evidence.png)
+It should end like this (our run on 16 December; the counts grow with every test):
 
-*An earlier run. The numbers grow with every test; the latest are in [Results](#results).*
+```text
+receipts signed by our pinned key: 128 of 128
+payments (shift blocks and trip pay) with a secret matching their hash: 105, worth $140.00
+firm record on CKB: 128 shifts, 33 cancelled late, rebuilt from the receipts and matching
+record history on CKB: 41 of 41 versions are a prefix of today's log
+ALL CHECKS PASSED
+```
+
+Any line that does not match prints what differs and the script exits with an error.
 
 ## The problem
 
@@ -124,6 +132,14 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 - **When a cancel is late.** The firm picks a cut-off when it posts the shift: 2 hours before the start by default, anywhere from 0 to 24 hours. A cancel before the cut-off returns everything. A cancel after it sends the trip pay to the worker and returns the rest. A worker who arrives and is not let in also gets the trip pay.
 - **Trip pay.** The firm chooses it, from $1 up to one block's pay. We suggest half a block. Workers in our interviews asked for more, about two hours' pay, so a firm can set it up to a full block.
 - **Who pays us.** The firm pays a 3% fee on the pay it sets aside, charged only on what is actually paid out. The worker pays nothing. On three $24 blocks that is $2.16; if the firm cancels late with $6 trip pay, it is $0.18.
+
+  | On a $72 shift | Who keeps the money until it is paid | Cost to the firm |
+  |---|---|---|
+  | Staffing app | The app | 25% to 40% on top, as a US hirer we interviewed told us: $18 to $29 |
+  | Hourfast | Nobody: a hold only the worker's phone can collect | 3% of what is paid out: $2.16 |
+  | WhatsApp group, no app | The firm, until it decides to pay | Nothing, and nothing for the worker if it cancels |
+
+  A staffing app also finds the workers; we do not. We are for firms that already have their own people.
 - **Who we sell to first.** Staffing agencies and event caterers that book casual workers for one-off shifts. They lose workers who stop accepting their shifts after a wasted trip, and in the UK a new law creates a right to late-cancel pay, with the amount and start date still to be set.
 
 ## How it works
@@ -149,7 +165,7 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 | Check our numbers | `node ops/verify-evidence.mjs` from a fresh clone | 10 seconds |
 | A saved copy of the evidence | [docs/evidence/](docs/evidence/) | |
 | Every test and its result | [docs/PAYMENT-TEST.md](docs/PAYMENT-TEST.md) | |
-| The firm's record on CKB | Transaction in the evidence file, on [the testnet explorer](https://pudge.explorer.nervos.org) | |
+| The firm's record on CKB | [An update on the testnet explorer](https://pudge.explorer.nervos.org/transaction/0x5aa97750a13bc21ad6403abdee7e54acab0783058e07e14a848049813a74d3fa) (16 Dec; each update is a new transaction, the latest is in [/api/evidence](https://hourfast.tech/api/evidence)) | |
 | The payment engine | [server/engine.mjs](server/engine.mjs): the only code that moves money | |
 | The worker's wallet | [wallet/](wallet/): runs in the phone's browser | |
 
@@ -199,7 +215,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 
 | Call | Does |
 |---|---|
-| `POST /api/shifts` | Post a shift: title, blocks (1 to 3), pay per block, trip pay, start time |
+| `POST /api/shifts` | Post a shift: title, blocks (1 to 8, at most 8 hours), pay per block, trip pay, start time |
 | `POST /api/shifts/:id/accept` | The worker accepts with one hash per block, plus one for trip pay |
 | `POST /api/shifts/:id/set-aside` | The firm locks the pay |
 | `POST /api/shifts/:id/clock-in` | The worker types the door code |

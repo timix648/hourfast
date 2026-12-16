@@ -9,7 +9,7 @@ w.onStatus((s, m) => { $('p-status').textContent = s === 'online' ? 'Wallet read
 const enable = (ids, on = true) => ids.forEach(id => $(id).disabled = !on);
 async function refresh() {
   if (!S.id) { enable(['post', 'post-rolling']); return; } const { shift: s } = await api('/shifts/' + S.id); shift = s;
-  for (const e of s.events.slice(seen)) log(e.text, e.at); seen = s.events.length;
+  for (const e of s.events.slice(seen)) { log(e.text, e.at); timeIt(e); } seen = s.events.length;
   $('m-aside').textContent = usd(s.totals.setAsideCents); $('m-paid').textContent = usd(s.totals.paidCents); $('m-back').textContent = usd(s.totals.returnedCents);
   enable(['aside', 'aside-own'], s.state === 'ACCEPTED');
   const own = s.payTheseInvoices || []; $('own').hidden = !own.length; $('own-list').replaceChildren(...own.map(x => { const li = document.createElement('li'), code = document.createElement('code'); li.textContent = `${x.item}: ${usd(x.cents)}`; code.textContent = x.invoice; li.append(code); return li; })); enable(['clock', 'late'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['end'], s.state === 'IN_PROGRESS');
@@ -24,8 +24,14 @@ async function refresh() {
   else if (s.state === 'CANCELLED_EARLY') say('They cancelled in time', 'Nothing is owed.');
   else if (s.state === 'DONE') say(owe ? 'Your pay is on its way' : `Finished. ${usd(s.totals.paidCents)} paid.`, '');
   if (done && !S.receipted && ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW'].includes(s.state)) { S.receipted = true; save(); showReceipt(); }
-  $('p-bal').textContent = usd(await w.balanceCents()); enable(['publish'], done && !!S.receipted);
+  if (S.borrowed) { $('p-bal').textContent = usd(s.totals.paidCents); $('p-bal').parentElement.lastChild.textContent = 'paid into our test phone'; } else $('p-bal').textContent = usd(await w.balanceCents()); enable(['publish'], done && !!S.receipted);
 }
+// The clock: from the moment pay is owed (a block ends, or a late cancel) to the moment it is in the worker's wallet.
+const T = {}; let ticking = null;
+function timeIt(e) { const m = e.kind.match(/^(block|trip)_(due|paid_worker)$/); if (!m) return; const k = m[1] === 'trip' ? 'Trip pay' : 'Block ' + (e.block + 1), at = Date.parse(e.at);
+  if (m[2] === 'due') { T[k] = { from: at }; } else if (T[k] && !T[k].to) T[k].to = at; drawClock(); }
+function drawClock() { const rows = Object.entries(T).map(([k, t]) => t.to ? `${k}: in the worker's wallet <b>${((t.to - t.from) / 1000).toFixed(1)} s</b> after it was owed` : `${k}: owed, paying <b>${((Date.now() - t.from) / 1000).toFixed(1)} s</b>`);
+  $('clock-out').innerHTML = rows.join('<br>'); const live = Object.values(T).some(t => !t.to); if (live && !ticking) ticking = setInterval(drawClock, 100); if (!live && ticking) { clearInterval(ticking); ticking = null; } }
 async function showReceipt() {
   const r = await api(`/shifts/${S.id}/receipt`), key = await api('/receipts/key'); const out = [];
   const pub = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: key.x }, { name: 'Ed25519' }, false, ['verify']);
@@ -40,7 +46,7 @@ async function showReceipt() {
 }
 const post = async lockMode => { enable(['post', 'post-rolling'], false); $('log').innerHTML = ''; seen = 0; $('proof').innerHTML = '';
   const a = await api('/shifts', { firmName: 'Demo Catering', title: 'Waiter', blocks: 2, payPerBlockCents: 200, tripPayCents: 100, demoBlockSeconds: 30, cutoffMinutes: 120, lockMode, startsAt: new Date(Date.now() + 60 * 60000).toISOString() });
-  S = { ...S, id: a.shift.id, f: a.firmKey, door: a.doorCode, receipted: false, w: undefined, borrowed: false }; save(); refresh(); };
+  for (const k in T) delete T[k]; drawClock(); S = { ...S, id: a.shift.id, f: a.firmKey, door: a.doorCode, receipted: false, w: undefined, borrowed: false }; save(); refresh(); };
 $('post').onclick = () => post('all'); $('post-rolling').onclick = () => post('rolling');
 $('borrow').onclick = async () => { enable(['accept', 'borrow'], false);
   try { const x = await api(`/shifts/${S.id}/test-phone`, {}, S.f); S.w = x.workerKey; S.borrowed = true; save(); log('Our test phone accepted. It is a real Fiber wallet run by us; the pay you see lands in its wallet.'); }

@@ -37,11 +37,13 @@
   footer { max-width:1180px; margin:auto; padding:0 24px 40px; color:var(--soft); font-size:.9rem; }
   a { color:var(--green); }
   .sr { position:absolute; left:-9999px; }
+  .clock { font-variant-numeric: tabular-nums; font-size:1.05rem; margin:10px 0; } .clock b { font-size:1.6rem; }
   #own ol { padding-left:20px; } #own code { font-size:.78rem; word-break:break-all; display:block; margin:4px 0 10px; }
 </style>
 <header>
-  <h1>Your pay is set aside before you leave home.</h1>
-  <p>Play both sides on one screen: the firm on the left, the worker's phone on the right. Everything below is real Fiber testnet money with no value. The keys that can move the worker's money are made in this browser and stay here.</p>
+  <h1>Play one shift in about 90 seconds.</h1>
+  <p><b>1.</b> Post a shift. <b>2.</b> Press "Use our test phone". <b>3.</b> Set the pay aside. <b>4.</b> Let the worker in, or cancel late, and watch the clock on the right time the payment.</p>
+  <p>You play the firm on the left; the worker's phone is on the right. Everything below is real Fiber testnet money with no value. The keys that can move the worker's money are made in this browser and stay here.</p>
 </header>
 <div id="banner" role="status" style="display:none;max-width:1180px;margin:0 auto;padding:10px 24px;background:#fff4dc;color:#5c3d00"></div>
 <main>
@@ -83,9 +85,10 @@
       <div class="screen">
         <div class="sub" id="p-status">Opening your wallet</div>
         <div class="big" id="p-big">Getting ready</div>
-        <div class="sub" id="p-sub">The first time takes about two minutes. You can read below while you wait.</div>
+        <div class="sub" id="p-sub">Your own wallet takes about two minutes the first time. You do not need it: our test phone is ready now.</div>
         <div class="money"><div><span id="p-bal">$0.00</span>in your wallet</div></div>
-        <div class="row"><button id="accept" disabled>Accept the shift</button> <button id="borrow" class="quiet" disabled title="One of our real test wallets accepts and works the shift, so you skip the 2-minute wallet start. Its keys are ours, not yours.">Skip the wait: use our test phone</button></div>
+        <div class="row"><button id="borrow" disabled title="One of our real test wallets accepts and works the shift, so you skip the 2-minute wallet start. Its keys are ours, not yours.">Use our test phone</button> <button id="accept" class="quiet" disabled title="Your own wallet, made in this browser. The first start takes about two minutes.">Accept with my own wallet</button></div>
+        <div class="clock" id="clock-out" aria-live="polite"></div>
         <div class="row"><button id="power" class="quiet" disabled>Switch the phone off</button></div>
         <div class="check" id="firmcheck"></div>
         <div class="row"><button id="publish" class="quiet" disabled>Save my work record on CKB</button></div>
