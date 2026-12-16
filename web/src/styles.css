@@ -376,3 +376,17 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .warn p { margin: 0 0 10px; }
 .warn p:last-child, .warn .row { margin-bottom: 0; }
 .recovery-once .row { margin-top: 12px; }
+
+/* Try to break it on a computer: firm controls on the left, the real worker screen in a phone on the right. */
+.break.with-phone { grid-template-columns: minmax(0, 1fr) 360px; gap: 56px; }
+.break.with-phone .side { display: grid; gap: 40px; align-content: start; }
+.break.with-phone .ledger { position: static; max-height: none; overflow: visible; }
+.live-phone { margin: 0; position: sticky; top: 24px; align-self: start; display: grid; justify-items: center; gap: 12px; }
+.live-phone .phone { width: 360px; aspect-ratio: auto; height: min(740px, calc(100vh - 90px)); }
+.live-phone iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--paper); }
+.live-phone figcaption { text-align: center; max-width: 30ch; }
+.totals { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 10px; color: var(--ink-2); font-size: 15px; }
+.totals b { color: var(--ink); font-size: 20px; margin-right: 4px; }
+.clock li.live { color: var(--wait); }
+.clock li.no { color: var(--bad); }
+.receipt-check { margin: 10px 0 14px; }

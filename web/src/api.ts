@@ -66,6 +66,9 @@ export interface RosterView {
 }
 export interface RosterPosted { roster: string; firmKey: string; slots: { shiftId: string; inviteUrl: string; doorCode: string }[] }
 
+/** A shift's signed receipt. Anyone can check it: our Ed25519 signature, and sha256(preimage) = hash for each payment. */
+export interface Receipt { signature: string; items: { kind: string; i?: number; cents: number; state: string; hash: string; preimage?: string }[]; [k: string]: unknown }
+
 export interface ProofRun { shiftId: string; state: ShiftState; blocks: Hold[]; trip?: Hold | null; events: ShiftEvent[] }
 
 export class ApiError extends Error {
@@ -119,6 +122,9 @@ export const api = {
   record: (firmId: string) => call<FirmRecord>(`/firms/${firmId}/record`),
   proof: () => call<{ shifts: ProofRun[]; mock?: boolean }>('/proof'),
   summary: () => call<ProofSummary>('/proof/summary'),
+  receipt: (id: string) => call<Receipt>(`/shifts/${id}/receipt`),
+  receiptKey: () => call<{ alg: string; x: string }>('/receipts/key'),
+  demoStatus: () => call<{ lastBreak: { what: string; at: string } | null; testPhonesFree?: number }>('/demo/status'),
   /** Really stops our payment desk or the backend, for judges. At most once a minute. */
   breakIt: (what: 'desk' | 'backend', shiftId: string, firmKey?: string) => call<{ ok: true; stopped: string; note: string }>('/demo/break', { what, shiftId }, firmKey),
 };
