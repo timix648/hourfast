@@ -18,7 +18,7 @@ export default function PostShift() {
   const soon = new Date(Date.now() + 30 * 60e3); soon.setSeconds(0, 0);
   const [f, setF] = useState({
     firmName: saved.firmName(), title: 'Waiter', place: '', startsAt: localInput(soon),
-    workers: 1, blocks: 3, blockMinutes: 90, pay: '6', trip: '2', cutoffHours: '2', demo: true, demoSeconds: '60',
+    workers: 1, blocks: 3, blockMinutes: 90, pay: '6', trip: '3', cutoffHours: '2', demo: true, demoSeconds: '60',
   });
   const [tried, setTried] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -31,8 +31,8 @@ export default function PostShift() {
       const n = { ...o, [k]: v } as typeof f;
       // A demo shift must start within 2 hours, so move the start close when demo is switched on.
       if (k === 'demo' && v && Date.parse(o.startsAt) - Date.now() > 2 * 3600e3) n.startsAt = localInput(new Date(Date.now() + 30 * 60e3));
-      // Suggest a quarter of a block for the trip pay until the firm picks its own.
-      if (k === 'pay' && !touchedTrip) n.trip = String(Math.max(1, Math.round(Number(v) / 4)));
+      // Suggest half a block for the trip pay until the firm picks its own: every worker we asked found less too small.
+      if (k === 'pay' && !touchedTrip) n.trip = String(Math.max(1, Math.round(Number(v) / 2)));
       return n;
     });
     if (k === 'trip') setTouchedTrip(true);
@@ -123,7 +123,7 @@ export default function PostShift() {
             <label className="field"><span>Pay per block ($)</span><input type="number" inputMode="decimal" min={1} max={100} step="0.01" id="f-pay" value={f.pay} onChange={set('pay')} onBlur={blur('pay')} aria-invalid={bad('pay')} /></label>
             <label className="field"><span>Trip pay if you cancel late ($)</span><input type="number" inputMode="decimal" min={1} step="0.01" id="f-trip" value={f.trip} onChange={set('trip')} onBlur={blur('trip')} aria-invalid={bad('trip')} aria-describedby="trip-help" /></label>
           </div>
-          <p id="trip-help" className="quiet small">From $1 up to one block's pay. We suggest a quarter of a block.</p>
+          <p id="trip-help" className="quiet small">From $1 up to one block's pay. We suggest half a block: workers told us less does not cover the trip.</p>
           <Err k="pay" /><Err k="trip" />
           <label className="field"><span>A cancel is late if it comes less than</span>
             <select value={f.cutoffHours} onChange={set('cutoffHours')}>

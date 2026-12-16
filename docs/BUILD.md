@@ -136,7 +136,7 @@ Seven short talks on Tuesday. da-b0s leads, Samuel helps find people.
 
 - One worker per shift in this version.
 - One to three blocks. Pay per block is $1 to $100.
-- The firm chooses the trip pay: from $1 up to the pay for one block. We suggest a quarter of a block. Both people we interviewed already pay something small for a same-day cancel.
+- The firm chooses the trip pay: from $1 up to the pay for one block. We suggest half a block (raised from a quarter after round 5: every worker found less too small). Both people we interviewed already pay something small for a same-day cancel.
 - The firm pays a 3% fee on top. The worker pays nothing. A $72 shift with $10 trip pay locks $84.46. If the shift goes ahead, the trip pay and its fee go back.
 - A block that has started is paid when it ends.
 - If nobody clocks in before the first block would end, everything goes back to the firm.

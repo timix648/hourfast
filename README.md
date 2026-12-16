@@ -27,7 +27,7 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | Scenario tests on testnet | **11 of 11** exact to the cent by the firm's own payment records, plus lost phone, firm paying from its own wallet, and speed runs |
 | Failure test | **20 of 20** random shifts correct while we killed the payment desk 6 times, the backend 5 times and the phone 7 times |
 | Speed (new wallet) | set aside in **1.4 s**, a finished block reaches the worker in **10.5 s**, the desk collects in **1 s** |
-| Interviews | **8 in 2 countries**: 5 workers, all paid nothing after travelling to a cancelled shift; an events agency agreed in writing to a pilot |
+| Interviews | **12 in 3 countries** (Nigeria, UK, US): 7 workers, every one cancelled late at least once and paid nothing; 5 hirers, 3 of them ready to pilot it (one in writing) |
 | Outside Fiber | paid a public 0.11 node we do not run; our SDK change is offered upstream as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2), passing the SDK's own 67 tests |
 | Automated checks on every push | syntax, unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
 
@@ -122,7 +122,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 ## Late cancels, and who pays
 
 - **When a cancel is late.** The firm picks a cut-off when it posts the shift: 2 hours before the start by default, anywhere from 0 to 24 hours. A cancel before the cut-off returns everything. A cancel after it sends the trip pay to the worker and returns the rest. A worker who arrives and is not let in also gets the trip pay.
-- **Trip pay.** The firm chooses it, from $1 up to one block's pay. We suggest a quarter of a block.
+- **Trip pay.** The firm chooses it, from $1 up to one block's pay. We suggest half a block: in our interviews every worker found less too small to cover the trip.
 - **Who pays us.** The firm pays a 3% fee on the pay it sets aside, charged only on what is actually paid out. The worker pays nothing. On three $24 blocks that is $2.16; if the firm cancels late with $6 trip pay, it is $0.18.
 - **Who we sell to first.** Staffing agencies and event caterers that book casual workers for one-off shifts. They lose workers who stop accepting their shifts after a wasted trip, and in the UK late-cancel pay is becoming law.
 
@@ -162,7 +162,7 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 | Pay reaching a phone that was off, on a real Android phone | Demo blocks last 30 seconds |
 | Killing and restarting our own services | The firm's top-up from a bank is a refill between our nodes |
 | The firm's record cell on CKB | The door code is weak proof that the worker arrived |
-| Interviews: three people who hire, five workers in two countries; one agency agreed to a pilot | Tax, payslips, identity and wage law |
+| Interviews: five people who hire, seven workers in three countries; three hirers ready to pilot | Tax, payslips, identity and wage law |
 
 ## Run it yourself
 
@@ -239,7 +239,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 - If the phone stays off more than 12 hours after a block ends, that payment fails and goes back to the firm. We tested 10 minutes on our server and 151 seconds on a real phone.
 - A lost phone: with the recovery code the worker still collects every block not yet paid (tested on testnet). Money already received in the old phone's channel is not recovered yet: the full wallet backup was 2.2 to 13 MB in our tests, too big to send after each payment.
 - Paying wages in a token is restricted in many places. Real use needs a licensed payroll partner.
-- Eight interviews so far ([docs/INTERVIEWS.md](docs/INTERVIEWS.md)). Hirers: a shop owner said no (cash flow), an event hirer said yes with conditions, and an agency booking 80 to 120 shifts a month agreed in writing to a test-money pilot with about 5 promoters. Workers: five in different jobs (usher, relief driver, student promoter, factory loader, and an independent plumber in the US) had all travelled to work that was cancelled on arrival and been paid nothing, and all five said they would choose a firm that locks pay first. Two countries so far. That is a start, not proof of a market.
+- Twelve interviews so far, in Nigeria, the UK and the US ([docs/INTERVIEWS.md](docs/INTERVIEWS.md)). Workers: seven, in events, bar work, driving, loading, warehouses and plumbing; every one had a shift cancelled late and was paid nothing, and all would choose a firm that sets pay aside first. Hirers: five; a shop owner said no (cash flow), one said yes with conditions, and three said yes to a test-money pilot, one in writing. Two hirers changed from unsure to yes once they heard pay is held only from 6 hours before the start. That is a start, not proof of a market.
 
 ## What we learned about the Fiber tools
 
