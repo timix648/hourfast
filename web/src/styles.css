@@ -311,3 +311,5 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 @keyframes flip { from { opacity: 0; transform: translateY(-40%) rotateX(80deg); } to { opacity: 1; transform: none; } }
 @keyframes landed { 0% { opacity: 0; transform: translate(-50%, 24px) scale(.92); } 12% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; transform: translate(-50%, -6px); } 100% { opacity: 0; transform: translate(-50%, -30px); } }
 @keyframes slide { to { background-position: 34px 0; } }
+
+.team-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }

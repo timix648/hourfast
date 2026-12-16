@@ -56,6 +56,14 @@ export interface FirmRecord {
   cellTxHash?: string | null; mock?: boolean;
 }
 
+/** A team booked with one post: one shift per worker, one firm key for all. */
+export interface RosterView {
+  roster: string; title: string; startsAt: string; slots: number;
+  accepted: number; setAside: number; working: number; done: number; cancelledLate: number; paidCents: number;
+  shifts: { id: string; state: ShiftState; worker: string | null; testPhone: boolean; paidCents: number }[];
+}
+export interface RosterPosted { roster: string; firmKey: string; slots: { shiftId: string; inviteUrl: string; doorCode: string }[] }
+
 export interface ProofRun { shiftId: string; state: ShiftState; blocks: Hold[]; trip?: Hold | null; events: ShiftEvent[] }
 
 export class ApiError extends Error {
@@ -98,6 +106,10 @@ export const api = {
   clockIn: (id: string, doorCode: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/clock-in`, { doorCode }, key),
   cancel: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/cancel`, {}, key),
   endEarly: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/end-early`, {}, key),
+  postRoster: (s: NewShift & { slots: number }) => call<RosterPosted>('/rosters', s),
+  roster: (id: string) => call<RosterView>('/rosters/' + id),
+  rosterAll: (id: string, what: 'set-aside' | 'cancel', key?: string) =>
+    call<RosterView & { done: { shiftId: string; ok: boolean; message?: string }[] }>(`/rosters/${id}/${what}`, {}, key),
   record: (firmId: string) => call<FirmRecord>(`/firms/${firmId}/record`),
   proof: () => call<{ shifts: ProofRun[]; mock?: boolean }>('/proof'),
   summary: () => call<ProofSummary>('/proof/summary'),
@@ -119,7 +131,10 @@ export const saved = {
   setFirmName: (n: string) => localStorage.setItem('hf.firmName', n),
   workerName: () => localStorage.getItem('hf.workerName') || '',
   setWorkerName: (n: string) => localStorage.setItem('hf.workerName', n),
+  roster: (id: string) => read<RosterSaved>('hf.roster.' + id),
+  setRoster: (id: string, v: RosterSaved) => localStorage.setItem('hf.roster.' + id, JSON.stringify(v)),
 };
+interface RosterSaved { firmKey: string; slots: { shiftId: string; inviteUrl: string; doorCode: string }[] }
 
 // Live updates: on every event, fetch the shift again. If the stream drops, fetch every 3 seconds.
 export function watchShift(id: string, onShift: (s: Shift) => void, onError: (e: ApiError) => void): () => void {

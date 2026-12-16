@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, saved } from '../api';
 import { Action, Arrow, Copy, Page, useCountUp } from '../ui';
 import { feeFor, lockFor, money, SET_ASIDE_HOURS } from '../words';
@@ -13,11 +13,12 @@ const FEE_PERCENT = 3;
 const MAX_TEST_CENTS = 3000;
 
 export default function PostShift() {
+  const navigate = useNavigate();
   // This is a test site, so short demo blocks are on by default: a judge who posts the defaults sees it finish in minutes.
   const soon = new Date(Date.now() + 30 * 60e3); soon.setSeconds(0, 0);
   const [f, setF] = useState({
     firmName: saved.firmName(), title: 'Waiter', place: '', startsAt: localInput(soon),
-    blocks: 3, blockMinutes: 90, pay: '6', trip: '2', cutoffHours: '2', demo: true, demoSeconds: '60',
+    workers: 1, blocks: 3, blockMinutes: 90, pay: '6', trip: '2', cutoffHours: '2', demo: true, demoSeconds: '60',
   });
   const [tried, setTried] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -90,6 +91,12 @@ export default function PostShift() {
           <h1 className="title">Post a <span className="it">shift.</span></h1>
           <label className="field"><span>Your firm</span><input id="f-firmName" value={f.firmName} onChange={set('firmName')} onBlur={blur('firmName')} aria-invalid={bad('firmName')} autoComplete="organization" maxLength={60} /><Err k="firmName" /></label>
           <label className="field"><span>Job</span><input id="f-title" value={f.title} onChange={set('title')} onBlur={blur('title')} aria-invalid={bad('title')} maxLength={60} /><Err k="title" /></label>
+          <label className="field"><span>Workers needed</span>
+            <select id="f-workers" value={f.workers} onChange={e => setF(o => ({ ...o, workers: Number(e.target.value) }))}>
+              {Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? '1 worker' : `${n} workers, as a team`}</option>)}
+            </select>
+          </label>
+          {f.workers > 1 && <p className="quiet small" style={{ marginTop: -8 }}>Each worker gets their own link and door code. You set the pay aside, or cancel, for everyone at once.</p>}
           <label className="field"><span>Place <em>(optional)</em></span><input value={f.place} onChange={set('place')} maxLength={80} /></label>
           <label className="field"><span>Starts</span><input id="f-startsAt" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} /><Err k="startsAt" /></label>
           <div className="pair">
@@ -126,9 +133,10 @@ export default function PostShift() {
         </div>
 
         <aside className="total" aria-live="polite">
-          <p className="quiet">You set aside</p>
-          <p className="amount">{money(total)}</p>
+          <p className="quiet">{f.workers > 1 ? `You set aside, for ${f.workers} workers` : 'You set aside'}</p>
+          <p className="amount">{money(total * f.workers)}</p>
           <dl className="sum">
+            {f.workers > 1 && <div><dt>Each worker</dt><dd>{money(lockFor(f.blocks, pay, trip))}</dd></div>}
             <div><dt>Wages, {f.blocks} × {money(pay)}</dt><dd>{money(wages)}</dd></div>
             <div><dt>Trip pay</dt><dd>{money(trip)}</dd></div>
             <div><dt>Our fee, {FEE_PERCENT}%</dt><dd>{money(f.blocks * feeFor(pay) + feeFor(trip))}</dd></div>
@@ -142,16 +150,25 @@ export default function PostShift() {
               el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus({ preventScroll: true });
               return;
             }
-            const r = await api.post({
+            const body = {
               firmName: f.firmName.trim(), title: f.title.trim(), place: f.place.trim(),
               startsAt: new Date(f.startsAt).toISOString(), blocks: f.blocks, blockMinutes: f.blockMinutes,
               payPerBlockCents: pay, tripPayCents: trip, cutoffMinutes: Number(f.cutoffHours) * 60,
               ...(f.demo ? { demoBlockSeconds: Number(f.demoSeconds) } : {}),
-            });
+            };
             saved.setFirmName(f.firmName.trim());
+            if (f.workers > 1) {
+              // A team: one shift per worker, one firm key for all of them.
+              const t = await api.postRoster({ ...body, slots: f.workers });
+              for (const x of t.slots) saved.setFirm(x.shiftId, { firmKey: t.firmKey, doorCode: x.doorCode });
+              saved.setRoster(t.roster, { firmKey: t.firmKey, slots: t.slots });
+              navigate('/firm/t/' + t.roster);
+              return;
+            }
+            const r = await api.post(body);
             saved.setFirm(r.shift.id, { firmKey: r.firmKey, doorCode: r.doorCode });
             setPosted({ id: r.shift.id, url: new URL(r.inviteUrl || '/s/' + r.shift.id, location.origin).href });
-          }}>Post and get the link</Action>
+          }}>{f.workers > 1 ? `Post and get ${f.workers} links` : 'Post and get the link'}</Action>
         </aside>
       </form>
     </Page>

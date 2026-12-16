@@ -11,6 +11,7 @@ import WorkerShift from './pages/WorkerShift';
 import Proof from './pages/Proof';
 import Break from './pages/Break';
 import Restore from './pages/Restore';
+import Team from './pages/Team';
 import { Page } from './ui';
 
 function NotFound() {
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<Home />} />
         <Route path="/firm/new" element={<PostShift />} />
         <Route path="/firm/s/:id" element={<FirmShift />} />
+        <Route path="/firm/t/:id" element={<Team />} />
         <Route path="/s/:id" element={<WorkerShift />} />
         <Route path="/proof" element={<Proof />} />
         <Route path="/break" element={<Break />} />
