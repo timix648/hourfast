@@ -20,8 +20,10 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
             <NavLink to="/proof">Every run</NavLink>
             <NavLink to="/break">Try to break it</NavLink>
             <NavLink to="/firm/new">Post a shift</NavLink>
+            <NavLink to="/my-wallet">My wallet</NavLink>
           </nav>
         )}
+        {!wide && <NavLink className="nav-wallet" to="/my-wallet">My wallet</NavLink>}
         <span className="tags">
           {mock && <span className="tag">Demo data</span>}
           <span className="tag">Test money</span>
@@ -34,6 +36,8 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
           <a href={GITHUB} rel="noreferrer">Code on GitHub</a>
           <a href="/api/evidence">Evidence file</a>
           <Link to="/proof">Every run</Link>
+          <Link to="/my-wallet">My wallet</Link>
+          <Link to="/my-wallet#new-phone">Lost your phone?</Link>
           <span className="note-end">Test money only. Nothing here has value.</span>
         </footer>
       )}

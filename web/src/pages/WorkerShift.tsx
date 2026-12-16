@@ -5,7 +5,7 @@ import { getWallet, HourfastWallet, WalletStatus } from '../wallet';
 import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift } from '../ui';
 import {
   currentBlock, FINAL, holdWord, money, paidCents, partRange, paidAtWords, partTimes, payLine, shiftPayCents, tripCents,
-  workerHeadline, startLine, lateWords,
+  workerHeadline, startLine, lateWords, receivedCents,
 } from '../words';
 
 const WALLET_READY = 'hf.walletReady';
@@ -29,9 +29,6 @@ function blockEnd(s: Shift, i: number): number | null {
 /** A short buzz on phones that have it. Nothing on others. */
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* not allowed */ } };
 
-/** Everything that has reached the worker, trip pay included. */
-const receivedCents = (s: Shift) =>
-  paidCents(s) + (s.trip && ['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0);
 
 export default function WorkerShift() {
   const { id = '' } = useParams();
@@ -128,6 +125,7 @@ export default function WorkerShift() {
 
           {mine && !viewOnly && (
             <div className="keep">
+              <Link className="btn ghost small" to="/my-wallet">My wallet: balance, cash out, all my shifts</Link>
               <LosePhone />
               {shift.state !== 'DONE' && <details className="menu"><summary>Proof of income</summary><IncomeProof /></details>}
             </div>
@@ -283,7 +281,7 @@ function SaveRecovery({ onDone }: { onDone: () => void }) {
   );
 }
 
-function CodeGroups({ code }: { code: string }) {
+export function CodeGroups({ code }: { code: string }) {
   const groups = code.includes('-') || /\s/.test(code) ? code.split(/[\s-]+/).filter(Boolean) : code.match(/.{1,4}/g) ?? [code];
   return <p className="recovery-code" translate="no">{groups.join(' ')}</p>;
 }
@@ -445,7 +443,7 @@ function LosePhone() {
 }
 
 /** A link a landlord or lender can open, and a code that proves the phone is the worker's. */
-function IncomeProof({ open }: { open?: boolean }) {
+export function IncomeProof({ open }: { open?: boolean }) {
   const [link, setLink] = useState<string | null>(null);
   const [word, setWord] = useState('');
   const [proof, setProof] = useState<string | null>(null);
@@ -591,7 +589,7 @@ function OpenInChrome() {
 }
 
 /** The worker's own record of shifts on CKB, saved with the worker's key. Anyone can check it without asking us. */
-function WorkRecord() {
+export function WorkRecord() {
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <details className="menu">

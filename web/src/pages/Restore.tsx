@@ -6,8 +6,6 @@ import { Action, Page } from '../ui';
 
 /** On a new phone: the recovery code brings back the shifts that may still owe pay. */
 export default function Restore() {
-  const [code, setCode] = useState('');
-  const [found, setFound] = useState<{ shiftId: string }[] | null>(null);
   return (
     <Page title="New phone">
       <h1 className="title rise">Collect your pay on a <span className="it">new phone.</span></h1>
@@ -15,6 +13,18 @@ export default function Restore() {
         Your code brings back pay that had not reached your old phone yet, from every shift. Money that already
         arrived in the old phone's wallet does not come back this way, for now.
       </p>
+      <RestoreForm />
+      <p className="small" style={{ marginTop: 24 }}>Your balance and shifts are on <Link to="/my-wallet">My wallet</Link>.</p>
+    </Page>
+  );
+}
+
+/** Type the recovery code, get back the shifts that may still owe pay. */
+export function RestoreForm() {
+  const [code, setCode] = useState('');
+  const [found, setFound] = useState<{ shiftId: string }[] | null>(null);
+  return (
+    <>
       {!found ? (
         <form className="stack" onSubmit={e => e.preventDefault()}>
           <label className="field">
@@ -40,6 +50,6 @@ export default function Restore() {
           </ul>
         </div>
       )}
-    </Page>
+    </>
   );
 }

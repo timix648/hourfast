@@ -77,7 +77,7 @@ export default function Home() {
             <Link className="btn ghost" to="/firm/new">Post a shift</Link>
           </div>
           <HeroProof />
-          <p className="quiet small">Got a shift link? Open it from your message.</p>
+          <p className="quiet small">Got a shift link? Open it from your message. Worked with us before? <Link to="/my-wallet">My wallet</Link> has your pay, and <Link to="/my-wallet#new-phone">a new phone</Link> gets it back.</p>
         </div>
         <DemoPhone />
       </section>

@@ -21,6 +21,9 @@ export const workerName = (s: Shift) => s.worker?.name || 'The worker';
 const PAID: HoldState[] = ['PAID_WORKER', 'CLAIMED'];
 export const isPaid = (h: Hold) => PAID.includes(h.state);
 export const paidCents = (s: Shift) => s.totals?.paidCents ?? s.blocks.filter(isPaid).reduce((a, b) => a + b.payCents, 0);
+/** Everything that reached the worker, trip pay included. The server's total already counts the trip; without it, add it here. */
+export const receivedCents = (s: Shift) => s.totals ? s.totals.paidCents
+  : s.blocks.filter(isPaid).reduce((a, b) => a + b.payCents, 0) + (s.trip && ['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0);
 
 /** The block that is running, or being paid, right now. */
 export const currentBlock = (s: Shift) =>

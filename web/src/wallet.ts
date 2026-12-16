@@ -12,6 +12,10 @@ export interface HourfastWallet {
   balanceCents(): Promise<number>;
   /** Whether the wallet has room to receive this much. New test wallets start with $30 of room. */
   canReceive(cents: number): Promise<{ ok: boolean; roomCents: number }>;
+  /** How much more the wallet can receive. */
+  roomCents(): Promise<number>;
+  /** Test money only: sends it back to Hourfast, standing in for the worker's bank. */
+  cashOut(cents: number): Promise<unknown>;
   /** The worker's own CKB lock, sent on accept so the shift joins the worker's record. */
   workerLock(): Promise<string>;
   /** Show once and ask the worker to write it down. */
@@ -45,6 +49,8 @@ function mockWallet(): HourfastWallet {
     onStatus(cb) { subs.add(cb); cb(status); return () => { subs.delete(cb); }; },
     async balanceCents() { return 0; },
     async canReceive() { return { ok: true, roomCents: 3000 }; },
+    async roomCents() { return 3000; },
+    async cashOut() { return { ok: true }; },
     async workerLock() { return ''; },
     recoveryCode: () => 'MOCK-MOCK-MOCK-MOCK-MOCK-MOCK-MOCK-MOCK',
     async restore() { return []; },

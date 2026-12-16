@@ -399,3 +399,14 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 @keyframes wind-m { from { transform: rotate(-2160deg); } to { transform: rotate(0); } }
 @keyframes wind-h { from { transform: rotate(-180deg); } to { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .logo.wind .m, .logo.wind .h { animation: none; } }
+
+/* My wallet */
+.nav-wallet { margin-left: auto; margin-right: 12px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.balance { margin: 8px 0 20px; }
+.balance .amount { color: var(--money); margin: 0 0 6px; }
+.balance .strong { margin: 0 0 4px; }
+.wallet-actions { display: grid; gap: 8px; margin: 0 0 12px; max-width: 34rem; }
+.wallet-part { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); max-width: 44rem; }
+.my-shifts .hold > span:first-child { line-height: 1.35; }
+.my-shifts .hold .word { font-weight: 600; }
+#new-phone { scroll-margin-top: 24px; }
