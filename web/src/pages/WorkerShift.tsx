@@ -63,6 +63,9 @@ export default function WorkerShift() {
         <p className="eyebrow-line rise">{shift.title} for {shift.firm.name}</p>
         <p className="when-big rise">{startLine(shift)}{shift.place ? <span className="quiet">, {shift.place}</span> : null}</p>
 
+        {shift.details && !takenByOther && <p className="details-text">{shift.details}</p>}
+        {mine?.workerKey && shift.hasContact && <Contact id={shift.id} workerKey={mine.workerKey ?? ''} />}
+
         {takenByOther ? (
           <h1 id="headline" className="hero muted">Someone else has taken this shift.</h1>
         ) : (
@@ -462,4 +465,10 @@ function useWalletFor(shiftId: string, workerKey: string | undefined, active: bo
     pause: () => { pausedRef.current = true; setPaused(true); ref.current?.stop(); },
     refreshBalance: () => { if (!pausedRef.current) ref.current?.balanceCents().then(setBalance, () => {}); },
   };
+}
+
+function Contact({ id, workerKey }: { id: string; workerKey: string }) {
+  const [c, setC] = useState('');
+  useEffect(() => { api.contact(id, workerKey).then(r => setC(r.contact)).catch(() => {}); }, [id, workerKey]);
+  return c ? <p className="quiet">Questions about the job: <b>{c}</b></p> : null;
 }

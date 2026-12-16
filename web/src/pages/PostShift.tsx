@@ -17,7 +17,7 @@ export default function PostShift() {
   // This is a test site, so short demo blocks are on by default: a judge who posts the defaults sees it finish in minutes.
   const soon = new Date(Date.now() + 30 * 60e3); soon.setSeconds(0, 0);
   const [f, setF] = useState({
-    firmName: saved.firmName(), title: 'Waiter', place: '', startsAt: localInput(soon),
+    firmName: saved.firmName(), title: 'Waiter', place: '', details: '', contact: '', startsAt: localInput(soon),
     workers: 1, blocks: 3, blockMinutes: 90, pay: '6', trip: '3', cutoffHours: '2', autoLock: true, demo: true, demoSeconds: '60',
   });
   const [tried, setTried] = useState(false);
@@ -25,7 +25,7 @@ export default function PostShift() {
   const blur = (k: string) => () => setTouched(t => ({ ...t, [k]: true }));
   const [touchedTrip, setTouchedTrip] = useState(false);
   const [posted, setPosted] = useState<{ id: string; url: string } | null>(null);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const v = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
     setF(o => {
       const n = { ...o, [k]: v } as typeof f;
@@ -98,6 +98,10 @@ export default function PostShift() {
           </label>
           {f.workers > 1 && <p className="quiet small" style={{ marginTop: -8 }}>Each worker gets their own link and door code. You set the pay aside, or cancel, for everyone at once.</p>}
           <label className="field"><span>Place <em>(optional)</em></span><input value={f.place} onChange={set('place')} maxLength={80} /></label>
+          <label className="field"><span>What they will be doing <em>(optional)</em></span><textarea rows={3} value={f.details} onChange={set('details')} maxLength={600} placeholder="Serve drinks at a wedding for 120 guests. Black trousers, white shirt." /></label>
+          <p className="quiet small" style={{ marginTop: -8 }}>Anyone with the shift link can read this. Keep private details for the contact below.</p>
+          <label className="field"><span>Your contact for the worker <em>(optional)</em></span><input value={f.contact} onChange={set('contact')} maxLength={120} placeholder="WhatsApp +44 7700 900123, ask for Sam" /></label>
+          <p className="quiet small" style={{ marginTop: -8 }}>Only the worker who accepts sees this.</p>
           <label className="field"><span>Starts</span><input id="f-startsAt" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} /><Err k="startsAt" /></label>
           <div className="pair">
             <label className="field"><span>Blocks</span>
@@ -152,7 +156,7 @@ export default function PostShift() {
               return;
             }
             const body = {
-              firmName: f.firmName.trim(), title: f.title.trim(), place: f.place.trim(),
+              firmName: f.firmName.trim(), title: f.title.trim(), place: f.place.trim(), details: f.details.trim(), contact: f.contact.trim(),
               startsAt: new Date(f.startsAt).toISOString(), blocks: f.blocks, blockMinutes: f.blockMinutes,
               payPerBlockCents: pay, tripPayCents: trip, cutoffMinutes: Number(f.cutoffHours) * 60, autoLock: f.autoLock,
               ...(f.demo ? { demoBlockSeconds: Number(f.demoSeconds) } : {}),

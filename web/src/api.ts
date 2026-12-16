@@ -20,7 +20,7 @@ export interface Shift {
   startsAt: string;
   blockMinutes: number;
   cutoffMinutes: number;
-  autoLock?: boolean; lockOpensAt?: string;
+  autoLock?: boolean; lockOpensAt?: string; details?: string; hasContact?: boolean;
   payPerBlockCents: number;
   feeCents: number;
   lockCents?: number;
@@ -74,7 +74,7 @@ export class ApiError extends Error {
 async function call<T>(path: string, body?: unknown, key?: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch('/api' + path, body === undefined ? undefined : {
+    res = await fetch('/api' + path, body === undefined ? (key ? { headers: { authorization: 'Bearer ' + key } } : undefined) : {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}) },
       body: JSON.stringify(body),
@@ -93,11 +93,12 @@ async function call<T>(path: string, body?: unknown, key?: string): Promise<T> {
 export interface NewShift {
   firmName: string; title: string; place: string; startsAt: string;
   blocks: number; blockMinutes: number; payPerBlockCents: number; tripPayCents: number;
-  cutoffMinutes: number; autoLock?: boolean; demoBlockSeconds?: number; lockMode?: 'all' | 'rolling';
+  cutoffMinutes: number; autoLock?: boolean; details?: string; contact?: string; demoBlockSeconds?: number; lockMode?: 'all' | 'rolling';
 }
 
 export const api = {
   post: (s: NewShift) => call<{ shift: Shift; doorCode: string; inviteUrl: string; firmKey?: string }>('/shifts', s),
+  contact: (id: string, key: string) => call<{ contact: string }>(`/shifts/${id}/contact`, undefined, key),
   get: (id: string) => call<{ shift: Shift }>('/shifts/' + id),
   accept: (id: string, workerName: string, hashes: string[], workerLock?: string) =>
     call<{ shift: Shift; workerKey?: string }>(`/shifts/${id}/accept`, { workerName, hashes, ...(workerLock ? { workerLock } : {}) }),

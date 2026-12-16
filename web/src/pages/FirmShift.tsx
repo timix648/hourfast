@@ -80,6 +80,7 @@ export default function FirmShift() {
             <div><dt>Sets aside</dt><dd>{money(lockCents(s))}, including our 3% fee</dd></div>
             {s.payer === 'own' && <div><dt>Paid from</dt><dd>Your own Fiber wallet</dd></div>}
             {s.place && <div><dt>Place</dt><dd>{s.place}</dd></div>}
+            {s.details && <div><dt>The work</dt><dd>{s.details}</dd></div>}
           </dl>
           <Timeline shift={s} />
           <FirmRecordLine firmId={s.firm.id} />

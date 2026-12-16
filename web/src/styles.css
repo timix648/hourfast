@@ -312,3 +312,5 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 @keyframes slide { to { background-position: 34px 0; } }
 
 .team-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+
+.details-text { white-space: pre-line; margin: 6px 0 14px; }
