@@ -1,3 +1,4 @@
+import { Logo } from './Logo';
 import { serverNow } from './clock';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
@@ -13,7 +14,7 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
     <div className={wide ? 'page wide' : 'page'}>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <Link to="/" className="mark">Hourfast</Link>
+        <Link to="/" className="mark"><Logo size={28} wind />Hourfast</Link>
         {wide && (
           <nav className="nav" aria-label="Main">
             <NavLink to="/proof">Every run</NavLink>
@@ -29,7 +30,7 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
       <main id="main" tabIndex={-1}>{children}</main>
       {wide && (
         <footer className="foot">
-          <span className="mark">Hourfast</span>
+          <span className="mark"><Logo size={18} />Hourfast</span>
           <a href={GITHUB} rel="noreferrer">Code on GitHub</a>
           <a href="/api/evidence">Evidence file</a>
           <Link to="/proof">Every run</Link>

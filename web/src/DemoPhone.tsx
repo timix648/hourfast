@@ -1,3 +1,4 @@
+import { Logo } from './Logo';
 import { useEffect, useRef, useState } from 'react';
 import { prefersStill, useCountUp } from './ui';
 import { money } from './words';
@@ -39,7 +40,7 @@ export default function DemoPhone() {
     <div className="shot" ref={box}>
       <div className="phone" role="img" aria-label="A worker's phone in Hourfast. Don't travel yet, then Safe to travel: $72 is locked in, and $10 is theirs for the trip if the firm cancels late. Then the first part is paid: $24 of $72.">
         <div className="phone-screen worker" aria-hidden="true">
-          <p className="ph-top"><span className="mark">Hourfast</span><span className="tag">Test money</span></p>
+          <p className="ph-top"><span className="mark"><Logo size={20} />Hourfast</span><span className="tag">Test money</span></p>
           <p className="eyebrow-line">Waiter for Riverside Catering</p>
           <p className="when-big">{phase === 'work' || phase === 'paid' ? 'Started Thu, 6:00 PM' : 'Thu, 6:00 PM'}</p>
           <div className={'hero-wrap ' + tone + (phase === 'safe' ? ' arrived' : '')}>
