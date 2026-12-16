@@ -36,7 +36,9 @@ export function createWallet({ api = '', passkey = false } = {}) {
     lspRef = lsp; tenant = t.tenantId; client = lsp.createClient(t.tenantId); client.on(FiberLspEvent.Error, e => console.warn('wallet', e.code || '', e.message));
     // A busy LSP can time out its credential check and answer "rejected". The SDK then pauses this wallet and marks the
     // credential for renewal. Restart the client after a short wait: setup() renews it with the same keys, and pay carries on.
-    client.on(FiberLspEvent.ConnectionChanged, e => { if (e.state === 'paused') heal(); });
+    // If the line drops (no internet), the SDK retries on its own: tell the screen, and say online again once it is back.
+    let dropped = false;
+    client.on(FiberLspEvent.ConnectionChanged, e => { if (e.state === 'paused') heal(); else if (e.state === 'disconnected' && !healing) { dropped = true; say('starting', 'Reconnecting'); } else if (e.state === 'connected' && dropped) { dropped = false; if (!healing) say('online'); } });
   }
   async function open() {
     const cc = new ccc.ClientPublicTestnet({ url: CKB }), priv = '0x' + keep('ckb'), me = new ccc.SignerCkbPrivateKey(cc, priv), a = await me.getRecommendedAddressObj(), lock = { code_hash: a.script.codeHash, hash_type: a.script.hashType, args: a.script.args };
