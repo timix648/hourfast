@@ -347,9 +347,9 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   } else if (s.state === 'IN_PROGRESS') {
     const b = currentBlock(s);
     if (b?.state === 'STARTED') { line = b.hasInvoice ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.'; waiting = !b.hasInvoice; }
-    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Pay for ${partRange(s, b.i)} is on its way. Keep this open to receive it.`; waiting = true; }
+    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Pay for ${partRange(s, b.i)} is on its way. It lands while this page is open; if you close it, your pay waits and lands the next time you open this link.`; waiting = true; }
   } else if (s.state === 'CANCELLED_LATE' && s.trip && !['PAID_WORKER', 'CLAIMED', 'RETURNED'].includes(s.trip.state)) {
-    line = 'Your trip pay is on its way. Keep this open to receive it.'; waiting = true;
+    line = 'Your trip pay is on its way. It lands while this page is open; if you close it, your pay waits for you.'; waiting = true;
   }
   const owed = [...s.blocks, ...(s.trip ? [s.trip] : [])].some(h => ['STARTED', 'DUE', 'PAYING', 'REVIEW'].includes(h.state));
   // If the pay has been "getting ready" for over 3 minutes, say so plainly instead of leaving the worker guessing.
