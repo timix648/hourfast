@@ -88,7 +88,7 @@ export default function Team() {
           <li key={s.id} className="run">
             <span className="t">Worker {i + 1}</span>
             <span className="what">
-              <b>{s.worker || 'Nobody yet'}</b>{s.testPhone ? ' (our test phone)' : ''}. {STATE[s.state]}{s.paidCents ? `, ${money(s.paidCents)} paid` : ''}.
+              <b>{s.worker || 'Nobody yet'}</b>{s.testPhone ? ' (our test phone)' : ''}. {!s.worker && s.state.startsWith('CANCELLED') ? 'Cancelled' : STATE[s.state]}{s.paidCents ? `, ${money(s.paidCents)} paid` : ''}.
             </span>
             <span className="chips team-acts">
               {mine && s.state === 'PROPOSED' && <Copy text={link(s.id)} label="Copy link" />}
