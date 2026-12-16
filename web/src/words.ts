@@ -67,7 +67,8 @@ export function workerHeadline(s: Shift): string {
     case 'SET_ASIDE': return tripCents(s) ? `${pay} is locked in for you. If they cancel ${lateWords(s)}, ${trip} is yours for the trip.` : `${pay} is locked in for you.`;
     case 'IN_PROGRESS': {
       const b = currentBlock(s);
-      return b ? `Working ${partRange(s, b.i)}. ${money(paidCents(s))} paid so far.` : `${money(paidCents(s))} paid so far.`;
+      if (b?.state === 'STARTED') return `Working ${partRange(s, b.i)}. ${money(paidCents(s))} paid so far.`;
+      return `Your work time is over. ${money(paidCents(s))} paid so far, the rest is on its way.`;
     }
     case 'CANCELLED_LATE':
       if (s.lateUnfunded) return 'They cancelled before your pay was locked in. Nothing was locked in, so nothing is owed. It goes on their record.';
@@ -92,7 +93,8 @@ export function firmHeadline(s: Shift): string {
     case 'SET_ASIDE': return s.arrivedAt ? `${who} is at the door. Show the door code.` : 'Pay locked in.';
     case 'IN_PROGRESS': {
       const b = currentBlock(s);
-      return b ? `${who} is working, ${partRange(s, b.i)}.` : `${who} is working.`;
+      if (b?.state === 'STARTED') return `${who} is working, ${partRange(s, b.i)}.`;
+      return `The work time is over. Paying ${who}: ${money(paidCents(s))} of ${money(shiftPayCents(s))} paid so far.`;
     }
     case 'CANCELLED_LATE':
       if (s.lateUnfunded) return 'Cancelled late, before the pay was locked in. Nothing was locked in, but it counts on your record.';

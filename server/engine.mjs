@@ -33,8 +33,8 @@ export class Engine {
         this.say(s, 'not_covered', `The firm did not lock in block ${b.i + 1} in time, so the shift ended after block ${b.i}. The worker can leave and is paid for every block worked.`); }
       if (b.state === 'STARTED' && now >= start + len) this.set(s, b, 'DUE', `Block ${b.i + 1} finished.`);
     }
-    // Pay the worker never asked for (no invoice from their phone) goes back once the promised window has passed: 12 hours, or 10 minutes on demo shifts.
-    for (const b of items(s)) if (b.state === 'DUE' && !b.workerInvoice && (b.dueAt ?? s.firstDueAt) && now - (b.dueAt ?? s.firstDueAt) > (s.demoBlockSeconds ? 600000 : 12 * 3600000)) { b.lapsed = true; this.set(s, b, 'SET_ASIDE', b.trip ? 'Trip pay was not collected in time.' : `Block ${b.i + 1} pay was not collected in time.`); }
+    // Pay the worker never asked for (no invoice from their phone) goes back once the promised window has passed: 12 hours, or 30 minutes on demo shifts.
+    for (const b of items(s)) if (b.state === 'DUE' && !b.workerInvoice && (b.dueAt ?? s.firstDueAt) && now - (b.dueAt ?? s.firstDueAt) > (s.demoBlockSeconds ? 1800000 : 12 * 3600000)) { b.lapsed = true; this.set(s, b, 'SET_ASIDE', b.trip ? 'Trip pay was not collected in time.' : `Block ${b.i + 1} pay was not collected in time.`); }
     if (s.state === 'CANCELLED_LATE' && s.trip.state === 'SET_ASIDE' && !s.trip.lapsed) this.set(s, s.trip, 'DUE', 'Trip pay is owed.');
   }
   goesBack(s, b) { if (b.lapsed) return b.state === 'SET_ASIDE';
@@ -72,7 +72,7 @@ export class Engine {
       if (s?.payer === 'own') { // the outside wallet chose the hold's time limit: refuse it if it would end before we could still pay safely
         if (!b.holdExpiresAt) return 'pending';
         const end = Date.parse(s.startsAt) + (b.trip ? 0 : (b.i + 1) * s.blockMs);
-        if (b.holdExpiresAt < end + (s.demoBlockSeconds ? 600000 : 12 * H) + MIN_LEFT) { /* must cover the worker's 12 h window too */ await rpc('D', 'cancel_invoice', { payment_hash: b.hash }); s.why = 'Your wallet gave the payment too short a time limit, so it was sent back.'; return 'failed'; }
+        if (b.holdExpiresAt < end + (s.demoBlockSeconds ? 1800000 : 12 * H) + MIN_LEFT) { /* must cover the worker's 12 h window too */ await rpc('D', 'cancel_invoice', { payment_hash: b.hash }); s.why = 'Your wallet gave the payment too short a time limit, so it was sent back.'; return 'failed'; }
       }
       return 'held';
     }
