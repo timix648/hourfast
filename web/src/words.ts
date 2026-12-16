@@ -14,7 +14,7 @@ export const feeFor = (cents: number) => Math.ceil(cents * 0.03);
 export const lockFor = (blocks: number, payPerBlock: number, trip: number) => blocks * (payPerBlock + feeFor(payPerBlock)) + trip + feeFor(trip);
 export const lockCents = (s: Shift) => s.lockCents ?? lockFor(s.blocks.length, s.payPerBlockCents, tripCents(s));
 /** How long before the start the pay can be set aside. Demo shifts can be set aside at any time. */
-export const SET_ASIDE_HOURS = 18;
+export const SET_ASIDE_HOURS = 6;
 export const workerName = (s: Shift) => s.worker?.name || 'The worker';
 
 const PAID: HoldState[] = ['PAID_WORKER', 'CLAIMED'];
