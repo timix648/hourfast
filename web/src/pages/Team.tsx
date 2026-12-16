@@ -42,7 +42,7 @@ export default function Team() {
     waiting.length === t.slots ? 'Next: share the links. Each person takes one.' :
     toSetAside ? `Next: lock in the pay for the ${toSetAside === 1 ? 'worker who has' : toSetAside + ' workers who have'} accepted.` :
     waiting.length ? `Waiting for ${waiting.length} more ${waiting.length === 1 ? 'worker' : 'workers'} to accept.` :
-    t.working ? 'Nothing to do. Each worker is paid as each block ends.' : null;
+    t.working ? 'Nothing to do. Each worker is paid as the shift goes.' : null;
 
   const runAll = (what: 'set-aside' | 'cancel') => async () => {
     const r = await api.rosterAll(id, what, mine?.firmKey);

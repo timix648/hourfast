@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, FirmRecord, saved, Shift } from '../api';
 import { Action, Copy, Loading, Page, Problem, QR, useNow, useShift } from '../ui';
-import { blockLength, clock, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName, startLine } from '../words';
+import { partRange, payLine, clock, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName, startLine } from '../words';
 
 export default function FirmShift() {
   const { id = '' } = useParams();
@@ -80,7 +80,7 @@ export default function FirmShift() {
         <aside className="firm-side">
           <dl className="facts">
             <div><dt>Worker</dt><dd>{s.worker?.name || 'Nobody yet'}</dd></div>
-            <div><dt>Blocks</dt><dd>{s.blocks.length} × {money(s.payPerBlockCents)}, {blockLength(s)}. Each is paid as it ends.</dd></div>
+            <div><dt>Pay</dt><dd>{payLine(s)}</dd></div>
             <div><dt>Trip pay</dt><dd>{money(tripCents(s))} if you cancel less than {s.cutoffMinutes / 60} hour{s.cutoffMinutes === 60 ? '' : 's'} before</dd></div>
             <div><dt>Locks in</dt><dd>{money(lockCents(s))}, including our 3% fee</dd></div>
             <div><dt>Paid from</dt><dd>{s.payer === 'own' ? 'Your own Fiber wallet' : 'Your Hourfast payroll account (test money)'}</dd></div>
@@ -101,7 +101,7 @@ function Blocks({ shift: s }: { shift: Shift }) {
     <ul className="holds">
       {s.blocks.map(b => (
         <li key={b.i} className={'hold ' + b.state.toLowerCase()}>
-          <span>Block {b.i + 1}</span><span>{money(b.payCents)}</span><span className="word">{firmHoldWord(b)}</span>
+          <span>{partRange(s, b.i)}</span><span>{money(b.payCents)}</span><span className="word">{firmHoldWord(b)}</span>
         </li>
       ))}
       {s.trip && (
@@ -138,7 +138,7 @@ function EndEarly({ shift: s, firmKey, onDone }: { shift: Shift; firmKey?: strin
   if (!asking) return <button className="btn ghost" onClick={() => setAsking(true)}>End the shift early</button>;
   return (
     <div className="confirm" role="group" aria-labelledby="end-q">
-      <p id="end-q" className="strong">The block that is running is paid in full. Later blocks come back to you.</p>
+      <p id="end-q" className="strong">The part that is running is paid in full. The rest comes back to you.</p>
       <div className="row">
         <Action kind="danger" busyText="Ending" onRun={async () => onDone((await api.endEarly(s.id, firmKey)).shift)}>Yes, end now</Action>
         <button className="btn ghost" onClick={() => setAsking(false)}>Keep going</button>
@@ -252,7 +252,7 @@ function NextStep({ shift: s }: { shift: Shift }) {
     ACCEPTED: `Next: lock in the pay so ${who} can travel.`,
     SETTING_ASIDE: 'This takes a few seconds.',
     SET_ASIDE: `Next: when ${who} arrives, show them the door code.`,
-    IN_PROGRESS: `Nothing to do. ${who} is paid as each block ends.`,
+    IN_PROGRESS: `Nothing to do. ${who} is paid as the shift goes.`,
     DONE: 'Your receipt is below.',
   };
   const t = line[s.state];
