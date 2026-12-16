@@ -231,7 +231,7 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 
 - **Hosted LSP made this possible.** Keys on the phone, and pay that waits while the phone is off, are the product.
 - **The same-hash desk pattern** from the LSP's own tests (`lsp/tests/same_hash.rs`, in CKB) worked in SUSD on testnet.
-- **We changed one line in fiber-lsp-sdk 0.1.1** so an invoice can use a secret the app already made. The signer's checks are untouched. See `server/patch-sdk.mjs`.
+- **We changed one line in fiber-lsp-sdk 0.1.1** so an invoice can use a secret the app already made. The signer's checks are untouched. See `server/patch-sdk.mjs`. We sent it upstream with a test as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2): the SDK's own suite passes with it (67 tests, 0 failures).
 - **The SDK allows one open payment or invoice per wallet**, has no cancel method (we call the tenant RPC directly), and has no watchtower support yet.
 
 ## Roadmap

@@ -8,6 +8,8 @@ Hi, we built Hourfast on Hosted LSP (v0.11.0-rc2) with fiber-lsp-sdk 0.1.1: casu
 
 ## 1. Let createInvoice take a secret the app made (the change we needed)
 
+**Sent 16 December 2026 as https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2** (from timix648, with a test; the SDK's suite passes: 67 tests, 0 failures). The rest of this note is still a draft.
+
 Our worker's phone makes the secret for each block of pay and shares only its hash, so a desk can lock the firm's money on that hash before the invoice exists. createInvoice always makes its own random secret, so we added an optional `preimage`. The signer's checks are untouched: it still refuses money on a hash whose secret it does not hold.
 
 ```diff
