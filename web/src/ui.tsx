@@ -103,7 +103,7 @@ export function Action({ onRun, children, kind = 'main', disabled, busyText }:
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const live = useRef(true);
-  useEffect(() => () => { live.current = false; }, []);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   return (
     <div className="action">
       <button className={'btn ' + kind} disabled={disabled || busy} aria-busy={busy}
