@@ -237,3 +237,8 @@ A 3-worker roster on the live site: two slots taken by our test phones, the thir
 ## Not tested yet
 - The 12-hour window. Ten minutes is the longest we have waited.
 - Many workers at once, and the time rule close to its limit.
+
+## Long shifts and automatic set-aside (16 December)
+
+- **Eight blocks.** A shift can now have up to 8 blocks, at most 8 hours in all (for example 4 blocks of 120 minutes), so a normal working day fits. Live test sh_71acabfc: 8 blocks of $1 with our test phone, all 8 paid and collected, $8.00, shift DONE.
+- **Automatic set-aside.** A firm can tick "set the pay aside for me" when it posts, or later. The server sets it aside by itself as soon as the 6-hour window opens, so a busy firm cannot forget, and the worker's screen says when it will happen. Live test sh_540fe56a: posted with the option on, accepted by our test phone, set aside with no firm action.
