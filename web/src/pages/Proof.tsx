@@ -6,7 +6,7 @@ import { clock, day, money } from '../words';
 
 const OUTCOME: Record<string, string> = {
   DONE: 'Finished and paid', CANCELLED_LATE: 'Cancelled late', CANCELLED_EARLY: 'Cancelled in time',
-  NO_SHOW: 'Nobody clocked in', DISPUTED: 'Arrival disputed', NOT_FUNDED: 'Could not lock in', PROPOSED: 'Waiting for a worker',
+  NO_SHOW: 'Nobody started it', DISPUTED: 'Arrival disputed', NOT_FUNDED: 'Could not lock in', PROPOSED: 'Waiting for a worker',
   ACCEPTED: 'Accepted', SETTING_ASIDE: 'Locking in', SET_ASIDE: 'Locked in', IN_PROGRESS: 'Running',
 };
 const secs = (n: number) => n < 90 ? `${Math.round(n * 10) / 10} s` : n < 5400 ? `${Math.round(n / 60)} min` : `${Math.round(n / 360) / 10} h`;
@@ -44,11 +44,23 @@ const NOTES: Record<string, string> = {
   sh_198bb733: 'Our first long test, before a wallet fix that morning. The firm got the $1.03 back; the test phone did not get its $1.',
 };
 
-type Item = { kind: 'run'; r: ProofRun } | { kind: 'group'; runs: ProofRun[] };
+type Item = { kind: 'run'; r: ProofRun } | { kind: 'group'; runs: ProofRun[] } | { kind: 'left'; runs: ProofRun[] };
+
+type Filter = 'all' | 'paid' | 'late' | 'problems';
+const FILTERS: { f: Filter; label: string; test: (r: ProofRun) => boolean }[] = [
+  { f: 'all', label: 'All', test: () => true },
+  { f: 'paid', label: 'Worked and paid', test: r => r.state === 'DONE' },
+  { f: 'late', label: 'Cancelled late', test: r => r.state === 'CANCELLED_LATE' },
+  { f: 'problems', label: 'Problems', test: problemRun },
+];
 
 /** Runs that started in the same minute with the same result (a load test) fold into one line. */
-function fold(runs: ProofRun[]): Item[] {
+function fold(all: ProofRun[]): Item[] {
   const out: Item[] = [];
+  // Tests that were posted and never started are noise, not no-shows: one line per day says how many and where the money went.
+  const left = all.filter(r => r.state === 'NO_SHOW');
+  const runs = all.filter(r => r.state !== 'NO_SHOW');
+  if (left.length) out.push({ kind: 'left', runs: left });
   for (let i = 0; i < runs.length;) {
     const r = runs[i], min = Math.floor(startOf(r) / 60000);
     let j = i + 1;
@@ -63,7 +75,7 @@ export default function Proof() {
   const [runs, setRuns] = useState<ProofRun[] | null>(null);
   const [mock, setMock] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const [filter, setFilter] = useState<'all' | 'problems'>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [sum, setSum] = useState<ProofSummary | null>(null);
   useEffect(() => { api.summary().then(setSum, () => {}); }, []);
   const load = () => { setError(null); api.proof().then(r => { setRuns(r.shifts); setMock(!!r.mock); }, setError); };
@@ -73,35 +85,39 @@ export default function Proof() {
 
   const all = runs.flatMap(holdsOf);
   const review = all.filter(h => h.state === 'REVIEW');
-  const shown = [...runs].sort((x, y) => startOf(y) - startOf(x)).filter(r => filter === 'all' || problemRun(r));
+  const paidOut = all.filter(paid).reduce((a, h) => a + h.payCents, 0);
+  const back = all.filter(h => h.state === 'RETURNED').reduce((a, h) => a + h.payCents, 0);
+  const test = FILTERS.find(x => x.f === filter)!.test;
+  const shown = [...runs].sort((x, y) => startOf(y) - startOf(x)).filter(test);
+  const lc = sum?.lateCancels, locked = lc ? lc.total - lc.beforePayWasSetAside : 0;
 
   return (
     <Page wide title="Proof" mock={mock}>
       <h1 className="title rise">Every run, <span className="it">as it happened.</span></h1>
-      <p className="lede">Every shift tried on this site, with real test payments. The ones that went wrong stay too.</p>
+      <p className="lede">Every shift tried on this site, with real payments on the Fiber test network. The ones that went wrong stay too.</p>
 
       {runs.length === 0 ? <p className="quiet">No runs yet.</p> : (
         <>
-          <dl className="tally">
-            <div><dt>Runs</dt><dd>{runs.length}</dd></div>
-            <div><dt>Paid to workers</dt><dd>{money(all.filter(paid).reduce((a, h) => a + h.payCents, 0))}</dd></div>
-            <div><dt>Came back to firms</dt><dd>{money(all.filter(h => h.state === 'RETURNED').reduce((a, h) => a + h.payCents, 0))}</dd></div>
-            <div><dt>Payments being checked</dt><dd>{review.length}</dd></div>
+          <dl className="tally lead">
+            <div className="big"><dt>Paid to workers</dt><dd>{money(paidOut)}</dd></div>
+            {lc && locked > 0 && <div><dt>Late cancels where the worker got the trip pay</dt><dd>{lc.tripPaid} of {locked}</dd></div>}
+            <div><dt>Shifts run</dt><dd>{runs.length}</dd></div>
+            {review.length > 0 && <div><dt>Waiting to be settled</dt><dd>{review.length}</dd></div>}
           </dl>
-          {sum && (
-            <p className="small">
-              {sum.secondsToSetAsideMedian !== null && <>Locking in the pay usually takes about {secs(sum.secondsToSetAsideMedian)}. </>}
-              {sum.secondsPayWaitedMedian !== null && <>It usually reaches the phone {secs(sum.secondsPayWaitedMedian)} after a block ends. </>}
-              {sum.lateCancels.total > 0 && <>In {sum.lateCancels.tripPaid} of {sum.lateCancels.total} late cancels, the worker got the trip pay.</>}
-            </p>
-          )}
+          <p className="small quiet">
+            {lc && locked > 0 && <>Those {locked} are the late cancels where pay was locked in{lc.notCollectedByWorker ? `; in ${lc.notCollectedByWorker}, the worker's phone did not come back in time to collect the trip pay` : ''}. {lc.beforePayWasSetAside ? `${lc.beforePayWasSetAside} more were cancelled before any pay was locked in, so nothing was owed. ` : ''}</>}
+            {money(back)} went back to firms from shifts cancelled in time and tests nobody started.
+            {sum?.secondsToSetAsideMedian != null && <> Locking in the pay takes about {secs(sum.secondsToSetAsideMedian)}.</>}
+            {sum?.secondsPayWaitedMedian != null && (sum.secondsPayWaitedMedian < 15
+              ? <> Pay usually reaches the worker {secs(sum.secondsPayWaitedMedian)} after a part ends.</>
+              : <> Pay reaches the worker by itself, usually within a minute of a part ending.</>)}
+          </p>
 
-          <div className="row" role="group" aria-label="Show">
-            <button className="btn ghost small" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All runs</button>
-            <button className="btn ghost small" aria-pressed={filter === 'problems'} onClick={() => setFilter('problems')}>Only problems</button>
+          <div className="row filters" role="group" aria-label="Show">
+            {FILTERS.map(x => <button key={x.f} className="btn ghost small" aria-pressed={filter === x.f} onClick={() => setFilter(x.f)}>{x.label} {runs.filter(x.test).length}</button>)}
           </div>
 
-          {shown.length === 0 ? <p className="quiet">No problem runs.</p> : (
+          {shown.length === 0 ? <p className="quiet">{filter === 'problems' ? 'No problem runs.' : 'None yet.'}</p> : (
             <Days runs={shown} />
           )}
         </>
@@ -125,7 +141,7 @@ function Days({ runs }: { runs: ProofRun[] }) {
         <section key={d} aria-label={d}>
           <h2 className="day">{d}</h2>
           <ul className="runs">
-            {fold(rs).map(it => it.kind === 'run' ? <Run key={it.r.shiftId} r={it.r} /> : <Group key={it.runs[0].shiftId} runs={it.runs} />)}
+            {fold(rs).map(it => it.kind === 'run' ? <Run key={it.r.shiftId} r={it.r} /> : it.kind === 'left' ? <Left key={'left' + it.runs[0].shiftId} runs={it.runs} /> : <Group key={it.runs[0].shiftId} runs={it.runs} />)}
           </ul>
         </section>
       ))}
@@ -155,7 +171,7 @@ function Run({ r }: { r: ProofRun }) {
         <details className="more">
           <summary>Details</summary>
           <p className="small" style={{ margin: '6px 0' }}><Link to={'/firm/s/' + r.shiftId}>Open this shift</Link> <span className="quiet">({r.shiftId})</span></p>
-          {r.blocks.map(b => <HoldChip key={b.i} h={b} label={'Block ' + (b.i + 1)} />)}
+          {r.blocks.map(b => <HoldChip key={b.i} h={b} label={'Part ' + (b.i + 1)} />)}
           {r.trip ? <HoldChip h={r.trip} label="Trip" /> : null}
         </details>
       </span>
@@ -175,6 +191,17 @@ function Group({ runs }: { runs: ProofRun[] }) {
       <span className="t">{first ? clock(first) : ''}</span>
       <span className="what">{what}.</span>
       <span className="chips"><button className="btn ghost small" onClick={() => setOpen(true)}>Show all {runs.length}</button></span>
+    </li>
+  );
+}
+
+function Left({ runs }: { runs: ProofRun[] }) {
+  const back = runs.flatMap(holdsOf).filter(h => h.state === 'RETURNED').reduce((a, h) => a + h.payCents, 0);
+  return (
+    <li className="run group">
+      <span className="t" />
+      <span className="what">{runs.length === 1 ? 'One test was' : `${runs.length} tests were`} locked in and never started{back ? `. ${money(back)} went back to the firm by itself` : ''}.</span>
+      <span className="chips" />
     </li>
   );
 }
