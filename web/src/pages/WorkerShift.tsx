@@ -60,7 +60,8 @@ export default function WorkerShift() {
   return (
     <Page title={shift.title} mock={shift.mock}>
       <article className="worker" aria-labelledby="headline">
-        <p className="eyebrow-line rise">{shift.title} for {shift.firm.name}, <span style={{ whiteSpace: 'nowrap' }}>{when(shift.startsAt)}.</span></p>
+        <p className="eyebrow-line rise">{shift.title} for {shift.firm.name}</p>
+        <p className="when-big rise">{when(shift.startsAt)}{shift.place ? <span className="quiet">, {shift.place}</span> : null}</p>
 
         {takenByOther ? (
           <h1 id="headline" className="hero muted">Someone else has taken this shift.</h1>
@@ -69,6 +70,10 @@ export default function WorkerShift() {
         )}
 
         {error && <p className="err" role="status">We lost touch with Hourfast for a moment. Trying again.</p>}
+
+        {!takenByOther && shift.state === 'PROPOSED' && (
+          <p className="promise">Hourfast holds your pay before you travel. If they cancel late, <span className="it">you are paid for the trip.</span></p>
+        )}
 
         {!takenByOther && shift.state === 'PROPOSED' && (
           <AcceptForm shift={shift} onAccepted={(s, key, name) => {
@@ -203,7 +208,7 @@ function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift
         onAccepted(r.shift, r.workerKey, n);
       }}>Accept this shift</Action>
       <p id="accept-note" className="quiet small">
-        You need no coins and nothing to sign. Don't travel until the pay shows as set aside.
+        You don't need an account or any money. Don't travel until your pay shows as set aside.
       </p>
     </form>
   );
@@ -313,8 +318,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
 function Details({ shift: s }: { shift: Shift }) {
   return (
     <dl className="facts">
-      {s.place && <div><dt>Where</dt><dd>{s.place}</dd></div>}
-      <div><dt>Pay</dt><dd>{s.blocks.length} block{s.blocks.length > 1 ? 's' : ''} of {money(s.payPerBlockCents)}, {blockLength(s)}</dd></div>
+      <div><dt>Pay</dt><dd>{s.blocks.length} block{s.blocks.length > 1 ? 's' : ''} of {money(s.payPerBlockCents)}, {blockLength(s)}. Paid as each block ends.</dd></div>
       {tripCents(s) > 0 && <div><dt>Late cancel</dt><dd>{money(tripCents(s))} for your trip if they cancel less than {hours(s.cutoffMinutes)} before</dd></div>}
       <div><dt>You pay</dt><dd>Nothing</dd></div>
     </dl>

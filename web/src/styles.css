@@ -63,6 +63,9 @@ h1, h2, h3 { margin: 0; font-weight: 650; }
 .strong { font-weight: 700; }
 p { margin: 0 0 12px; }
 .eyebrow-line { color: var(--ink-2); margin-bottom: 14px; }
+.eyebrow-line + .when-big { margin-top: -10px; }
+.when-big { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 18px; }
+.promise { font-size: 18px; line-height: 1.4; margin: 4px 0 8px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .hl { background: linear-gradient(var(--lime), var(--lime)) no-repeat 0 88% / 100% 58%; }
 
 /* Buttons */
