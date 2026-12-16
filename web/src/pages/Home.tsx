@@ -10,7 +10,7 @@ const secsBetween = (r: ProofRun, from: string[], to: string[]) => {
   return a && b ? Math.max(1, Math.round((Date.parse(b.at) - Date.parse(a.at)) / 1000)) : null;
 };
 
-/** One honest line per real run, for the strip under the headline. */
+/** One honest line per real run, for the three newest under the headline. */
 function describe(r: ProofRun): [string, string] | null {
   const blocks = r.blocks.filter(paid).reduce((a, b) => a + b.payCents, 0);
   if (r.state === 'DONE' && blocks) return ['Full shift', `${money(blocks)} paid to the worker`];
@@ -24,22 +24,23 @@ function describe(r: ProofRun): [string, string] | null {
   return null;
 }
 
-function Ticker() {
+function Recent() {
   const [lines, setLines] = useState<[string, string][]>([]);
   useEffect(() => {
     api.proof().then(p => {
       const start = (r: ProofRun) => Date.parse(r.events[0]?.at || '') || 0;
-      const l = [...p.shifts].sort((a, b) => start(b) - start(a)).map(describe).filter((x): x is [string, string] => !!x).slice(0, 8);
+      const l = [...p.shifts].sort((a, b) => start(b) - start(a)).map(describe).filter((x): x is [string, string] => !!x).slice(0, 3);
       setLines(l);
     }, () => {});
   }, []);
   if (lines.length < 3) return null;
   return (
-    <Link to="/proof" className="ticker" aria-label="Recent real test runs. See every run." style={{ display: 'block', textDecoration: 'none' }}>
-      <ul aria-hidden="true">
-        {[...lines, ...lines].map(([a, b], i) => <li key={i}><b>{a}:</b> <span className="quiet">{b}</span></li>)}
+    <section className="recent" aria-label="Recent real test runs">
+      <ul>
+        {lines.map(([a, b], i) => <li key={i}><Link to="/proof"><b>{a}:</b> <span className="quiet">{b}</span></Link></li>)}
       </ul>
-    </Link>
+      <Link className="textlink" to="/proof">See every run <Arrow /></Link>
+    </section>
   );
 }
 
@@ -73,7 +74,7 @@ export default function Home() {
         </div>
       </section>
 
-      <Ticker />
+      <Recent />
 
       <section className="split" aria-labelledby="story-h">
         <h2 id="story-h">A Thursday <span className="it">evening.</span></h2>
