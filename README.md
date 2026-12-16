@@ -18,6 +18,19 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | Worker's wallet | A bank account | The company's ledger | **A Fiber wallet on their own phone. Pay waits while the phone is off and lands when it is back** |
 | Proof afterwards | A payslip, if any | The company's word | **Signed receipts and a record on CKB that a landlord can check** |
 
+## The evidence, in numbers
+
+| | |
+|---|---|
+| Shifts run on the live site (testnet, real Fiber payments) | **100**, every one listed at [/proof](https://hourfast.tech/proof), failures included |
+| Payments proven by the worker's own secret | **95** (74 shift blocks, 21 trip payments), $124.00; [check them yourself](#try-it-about-5-minutes) with `node ops/verify-evidence.mjs` |
+| Scenario tests on testnet | **11 of 11** exact to the cent by the firm's own payment records, plus lost phone, firm paying from its own wallet, and speed runs |
+| Failure test | **20 of 20** random shifts correct while we killed the payment desk 6 times, the backend 5 times and the phone 7 times |
+| Speed (new wallet) | set aside in **1.4 s**, a finished block reaches the worker in **10.5 s**, the desk collects in **1 s** |
+| Interviews | **8 in 2 countries**: 5 workers, all paid nothing after travelling to a cancelled shift; an events agency agreed in writing to a pilot |
+| Outside Fiber | paid a public 0.11 node we do not run; our SDK change is offered upstream as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2), passing the SDK's own 67 tests |
+| Automated checks on every push | syntax, unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
+
 ## Try it (about 5 minutes)
 
 A new wallet takes about two minutes to open the first time; everything after that takes seconds. **No second phone, or short on time?** Press **Use our test phone** (on /break) or **Skip the wait** (on the judge page): one of our two test phones, a real Fiber wallet that we run, accepts the shift in seconds and takes its pay like a worker's phone would. In our test the first block was paid 69 seconds after borrowing it, including setting the pay aside and a 30-second block.
