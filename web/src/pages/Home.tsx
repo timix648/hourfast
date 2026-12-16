@@ -50,12 +50,12 @@ export default function Home() {
         <div className="copy">
           <h1 className="display rise">Your shift pay, <span className="hl sweep">set aside</span> <span className="it">before you leave home.</span></h1>
           <p className="lede rise d1">
-            Hourfast locks a casual shift's pay before the worker travels. If the firm cancels late, the trip is paid
+            Hourfast sets aside a casual shift's pay before the worker travels. If the firm cancels late, the trip is paid
             by itself. Nobody has to ask.
           </p>
           <div className="row rise d2">
-            <Link className="btn go" to="/break">Try it with test money <Arrow /></Link>
-            <Link className="btn ghost" to="/firm/new">Post a shift</Link>
+            <Link className="btn go" to="/firm/new">Post a shift <Arrow /></Link>
+            <Link className="btn ghost" to="/break">Try it with test money</Link>
           </div>
         </div>
         <div className="shot rise d2">
@@ -78,8 +78,8 @@ export default function Home() {
       <section className="split" aria-labelledby="story-h">
         <h2 id="story-h">A Thursday <span className="it">evening.</span></h2>
         <ol className="timeline body">
-          <li><p className="at">16:05</p><p className="say">Ada leaves for an 18:00 catering shift. Three blocks of 90 minutes, $24 each. The bus takes an hour.</p></li>
-          <li><p className="at">17:10</p><p className="say">"Sorry, we don't need you tonight." The fare is spent and the evening is gone. Usually, nothing is paid.</p></li>
+          <li><p className="at">4:05 PM</p><p className="say">Ada leaves for a 6 PM catering shift. Three blocks of 90 minutes, $24 each. The bus takes an hour.</p></li>
+          <li><p className="at">5:10 PM</p><p className="say">"Sorry, we don't need you tonight." The fare is spent and the evening is gone. Usually, nothing is paid.</p></li>
           <li className="ours"><p className="at">Hourfast</p><p className="say">Before Ada left, her phone said "$72 set aside. If they cancel late, $10 is yours for the trip." When the message comes, <span className="hl">the $10 is already on its way</span> to her.</p></li>
         </ol>
       </section>
