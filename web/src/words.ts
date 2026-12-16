@@ -30,7 +30,7 @@ export function workerHeadline(s: Shift): string {
   switch (s.state) {
     case 'PROPOSED': return `${pay} for this shift. Nothing is set aside yet.`;
     case 'ACCEPTED': return "Accepted. Waiting for the firm to set your pay aside. Don't travel yet.";
-    case 'SETTING_ASIDE': return 'Setting your pay aside';
+    case 'SETTING_ASIDE': return 'Setting your pay aside.';
     case 'SET_ASIDE': return tripCents(s) ? `${pay} set aside. If they cancel late, ${trip} is yours for the trip.` : `${pay} set aside.`;
     case 'IN_PROGRESS': {
       const b = currentBlock(s), n = b ? b.i + 1 : s.blocks.filter(isPaid).length;
