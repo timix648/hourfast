@@ -370,3 +370,9 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
   .ph-toast { animation: rise .25s var(--ease) both; }
   .phone-screen .hero, .phone-screen .travel { animation: rise .3s var(--ease) both; }
 }
+
+/* A risk to the worker's pay keys, before Accept: amber like "Don't travel yet". */
+.warn { margin: 0; padding: 12px 14px; border-left: 4px solid var(--wait); background: var(--wait-soft); color: var(--ink); border-radius: 0 10px 10px 0; font-size: 15px; }
+.warn p { margin: 0 0 10px; }
+.warn p:last-child, .warn .row { margin-bottom: 0; }
+.recovery-once .row { margin-top: 12px; }

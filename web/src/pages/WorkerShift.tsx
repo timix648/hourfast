@@ -37,9 +37,11 @@ export default function WorkerShift() {
   const { id = '' } = useParams();
   const { shift, setShift, error, retry } = useShift(id);
   const [mine, setMine] = useState(() => saved.worker(id));
-  const [justAccepted, setJustAccepted] = useState(false);
+  const [codeDue, setCodeDue] = useState(() => !localStorage.getItem(CODE_SHOWN));
   const wallet = useWalletFor(id, mine?.workerKey, !!mine && !!shift && shift.state !== 'PROPOSED');
   usePollWhile(id, !!mine && !!shift && waitingOnPhone(shift), setShift);
+  // A phone that locks its screen stops the wallet, and the pay cannot be made ready. Keep it awake while that matters.
+  useWakeLock(!!mine && !!shift && waitingOnPhone(shift) && !wallet.paused);
   const landed = useLanded();
   const got = shift ? receivedCents(shift) : 0;
   const lastGot = useRef<number | null>(null);
@@ -72,9 +74,6 @@ export default function WorkerShift() {
         <p className="eyebrow-line">{shift.title} for {shift.firm.name}</p>
         <p className="when-big">{startLine(shift)}{shift.place ? <span className="quiet">, {shift.place}</span> : null}</p>
 
-        {shift.details && !takenByOther && <p className="details-text">{shift.details}</p>}
-        {mine?.workerKey && shift.hasContact && <Contact id={shift.id} workerKey={mine.workerKey ?? ''} />}
-
         {takenByOther ? (
           <h1 id="headline" className="hero muted">Someone else has taken this shift.</h1>
         ) : (
@@ -84,21 +83,26 @@ export default function WorkerShift() {
         {error && <p className="err" role="status">We lost touch with Hourfast for a moment. Trying again.</p>}
 
         {!takenByOther && shift.state === 'PROPOSED' && (
-          <p className="promise">Hourfast holds your pay before you travel. If they cancel {lateWords(shift)}, <span className="it">you are paid for the trip.</span></p>
-        )}
-
-        {!takenByOther && shift.state === 'PROPOSED' && (
           <AcceptForm shift={shift} onAccepted={(s, key, name) => {
             saved.setWorker(id, { workerKey: key, name }); setMine({ workerKey: key, name }); setShift(s);
-            if (!localStorage.getItem(CODE_SHOWN)) setJustAccepted(true);
           }} />
         )}
 
-        {mine && justAccepted && <RecoveryOnce onDone={() => { localStorage.setItem(CODE_SHOWN, '1'); setJustAccepted(false); }} />}
+        {!takenByOther && shift.state === 'PROPOSED' && (
+          <p className="promise">Hourfast holds your pay before you travel. If they cancel {lateWords(shift)}, <span className="it">you are paid for the trip.</span></p>
+        )}
+
+        {shift.details && !takenByOther && <p className="details-text">{shift.details}</p>}
+        {mine?.workerKey && shift.hasContact && <Contact id={shift.id} workerKey={mine.workerKey ?? ''} />}
 
         {mine && shift.state === 'SET_ASIDE' && <ClockIn shift={shift} workerKey={mine.workerKey} onDone={setShift} />}
 
         {mine && !done && <StatusLine shift={shift} wallet={wallet} />}
+
+        {/* The recovery code waits until the pay is locked in: right after Accept is the worst moment to ask for paper. */}
+        {mine && codeDue && ['SET_ASIDE', 'IN_PROGRESS'].includes(shift.state) && (
+          <SaveRecovery onDone={() => { localStorage.setItem(CODE_SHOWN, '1'); setCodeDue(false); }} />
+        )}
 
         {mine && shift.state === 'DONE' && (
           <>
@@ -217,8 +221,13 @@ function Progress({ shift: s }: { shift: Shift }) {
 function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift, key: string | undefined, name: string) => void }) {
   const [name, setName] = useState(saved.workerName());
   const [problem, setProblem] = useState<string | null>(null);
+  const risk = useKeysRisk();
   return (
     <form className="stack" onSubmit={e => e.preventDefault()} aria-describedby="accept-note">
+      {risk === 'in-app' && <OpenInChrome />}
+      {risk === 'private' && (
+        <p className="warn" role="note">This looks like a private tab. When it closes, the keys to your pay go with it. Open the link in a normal tab before you accept.</p>
+      )}
       <label className="field">
         <span>Your first name</span>
         <input value={name} onChange={e => { setName(e.target.value); setProblem(null); }} autoComplete="given-name" maxLength={40} required aria-invalid={!!problem} />
@@ -233,6 +242,8 @@ function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift
           const room = await w.canReceive(total).catch(() => null);
           if (room && !room.ok) throw new Error(`Your wallet can receive ${money(room.roomCents)} more, and this shift pays up to ${money(total)}. Collect your other pay first.`);
         }
+        // Ask the browser not to clear this site's storage when space runs low: the keys to the pay live there.
+        navigator.storage?.persist?.().catch(() => {});
         const hashes = await w.makeHashes(shift.id, shift.blocks.length + 1);
         const lock = await w.workerLock().catch(() => undefined);
         const r = await api.accept(shift.id, n, hashes, lock);
@@ -240,26 +251,29 @@ function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift
         onAccepted(r.shift, r.workerKey, n);
       }}>Accept this shift</Action>
       <p id="accept-note" className="quiet small">
-        You don't need an account or any money. Don't travel until your pay shows as locked in.
+        You don't need an account or any money. Don't travel until your pay shows as locked in. These are test dollars with no real value.
       </p>
     </form>
   );
 }
 
-/** Shown once, right after the first accept: the code that lets a new phone collect unpaid pay. */
-function RecoveryOnce({ onDone }: { onDone: () => void }) {
+/** Shown once the pay is locked in: the code that lets a new phone collect pay that has not arrived. */
+function SaveRecovery({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState<string | null>(null);
-  const [wrote, setWrote] = useState(false);
   useEffect(() => { getWallet().then(w => setCode(w.recoveryCode()), () => {}); }, []);
   if (!code) return null;
+  const toSelf = `https://wa.me/?text=${encodeURIComponent('My Hourfast recovery code. Keep it private: ' + code)}`;
   return (
     <section className="recovery-once appear" aria-labelledby="rec-h">
-      <h2 id="rec-h" className="hero" style={{ fontSize: 24 }}>Write this down. <span className="it">Once.</span></h2>
-      <p>With it, a new phone can still collect pay that has not arrived.</p>
+      <h2 id="rec-h" className="sub">Save your <span className="it">recovery code.</span></h2>
+      <p className="small">If you lose this phone, this code lets a new one collect pay that has not arrived. Anyone with it can collect it, so keep it private.</p>
       <CodeGroups code={code} />
-      <label className="check"><input type="checkbox" checked={wrote} onChange={e => setWrote(e.target.checked)} /> I wrote it down</label>
-      <button className="btn ghost small" disabled={!wrote} onClick={onDone}>Hide the code</button>
-      {!wrote && <p className="why">Tick the box first. You can see it again under "If you lose this phone".</p>}
+      <div className="row">
+        <Copy text={code} label="Copy" />
+        <a className="btn ghost small" href={toSelf} target="_blank" rel="noreferrer">Send to my own WhatsApp</a>
+        <button className="btn ghost small" onClick={onDone}>Done</button>
+      </div>
+      <p className="why">You can see it again under "If you lose this phone".</p>
     </section>
   );
 }
@@ -282,7 +296,7 @@ function ClockIn({ shift, workerKey, onDone }: { shift: Shift; workerKey?: strin
         const r = await api.clockIn(shift.id, code, workerKey);
         onDone(r.shift);
       }}>Start my shift</Action>
-      <p id="code-help" className="why">{code.length !== 4 ? 'Type the 4 numbers to start. Your first block starts then.' : 'Your first block starts when you press Start.'}</p>
+      <p id="code-help" className="why">{code.length !== 4 ? 'Type the 4 numbers to start. Your paid time starts then.' : 'Your paid time starts when you press Start.'}</p>
       <AtTheDoor shift={shift} workerKey={workerKey} onDone={onDone} />
     </form>
   );
@@ -338,7 +352,12 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   else if (wallet.status === 'full') body = <p className="err">{wallet.message || 'Your wallet is full.'}</p>;
   // The wallet lost its connection and is getting it back: say so, even if the pay is already safe.
   else if (wallet.status === 'starting' && /reconnect/i.test(wallet.message || '')) body = <p className="advice-line wait">Reconnecting. Your pay is safe and waits for you.</p>;
-  else if (wallet.status === 'starting' && waiting) body = <p className="advice-line wait">{wallet.message || 'Starting your wallet'}.{/reconnect/i.test(wallet.message || '') ? '' : ' The first time takes about two minutes.'}</p>;
+  else if (wallet.status === 'starting' && waiting) body = (
+    <>
+      <p className="advice-line wait">{wallet.message || 'Starting your wallet'}.{/reconnect/i.test(wallet.message || '') ? '' : ' The first time takes about two minutes.'}</p>
+      {!localStorage.getItem(WALLET_READY) && <p className="small"><b>Keep this screen on.</b> This happens only once.</p>}
+    </>
+  );
   else if (line) body = <p className={'advice-line' + (waiting ? ' wait' : '')}>{line}</p>;
 
   return (
@@ -500,4 +519,46 @@ function Contact({ id, workerKey }: { id: string; workerKey: string }) {
   const [c, setC] = useState('');
   useEffect(() => { api.contact(id, workerKey).then(r => setC(r.contact)).catch(() => {}); }, [id, workerKey]);
   return c ? <p className="quiet">Questions about the job: <b>{c}</b></p> : null;
+}
+
+/** Holds a screen wake lock while on, and takes it again when the worker comes back to the tab. */
+function useWakeLock(on: boolean) {
+  useEffect(() => {
+    const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock;
+    if (!on || !wl) return;
+    let lock: { release(): Promise<void> } | null = null, gone = false;
+    const take = () => { if (document.visibilityState === 'visible') wl.request('screen').then(l => { if (gone) l.release(); else lock = l; }, () => {}); };
+    take();
+    document.addEventListener('visibilitychange', take);
+    return () => { gone = true; document.removeEventListener('visibilitychange', take); lock?.release().catch(() => {}); };
+  }, [on]);
+}
+
+/** Facebook, Instagram, TikTok and other apps open links in their own browser, which keeps the keys away from Chrome
+ *  and may clear them. Android web views say "; wv)" in their user agent. */
+const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|TikTok|musical_ly|BytedanceWebview|Snapchat|; wv\)/i;
+
+/** Whether the keys to the pay are at risk in this browser: an app's own browser, or a private tab. */
+function useKeysRisk(): 'in-app' | 'private' | null {
+  const [risk, setRisk] = useState<'in-app' | 'private' | null>(() => (IN_APP.test(navigator.userAgent) ? 'in-app' : null));
+  useEffect(() => {
+    if (risk) return;
+    // Private tabs get a small storage allowance (Chrome gives them about 100 MB, a normal tab gigabytes).
+    navigator.storage?.estimate?.().then(e => { if (e.quota && e.quota < 200e6) setRisk('private'); }, () => {});
+  }, [risk]);
+  return risk;
+}
+
+function OpenInChrome() {
+  const android = /Android/i.test(navigator.userAgent);
+  const intent = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+  return (
+    <div className="warn" role="note">
+      <p><b>Open this in {android ? 'Chrome' : 'Safari'} to keep your pay safe.</b> This app's own browser can lose the keys to your pay.</p>
+      <div className="row">
+        {android && <a className="btn main small" href={intent}>Open in Chrome</a>}
+        <Copy text={location.href} label="Copy the link" />
+      </div>
+    </div>
+  );
 }
