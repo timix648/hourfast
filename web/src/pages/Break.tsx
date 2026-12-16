@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, saved } from '../api';
 import { Action, Copy, Loading, Page, Problem, useShift } from '../ui';
-import { firmHeadline, firmHoldWord, FINAL, money, workerName } from '../words';
+import { firmHeadline, firmHoldWord, FINAL, money, partRange, workerName } from '../words';
+import type { Shift } from '../api';
 
 const KEY = 'hf.breakShift', BKEY = 'hf.borrowed.';
 
@@ -54,8 +55,8 @@ function StopButtons({ id, firmKey }: { id: string; firmKey?: string }) {
   return (
     <div className="stack tight" style={{ margin: 0 }}>
       <div className="row">
-        <Action kind="ghost" busyText="Stopping" onRun={stop('desk')}>Stop the payment desk</Action>
-        <Action kind="ghost" busyText="Stopping" onRun={stop('backend')}>Stop the backend</Action>
+        <Action kind="ghost" busyText="Crashing it" onRun={stop('desk')}>Crash our payment server</Action>
+        <Action kind="ghost" busyText="Crashing it" onRun={stop('backend')}>Crash our website server</Action>
       </div>
       {note && <p className="quiet small" role="status">{note}</p>}
     </div>
@@ -90,7 +91,6 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
           {borrowed && <p className="quiet small">Our test phone is the worker for this shift. Its pay lands in its own Fiber wallet.</p>}
           {borrowed && s.state === 'SET_ASIDE' && <div className="row">
             <Action kind="go" busyText="Starting" onRun={async () => setShift((await api.clockIn(id, firm?.doorCode ?? '', borrowed)).shift)}>The worker arrives and enters the code</Action>
-            {!s.arrivedAt && <Action kind="ghost" busyText="Telling the firm" onRun={async () => setShift((await api.arrived(id, borrowed)).shift)}>The worker is at the door, kept out</Action>}
           </div>}
         </li>
         <li className={s.state === 'ACCEPTED' ? 'now' : s.state === 'PROPOSED' ? '' : 'past'}>
@@ -98,37 +98,55 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
           {s.state === 'ACCEPTED'
             ? <Action kind="go" busyText="Locking in" onRun={async () => setShift((await api.setAside(id, key)).shift)}>Lock in pay for {workerName(s)}</Action>
             : <p className="quiet">{s.state === 'PROPOSED' ? 'Waiting for the worker to accept.' : 'Done.'}</p>}
+          {s.state === 'ACCEPTED' && <p className="why">Have your own Fiber node? Pay from it in the <Link to={'/firm/s/' + id}>firm view</Link> instead.</p>}
         </li>
         <li className={s.state === 'SET_ASIDE' || s.state === 'IN_PROGRESS' ? 'now' : ''}>
           <h2>Now try one</h2>
-          <ul className="tries">
-            <Try title="Cancel late." text="The worker gets the $1 trip pay by itself.">
-              {s.state === 'SET_ASIDE' && <Action kind="danger" busyText="Cancelling" onRun={async () => setShift((await api.cancel(id, key)).shift)}>Cancel late</Action>}
-            </Try>
-            <Try title="Switch the phone off." text={<>Start with code <span className="code-inline">{firm?.doorCode ?? ''}</span>, then press "Pretend this phone is off" on the worker's screen. Turn it back on after a block: the pay lands.</>} />
-            <Try title="End early." text="The running block is paid, the rest comes back.">
-              {s.state === 'IN_PROGRESS' && <Action kind="ghost" busyText="Ending" onRun={async () => setShift((await api.endEarly(id, key)).shift)}>End the shift now</Action>}
-            </Try>
-            <Try title="Keep the worker out." text={<>On the worker's screen, tap "They won't give me a code", then "I'm at the door". A minute later the trip pay arrives.</>} />
-            <Try title="Lose the phone." text={<>Copy the code under "If you lose this phone", then type it on the <Link to="/restore">new phone page</Link> in another browser. Unpaid pay still comes.</>} />
-            <Try title="Pay from your own Fiber wallet." text={<>Have a Fiber node? Before locking in, open the <Link to={'/firm/s/' + id}>firm view</Link> and choose "Pay from my own Fiber wallet".</>} />
-            <Try title="Stop our service." text="This really stops it. It restarts in seconds and carries on.">
-              <StopButtons id={id} firmKey={key} />
-            </Try>
-          </ul>
+          {s.state === 'SET_ASIDE' || s.state === 'IN_PROGRESS' ? (
+            <>
+              <ul className="tries">
+                {s.state === 'SET_ASIDE' && <Try title="Cancel late." text="The worker gets the trip pay by itself.">
+                  <Action kind="danger" busyText="Cancelling" onRun={async () => setShift((await api.cancel(id, key)).shift)}>Cancel late</Action>
+                </Try>}
+                {s.state === 'SET_ASIDE' && borrowed && !s.arrivedAt && <Try title="Keep the worker out." text="The worker says they are at the door. A minute later the trip pay is theirs.">
+                  <Action kind="ghost" busyText="Telling the firm" onRun={async () => setShift((await api.arrived(id, borrowed)).shift)}>Keep them out</Action>
+                </Try>}
+                {s.state === 'SET_ASIDE' && !borrowed && <Try title="Keep the worker out." text={<>On the worker's screen, tap "They won't give me a code", then "I'm at the door". A minute later the trip pay is theirs.</>} />}
+                {!borrowed && <Try title="Switch the phone off." text={<>{s.state === 'SET_ASIDE' ? <>Start with code <span className="code-inline">{firm?.doorCode ?? ''}</span>, then on</> : 'On'} the worker's screen press "Pretend this phone is off". Turn it back on later: the waiting pay lands.</>} />}
+                {s.state === 'IN_PROGRESS' && <Try title="End early." text="The part that is running is paid, the rest comes back.">
+                  <Action kind="ghost" busyText="Ending" onRun={async () => setShift((await api.endEarly(id, key)).shift)}>End the shift now</Action>
+                </Try>}
+              </ul>
+              <details className="menu more-tries">
+                <summary>More ways to break it</summary>
+                <ul className="tries">
+                  <Try title="Crash our servers." text="This really stops them. They restart in seconds. Your pay still arrives: that is the point.">
+                    <StopButtons id={id} firmKey={key} />
+                  </Try>
+                  {!borrowed && <Try title="Lose the phone." text={<>Copy the code under "If you lose this phone", then type it on the <Link to="/restore">new phone page</Link> in another browser. Unpaid pay still comes.</>} />}
+                </ul>
+              </details>
+            </>
+          ) : (
+            <p className="quiet">{done ? 'This shift is over. Start another to try more.' : 'Once the pay is locked in, try to break it here.'}</p>
+          )}
         </li>
       </ol>
 
       <section className="ledger" aria-live="polite" aria-labelledby="ledger-h">
         <h2 id="ledger-h" className="sub">Where the money is</h2>
         <p className="strong">{firmHeadline(s)}</p>
+        <PayClock shift={s} />
         <ul className="holds">
-          {s.blocks.map(b => <li key={b.i} className={'hold ' + b.state.toLowerCase()}><span>Block {b.i + 1}</span><span>{money(b.payCents)}</span><span className="word">{firmHoldWord(b)}</span></li>)}
+          {s.blocks.map(b => <li key={b.i} className={'hold ' + b.state.toLowerCase()}><span>{partRange(s, b.i)}</span><span>{money(b.payCents)}</span><span className="word">{firmHoldWord(b)}</span></li>)}
           {s.trip && <li className={'hold ' + s.trip.state.toLowerCase()}><span>Trip pay</span><span>{money(s.trip.payCents)}</span><span className="word">{firmHoldWord(s.trip)}</span></li>}
         </ul>
+        <details className="menu">
+          <summary>Every step, as recorded</summary>
         <ol className="events">
-          {[...s.events].reverse().map(e => <li key={e.seq} className="appear"><time dateTime={e.at}>{new Date(e.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time> {e.text || e.kind.replace(/_/g, ' ')}</li>)}
-        </ol>
+            {[...s.events].reverse().map(e => <li key={e.seq} className="appear"><time dateTime={e.at}>{new Date(e.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time> {e.text || e.kind.replace(/_/g, ' ')}</li>)}
+          </ol>
+        </details>
         <div className="row">
           <Link className="btn ghost small" to={'/firm/s/' + id}>Full firm view</Link>
           <button className="btn ghost small" onClick={onNew}>{done ? 'Start another' : 'Start over'}</button>
@@ -136,4 +154,19 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
       </section>
     </div>
   );
+}
+
+/** Measured, not promised: how long each payment in this shift really took. */
+function PayClock({ shift: s }: { shift: Shift }) {
+  const at = (kind: string, block?: number) => s.events.find(e => e.kind === kind && (block === undefined || e.block === block))?.at;
+  const gap = (a?: string, b?: string) => (a && b ? (Date.parse(b) - Date.parse(a)) / 1000 : null);
+  const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n)) + ' s';
+  const lines: string[] = [];
+  const lock = gap(at('setting_aside'), at('set_aside'));
+  if (lock !== null) lines.push(`Pay locked in ${fmt(lock)} after the firm pressed.`);
+  s.blocks.forEach(b => { const g = gap(at('block_due', b.i), at('block_paid_worker', b.i)); if (g !== null) lines.push(`Pay for ${partRange(s, b.i)} reached the worker ${fmt(g)} after it ended.`); });
+  const trip = gap(at('cancelled') ?? at('not_let_in'), at('trip_paid_worker'));
+  if (trip !== null) lines.push(`Trip pay reached the worker ${fmt(trip)} after the cancel.`);
+  if (!lines.length) return null;
+  return <ul className="clock">{lines.map(l => <li key={l} className="appear">{l}</li>)}</ul>;
 }

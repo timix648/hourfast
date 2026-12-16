@@ -332,3 +332,8 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .team-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 
 .details-text { white-space: pre-line; margin: 6px 0 14px; }
+
+/* Measured payment times on Try to break it. */
+.clock { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 6px; }
+.clock li { color: var(--money); font-weight: 600; font-size: 16px; }
+.more-tries { margin-top: 14px; }
