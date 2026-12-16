@@ -140,7 +140,9 @@ const took = (r: ProofRun) => {
 };
 
 function Run({ r }: { r: ProofRun }) {
-  const first = r.events[0]?.at, t = took(r), note = NOTES[r.shiftId];
+  const first = r.events[0]?.at, note = NOTES[r.shiftId];
+  // How long it took only means something once the run has ended.
+  const t = ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(r.state) ? took(r) : '';
   return (
     <li className={'run' + (problemRun(r) ? ' bad' : '')}>
       <span className="t">{first ? clock(first) : ''}</span>
