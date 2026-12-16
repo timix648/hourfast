@@ -66,7 +66,7 @@ export function useLanded() {
   const [note, setNote] = useState<{ text: string; key: number } | null>(null);
   useEffect(() => {
     if (!note) return;
-    const t = setTimeout(() => setNote(null), 3300);
+    const t = setTimeout(() => setNote(null), 4300);
     return () => clearTimeout(t);
   }, [note]);
   const show = (text: string) => setNote({ text, key: Date.now() });

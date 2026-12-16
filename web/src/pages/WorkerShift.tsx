@@ -4,7 +4,8 @@ import { api, saved, Shift } from '../api';
 import { getWallet, HourfastWallet, WalletStatus } from '../wallet';
 import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift } from '../ui';
 import {
-  blockLength, clock, currentBlock, FINAL, holdWord, money, paidCents, shiftPayCents, tripCents, when, workerHeadline, startLine, hours, lateWords,
+  currentBlock, FINAL, holdWord, money, paidCents, partRange, paidAtWords, partTimes, payLine, shiftPayCents, tripCents,
+  workerHeadline, startLine, lateWords,
 } from '../words';
 
 const WALLET_READY = 'hf.walletReady';
@@ -20,13 +21,13 @@ function waitingOnPhone(s: Shift) {
 
 const blockMs = (s: Shift) => (s.demoBlockSeconds ? s.demoBlockSeconds * 1000 : s.blockMinutes * 60000);
 
-/** When a block ends, from the moment the server said it started (or from clock-in). */
+/** When a part of the shift ends, once the worker has clocked in. */
 function blockEnd(s: Shift, i: number): number | null {
-  const started = [...s.events].reverse().find(e => e.kind === 'block_started' && e.block === i);
-  if (started) return Date.parse(started.at) + blockMs(s);
-  const inAt = s.events.find(e => e.kind === 'clocked_in');
-  return inAt ? Date.parse(inAt.at) + (i + 1) * blockMs(s) : null;
+  return s.events.some(e => e.kind === 'clocked_in' || e.kind === 'block_started') ? partTimes(s, i).end : null;
 }
+
+/** A short buzz on phones that have it. Nothing on others. */
+const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* not allowed */ } };
 
 /** Everything that has reached the worker, trip pay included. */
 const receivedCents = (s: Shift) =>
@@ -44,7 +45,13 @@ export default function WorkerShift() {
   const lastGot = useRef<number | null>(null);
   useEffect(() => {
     if (!shift) return;
-    if (lastGot.current !== null && got > lastGot.current && mine) { landed.show(`+${money(got - lastGot.current)} paid`); wallet.refreshBalance(); setTimeout(wallet.refreshBalance, 4000); setTimeout(wallet.refreshBalance, 12000); }
+    if (lastGot.current !== null && got > lastGot.current && mine) {
+      const note = `+${money(got - lastGot.current)} paid`;
+      landed.show(note); buzz([30, 60, 30]);
+      // A tab in the background still shows that money arrived.
+      const was = document.title; document.title = note; setTimeout(() => { if (document.title === note) document.title = was; }, 8000);
+      wallet.refreshBalance(); setTimeout(wallet.refreshBalance, 4000); setTimeout(wallet.refreshBalance, 12000);
+    }
     lastGot.current = got;
   }, [got]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -53,15 +60,17 @@ export default function WorkerShift() {
   }
 
   const takenByOther = !mine && shift.state !== 'PROPOSED';
+  // Colour is what a worker reads at a bus stop: ink before accepting, amber while it is not safe, green once it is.
   const tone = ['CANCELLED_EARLY', 'NO_SHOW', 'DISPUTED', 'NOT_FUNDED'].includes(shift.state) ? 'muted'
+    : shift.state === 'PROPOSED' ? 'ink'
     : shift.state === 'ACCEPTED' || shift.state === 'SETTING_ASIDE' ? 'wait' : 'good';
   const done = FINAL.includes(shift.state);
 
   return (
     <Page title={shift.title} mock={shift.mock}>
-      <article className="worker" aria-labelledby="headline">
-        <p className="eyebrow-line rise">{shift.title} for {shift.firm.name}</p>
-        <p className="when-big rise">{startLine(shift)}{shift.place ? <span className="quiet">, {shift.place}</span> : null}</p>
+      <article className={'worker' + (wallet.paused ? ' phone-off' : '')} aria-labelledby="headline">
+        <p className="eyebrow-line">{shift.title} for {shift.firm.name}</p>
+        <p className="when-big">{startLine(shift)}{shift.place ? <span className="quiet">, {shift.place}</span> : null}</p>
 
         {shift.details && !takenByOther && <p className="details-text">{shift.details}</p>}
         {mine?.workerKey && shift.hasContact && <Contact id={shift.id} workerKey={mine.workerKey ?? ''} />}
@@ -69,7 +78,7 @@ export default function WorkerShift() {
         {takenByOther ? (
           <h1 id="headline" className="hero muted">Someone else has taken this shift.</h1>
         ) : (
-          <Hero shift={shift} tone={tone} />
+          <Hero shift={shift} tone={tone} watching={!!mine} />
         )}
 
         {error && <p className="err" role="status">We lost touch with Hourfast for a moment. Trying again.</p>}
@@ -121,7 +130,7 @@ export default function WorkerShift() {
   );
 }
 
-function Hero({ shift, tone }: { shift: Shift; tone: string }) {
+function Hero({ shift, tone, watching }: { shift: Shift; tone: string; watching?: boolean }) {
   const s = shift;
   // One main thing per screen: the amount locked in, or what happened to it.
   const big =
@@ -129,40 +138,60 @@ function Hero({ shift, tone }: { shift: Shift; tone: string }) {
     s.state === 'DONE' ? paidCents(s) :
     ['IN_PROGRESS', 'CANCELLED_EARLY', 'NO_SHOW', 'DISPUTED', 'NOT_FUNDED'].includes(s.state) ? null :
     shiftPayCents(s);
+  // The moment the pay is locked in while the worker watches: the tick draws and the phone buzzes, once.
+  const prev = useRef(s.state);
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    if (s.state === 'SET_ASIDE' && (prev.current === 'ACCEPTED' || prev.current === 'SETTING_ASIDE')) { setArrived(true); if (watching) buzz(40); }
+    prev.current = s.state;
+  }, [s.state, watching]);
+  const travel = s.state === 'ACCEPTED' || s.state === 'SETTING_ASIDE' ? 'no' : s.state === 'SET_ASIDE' ? 'yes' : null;
   return (
-    <div className={'hero-wrap ' + tone} aria-live="polite">
+    <div className={'hero-wrap ' + tone + (arrived ? ' arrived' : '')} aria-live="polite">
+      {travel === 'no' && <p className="travel no">Don't travel yet.</p>}
+      {travel === 'yes' && <p className="travel yes"><Tick /> Safe to travel.</p>}
       {big !== null && <Amount cents={big} />}
       {s.state === 'IN_PROGRESS' && <Progress shift={s} />}
-      <h1 id="headline" className="hero rise d2">
+      <h1 id="headline" className="hero">
         {s.state === 'IN_PROGRESS' ? <BlockLine shift={s} />
-          : s.state === 'SET_ASIDE' && tripCents(s) ? <>{money(shiftPayCents(s))} locked in. If they cancel {lateWords(s)}, <span className="it">{money(tripCents(s))} is yours</span> for the trip.</>
+          : s.state === 'PROPOSED' ? <><span className="sr-only">{money(shiftPayCents(s))} </span>{workerHeadline(s)}</>
+          : s.state === 'SET_ASIDE' && tripCents(s) ? <>{money(shiftPayCents(s))} is locked in for you. If they cancel {lateWords(s)}, <span className="it">{money(tripCents(s))} is yours</span> for the trip.</>
           : workerHeadline(s)}
       </h1>
     </div>
   );
 }
 
-function Amount({ cents, of }: { cents: number; of?: number }) {
-  const n = useCountUp(cents);
+export function Tick() {
   return (
-    <p className="amount rise d1" aria-hidden="true">
+    <svg className="tick" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="currentColor" />
+      <path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Amount({ cents, of }: { cents: number; of?: number }) {
+  const n = useCountUp(cents, 600);
+  return (
+    <p className="amount" aria-hidden="true">
       {money(n)}{of !== undefined && <span className="of">of {money(of)}</span>}
     </p>
   );
 }
 
-/** "Block 1 of 2 running. Paid when it ends at 2:06 PM." with a countdown. */
+/** "Working 6:00 to 7:30 PM. Paid at 7:30 PM." with a countdown: workers think in times, not blocks. */
 function BlockLine({ shift: s }: { shift: Shift }) {
   const now = useNow(1000);
-  const b = currentBlock(s), n = s.blocks.length;
+  const b = currentBlock(s);
   if (!b) return <>Your shift is running. {money(paidCents(s))} paid so far.</>;
-  if (b.state !== 'STARTED') return <>Block {b.i + 1} of {n} finished. Its pay is on its way.</>;
+  if (b.state !== 'STARTED') return <>{partRange(s, b.i)} is done. <span className="it">Its pay is on its way.</span></>;
   const end = blockEnd(s, b.i);
   const left = end ? Math.max(0, Math.round((end - now) / 1000)) : null;
-  const mmss = left === null ? '' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  const mmss = left === null ? '' : left >= 3600 ? `${Math.floor(left / 3600)} h ${Math.floor((left % 3600) / 60)} min` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return (
     <>
-      Block {b.i + 1} of {n} running. Paid when it ends{end ? <> at <span className="it">{clock(new Date(end).toISOString())}.</span></> : '.'}
+      Working {partRange(s, b.i)}. Paid <span className="it">{paidAtWords(s, b.i)}.</span>
       {left !== null && left > 0 && <span className="next quiet" style={{ display: 'block', fontSize: 17, letterSpacing: 0 }}>{mmss} left</span>}
     </>
   );
@@ -291,7 +320,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   } else if (s.state === 'IN_PROGRESS') {
     const b = currentBlock(s);
     if (b?.state === 'STARTED') { line = b.hasInvoice ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.'; waiting = !b.hasInvoice; }
-    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Block ${b.i + 1} pay is on its way. Keep this open to receive it.`; waiting = true; }
+    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Pay for ${partRange(s, b.i)} is on its way. Keep this open to receive it.`; waiting = true; }
   } else if (s.state === 'CANCELLED_LATE' && s.trip && !['PAID_WORKER', 'CLAIMED', 'RETURNED'].includes(s.trip.state)) {
     line = 'Your trip pay is on its way. Keep this open to receive it.'; waiting = true;
   }
@@ -315,7 +344,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   return (
     <div className="advice" aria-live="polite">
       {body}
-      {owed && <p className="quiet small">If your phone is off, your pay waits up to {lapse} after each block.</p>}
+      {owed && <p className="quiet small">If your phone is off, your pay waits for you, up to {lapse} after each part ends.</p>}
     </div>
   );
 }
@@ -323,8 +352,8 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
 function Details({ shift: s }: { shift: Shift }) {
   return (
     <dl className="facts">
-      <div><dt>Pay</dt><dd>{s.blocks.length} block{s.blocks.length > 1 ? 's' : ''} of {money(s.payPerBlockCents)}, {blockLength(s)}. Paid as each block ends.</dd></div>
-      {tripCents(s) > 0 && <div><dt>Late cancel</dt><dd>{money(tripCents(s))} for your trip if they cancel less than {hours(s.cutoffMinutes)} before</dd></div>}
+      <div><dt>Pay</dt><dd>{payLine(s)}</dd></div>
+      {tripCents(s) > 0 && <div><dt>Late cancel</dt><dd>{money(tripCents(s))} for your trip if they cancel {lateWords(s)}</dd></div>}
       <div><dt>You pay</dt><dd>Nothing</dd></div>
     </dl>
   );
@@ -335,17 +364,17 @@ function Holds({ shift: s }: { shift: Shift }) {
   if (['PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'NOT_FUNDED'].includes(s.state)) return null;
   const showTrip = s.trip && (s.state === 'CANCELLED_LATE' || s.state === 'SET_ASIDE');
   return (
-    <section aria-label="Your pay, block by block">
+    <section aria-label="Your pay, part by part">
       <ul className="holds">
         {s.blocks.map(b => (
           <li key={b.i} className={'hold ' + b.state.toLowerCase()}>
-            <span>Block {b.i + 1}</span><span>{money(b.payCents)}</span><span className="word">{holdWord(b)}</span>
+            <span>{partRange(s, b.i)}</span><span>{money(b.payCents)}</span><span className="word">{holdWord(b)}</span>
           </li>
         ))}
         {showTrip && s.trip && (
           <li className={'hold ' + s.trip.state.toLowerCase()}>
             <span>Trip pay</span><span>{money(s.trip.payCents)}</span>
-            <span className="word">{s.state === 'SET_ASIDE' ? (s.arrivedAt ? 'yours if they keep you out' : 'only if they cancel late') : holdWord(s.trip)}</span>
+            <span className="word">{s.state === 'SET_ASIDE' ? (s.arrivedAt ? 'yours if they keep you out' : `only if they cancel ${lateWords(s)}`) : holdWord(s.trip)}</span>
           </li>
         )}
       </ul>

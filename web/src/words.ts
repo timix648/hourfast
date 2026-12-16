@@ -27,25 +27,53 @@ export const currentBlock = (s: Shift) =>
 
 /** The firm's late-cancel cut-off in words, e.g. "2 hours" or "90 minutes". */
 export const hours = (m: number) => m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} minutes`;
-/** What "late" means for this shift, so the worker never has to guess. */
-export const lateWords = (s: Shift) => `less than ${hours(s.cutoffMinutes)} before`;
+/** The moment after which a cancel counts as late. */
+export const cutoffAt = (s: Shift) => new Date(Date.parse(s.startsAt) - s.cutoffMinutes * 60e3).toISOString();
+/** What "late" means for this shift as a clock time, so the worker never has to do sums: "after 1:45 PM". */
+export const lateWords = (s: Shift) => `after ${clock(cutoffAt(s))}`;
+
+const partMs = (s: Shift) => (s.demoBlockSeconds ? s.demoBlockSeconds * 1000 : s.blockMinutes * 60000);
+/** When part i of the shift runs: from clock-in once the worker has started, otherwise from the planned start. */
+export function partTimes(s: Shift, i: number): { start: number; end: number } {
+  const started = [...s.events].reverse().find(e => e.kind === 'block_started' && e.block === i);
+  const inAt = s.events.find(e => e.kind === 'clocked_in');
+  const start = started ? Date.parse(started.at) : (inAt ? Date.parse(inAt.at) : Date.parse(s.startsAt)) + i * partMs(s);
+  return { start, end: start + partMs(s) };
+}
+const iso = (ms: number) => new Date(ms).toISOString();
+/** "6:00 to 7:30 PM": workers think in times, not blocks. */
+export const partRange = (s: Shift, i: number) => { const t = partTimes(s, i); return `${clock(iso(t.start))} to ${clock(iso(t.end))}`; };
+/** "at 7:30 PM" for when part i is paid. */
+export const paidAtWords = (s: Shift, i: number) => `at ${clock(iso(partTimes(s, i).end))}`;
+/** How often pay arrives: "every 90 minutes", "every minute (demo)". */
+export function payEvery(s: Shift): string {
+  if (s.demoBlockSeconds) return s.demoBlockSeconds === 60 ? 'every minute (demo)' : `every ${s.demoBlockSeconds} seconds (demo)`;
+  return `every ${hours(s.blockMinutes)}`;
+}
+/** One line for the pay: "$72, paid in 3 parts, every 90 minutes." */
+export const payLine = (s: Shift) => s.blocks.length === 1
+  ? `${money(shiftPayCents(s))}, paid when the shift ends.`
+  : `${money(shiftPayCents(s))}, paid in ${s.blocks.length} parts as the shift goes, ${payEvery(s)}.`;
 
 export function workerHeadline(s: Shift): string {
   const pay = money(shiftPayCents(s)), trip = money(tripCents(s));
   switch (s.state) {
-    case 'PROPOSED': return `${pay} for this shift. Nothing is locked in yet.`;
-    case 'ACCEPTED': return s.autoLock && s.lockOpensAt && !s.demoBlockSeconds ? `Accepted. Your pay will be locked in by itself at ${when(s.lockOpensAt)}. Don't travel before it shows.` : "Accepted. Waiting for the firm to lock in your pay. Don't travel yet.";
-    case 'SETTING_ASIDE': return 'Locking in your pay.';
-    case 'SET_ASIDE': return tripCents(s) ? `${pay} locked in. If they cancel ${lateWords(s)}, ${trip} is yours for the trip.` : `${pay} locked in.`;
+    case 'PROPOSED': return 'for this shift. Not locked in yet.';
+    case 'ACCEPTED': return s.autoLock && s.lockOpensAt && !s.demoBlockSeconds
+      ? `Your ${pay} will be locked in at ${clock(s.lockOpensAt)}. Wait for it before you leave.`
+      : `${s.firm.name} has not locked in your ${pay}. This screen will change the moment they do.`;
+    case 'SETTING_ASIDE': return `Locking in your ${pay} now.`;
+    case 'SET_ASIDE': return tripCents(s) ? `${pay} is locked in for you. If they cancel ${lateWords(s)}, ${trip} is yours for the trip.` : `${pay} is locked in for you.`;
     case 'IN_PROGRESS': {
-      const b = currentBlock(s), n = b ? b.i + 1 : s.blocks.filter(isPaid).length;
-      return `Block ${n} of ${s.blocks.length}. ${money(paidCents(s))} paid so far.`;
+      const b = currentBlock(s);
+      return b ? `Working ${partRange(s, b.i)}. ${money(paidCents(s))} paid so far.` : `${money(paidCents(s))} paid so far.`;
     }
     case 'CANCELLED_LATE':
       if (s.lateUnfunded) return 'They cancelled before your pay was locked in. Nothing was locked in, so nothing is owed. It goes on their record.';
       if (s.notLetIn) return `The shift did not start after you arrived. ${trip}, for the trip.`;
       if (s.trip?.state === 'RETURNED') return `They cancelled. The ${trip} trip pay was not collected in time and went back.`;
-      return `They cancelled. ${trip}, for the trip.`;
+      if (s.trip && isPaid(s.trip)) return `They cancelled late. ${trip} for your trip is in your wallet. You did not have to ask.`;
+      return `They cancelled late. ${trip} for your trip is on its way.`;
     case 'CANCELLED_EARLY': return 'They cancelled in time. Nothing is owed.';
     case 'DONE': return `Finished. ${money(paidCents(s))} paid.`;
     case 'NO_SHOW': return 'You did not clock in. The pay went back to the firm.';
@@ -62,8 +90,8 @@ export function firmHeadline(s: Shift): string {
     case 'SETTING_ASIDE': return 'Locking in the pay.';
     case 'SET_ASIDE': return s.arrivedAt ? `${who} is at the door. Show the door code.` : 'Pay locked in.';
     case 'IN_PROGRESS': {
-      const b = currentBlock(s), n = b ? b.i + 1 : s.blocks.filter(isPaid).length;
-      return `${who} is here. Block ${n} of ${s.blocks.length}.`;
+      const b = currentBlock(s);
+      return b ? `${who} is working, ${partRange(s, b.i)}.` : `${who} is working.`;
     }
     case 'CANCELLED_LATE':
       if (s.lateUnfunded) return 'Cancelled late, before the pay was locked in. Nothing was locked in, but it counts on your record.';
@@ -108,7 +136,7 @@ export const FINAL: Shift['state'][] = ['CANCELLED_LATE', 'CANCELLED_EARLY', 'DO
 /** "Tue 15 Dec" */
 export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 /** "2:04 PM" */
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 /** "Tue 15 Dec, 2:04 PM" */
 export const when = (iso: string) => `${day(iso)}, ${clock(iso)}`;
 /** The start to show: once the worker has clocked in, the real start (a demo shift starts when the code is entered). */
