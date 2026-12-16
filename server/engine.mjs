@@ -63,6 +63,8 @@ export class Engine {
   async lockOne(b, s) { // the firm's node, or the firm's own outside wallet, pays the desk a hold on the phone's hash. Safe to repeat.
     let i = await invoice('D', b.hash);
     if (!i) { b.lockedAt = Date.now(); i = await rpc('D', 'new_invoice', { amount: units(b.payCents + b.feeCents), currency: 'Fibt', payment_hash: b.hash, hash_algorithm: 'sha256', udt_type_script: UDT, final_expiry_delta: ms(59), expiry: '0xe10', description: 'Hourfast shift pay' }); }
+    // A hold on this hash for a different amount was made for something else (a hash reused from another shift): never count it as ours.
+    if (BigInt(i.invoice?.amount ?? 0) !== BigInt(units(b.payCents + b.feeCents))) { s && (s.why = 'This payment code was already used for a different amount.'); return 'failed'; }
     b.lockedAt ??= Date.now(); // after a crash the hold exists but its time was not saved: the earlier time is safer, so never move it later
     b.holdInvoice ??= i.invoice_address;
     if (i.status === 'Received') {
@@ -82,6 +84,7 @@ export class Engine {
   notFunded(s) { if (s.state !== 'SETTING_ASIDE') return; s.state = 'NOT_FUNDED'; this.say(s, 'not_funded', s.why || 'The pay could not be set aside. Nothing was taken.'); }
   async giveBack(s, b) {
     const i = await invoice('D', b.hash);
+    if (i && BigInt(i.invoice?.amount ?? 0) !== BigInt(units(b.payCents + b.feeCents))) { b.state = 'RETURNED'; return; } // someone else's hold on a reused hash: never touch it
     if (i && i.status !== 'Cancelled') { if (i.status === 'Paid') return this.set(s, b, 'REVIEW', 'We are checking this payment.'); await rpc('D', 'cancel_invoice', { payment_hash: b.hash }); }
     if (s.payer === 'own') { if ((await invoice('D', b.hash))?.status !== 'Cancelled' && i) return; } else { const p = await payment('E', b.hash); if (p && p.status !== 'Failed') return; } // the firm has its money only when its own node says so; an outside wallet gets it back when the desk cancels
     this.set(s, b, 'RETURNED', `Block ${b.i + 1} went back to the firm.`);

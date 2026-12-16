@@ -12,7 +12,7 @@ mock.module('../nodes.mjs', { namedExports: {
   invoice: async (n, h) => sim.invoices.get(h) ?? null,
   payment: async (n, h) => (n === 'E' ? sim.firmPays : sim.deskPays).get(h) ?? null,
   rpc: async (n, m, p) => { sim.calls.push(n + '.' + m);
-    if (n === 'D' && m === 'new_invoice') { const i = { status: 'Open', invoice_address: 'hold:' + p.payment_hash }; sim.invoices.set(p.payment_hash, i); return i; }
+    if (n === 'D' && m === 'new_invoice') { const i = { status: 'Open', invoice_address: 'hold:' + p.payment_hash, invoice: { amount: p.amount } }; sim.invoices.set(p.payment_hash, i); return i; }
     if (n === 'E' && m === 'send_payment') { const h = p.invoice.slice(5); if (sim.firmFails) { sim.firmPays.set(h, { status: 'Failed' }); return {}; } sim.invoices.get(h).status = 'Received'; sim.firmPays.set(h, { status: 'Inflight' }); return {}; }
     if (n === 'D' && m === 'send_payment') { const h = p.invoice.slice(7); sim.deskPays.set(h, sim.phoneOn ? { status: 'Success', payment_preimage: sim.secrets.get(h) } : { status: 'Inflight' }); return {}; }
     if (n === 'D' && m === 'settle_invoice') { const i = sim.invoices.get(p.payment_hash); assert.equal('0x' + createHash('sha256').update(Buffer.from(p.payment_preimage.slice(2), 'hex')).digest('hex'), p.payment_hash, 'settled with the right secret'); i.status = 'Paid'; sim.firmPays.get(p.payment_hash).status = 'Success'; return {}; }
@@ -105,6 +105,12 @@ test('the desk refuses to pay a block once too little time is left on the firm h
 test('if the firm cannot pay the holds, the shift is not funded and nothing is taken', async () => {
   fresh(); sim.firmFails = true; const x = setup(); x.accept(); await x.setAside(); await x.run();
   assert.equal(x.s.state, 'NOT_FUNDED');
+});
+
+test('a hash already held for a different amount (reused from another shift) is never counted as set aside', async () => {
+  fresh(); const x = setup(); x.accept(); const h = x.s.blocks[0].hash; sim.invoices.set(h, { status: 'Received', invoice_address: 'hold:' + h, invoice: { amount: '0x1' } });
+  await x.setAside(); await x.run();
+  assert.equal(x.s.state, 'NOT_FUNDED'); assert.equal(sim.calls.filter(c => c === 'D.send_payment').length, 0); assert.equal(sim.invoices.get(h).status, 'Received');
 });
 
 test('rolling lock: only trip pay and block 1 are locked at first; block 2 is locked while block 1 runs', async () => {

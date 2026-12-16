@@ -159,6 +159,8 @@ const routes = [
   ['GET', /^\/api\/hashes\/(0x[0-9a-f]{64})$/, ([h]) => { const r = q.byHash.get('%' + h + '%'); if (!r) throw new Bad(404, 'not_found', 'Unknown payment.'); return { shift: view(JSON.parse(r.body)) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/accept$/, ([i], b) => { const s = get(i); need(s, 'PROPOSED');
     if (!text(b.workerName, 40) || !Array.isArray(b.hashes) || b.hashes.length !== items(s).length || !b.hashes.every(h => /^0x[0-9a-f]{64}$/.test(h)) || new Set(b.hashes).size !== b.hashes.length) throw new Bad(400, 'bad_input', 'Need a name, one different hash per block, and one more for trip pay.');
+    // Every hash must be new: a hash used by another shift would point at that shift's hold, so the desk could pay out money this firm never set aside.
+    if (b.hashes.some(h => q.byHash.get('%' + h + '%'))) throw new Bad(409, 'hash_used', 'These payment codes were already used for another shift. Open the shift again to make new ones.');
     const key = randomBytes(24).toString('base64url'); s.worker = { name: text(b.workerName, 40), ...(/^0x[0-9a-f]{40}$/.test(b.workerLock || '') ? { lock: b.workerLock } : {}) }; s.workerKey = sha(key); items(s).forEach((x, k) => x.hash = b.hashes[k]); s.state = 'ACCEPTED'; say(s, 'shift_accepted', `${s.worker.name} accepted.`); return { shift: view(s), workerKey: key }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/set-aside$/, ([i], body, k) => { const s = get(i); who(s, 'firm', k); need(s, 'ACCEPTED'); return { shift: view(setAside(s, body.payWith === 'own')) }; }],
   // The firm can ask us to set the pay aside by itself the moment the 6-hour window opens, so a busy firm cannot forget.
