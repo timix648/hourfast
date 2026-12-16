@@ -92,6 +92,7 @@ export const api = {
   get: (id: string) => call<{ shift: Shift }>('/shifts/' + id),
   accept: (id: string, workerName: string, hashes: string[], workerLock?: string) =>
     call<{ shift: Shift; workerKey?: string }>(`/shifts/${id}/accept`, { workerName, hashes, ...(workerLock ? { workerLock } : {}) }),
+  borrow: (id: string, firmKey?: string) => call<{ shift: Shift; workerKey: string; doorCode: string }>(`/shifts/${id}/test-phone`, {}, firmKey),
   arrived: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/arrived`, {}, key),
   setAside: (id: string, key?: string, payWith?: 'own') => call<{ shift: Shift }>(`/shifts/${id}/set-aside`, payWith ? { payWith } : {}, key),
   clockIn: (id: string, doorCode: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/clock-in`, { doorCode }, key),

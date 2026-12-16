@@ -4,7 +4,7 @@ import { api, saved } from '../api';
 import { Action, Copy, Loading, Page, Problem, useShift } from '../ui';
 import { firmHeadline, firmHoldWord, FINAL, money, workerName } from '../words';
 
-const KEY = 'hf.breakShift';
+const KEY = 'hf.breakShift', BKEY = 'hf.borrowed.';
 
 /** A guided page for judges: run a short real shift and try the ways it can go wrong. */
 export default function Break() {
@@ -65,6 +65,7 @@ function StopButtons({ id, firmKey }: { id: string; firmKey?: string }) {
 }
 
 function Run({ id, onNew }: { id: string; onNew: () => void }) {
+  const [borrowed, setBorrowed] = useState<string | null>(() => localStorage.getItem(BKEY + id));
   const { shift: s, setShift, error, retry } = useShift(id);
   const firm = saved.firm(id);
   if (!s) return error ? <Problem error={error} retry={retry} /> : <Loading />;
@@ -80,6 +81,15 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
           <p>Open this link on another phone, or in a new tab, and accept. The first time, the wallet takes about two minutes to start. You can carry on while it does.</p>
           <div className="row"><code className="link">{worker}</code><Copy text={worker} label="Copy link" />
             <a className="btn ghost small" href={worker} target="_blank" rel="noreferrer">Open as the worker</a></div>
+          {s.state === 'PROPOSED' && !borrowed && <div className="stack tight">
+            <p className="quiet small">No second phone, or short on time? Borrow one of our test phones. It is a real Fiber wallet run by Hourfast (so its keys are ours, not yours) and it accepts in seconds.</p>
+            <Action kind="ghost" busyText="Borrowing" onRun={async () => { const r = await api.borrow(id, key); localStorage.setItem(BKEY + id, r.workerKey); setBorrowed(r.workerKey); setShift(r.shift); }}>Use our test phone</Action>
+          </div>}
+          {borrowed && <p className="quiet small">Our test phone is the worker for this shift. Its pay lands in its own Fiber wallet.</p>}
+          {borrowed && s.state === 'SET_ASIDE' && <div className="row">
+            <Action kind="go" busyText="Starting" onRun={async () => setShift((await api.clockIn(id, firm?.doorCode ?? '', borrowed)).shift)}>The worker arrives and enters the code</Action>
+            {!s.arrivedAt && <Action kind="ghost" busyText="Telling the firm" onRun={async () => setShift((await api.arrived(id, borrowed)).shift)}>The worker is at the door, kept out</Action>}
+          </div>}
         </li>
         <li className={s.state === 'ACCEPTED' ? 'now' : s.state === 'PROPOSED' ? '' : 'past'}>
           <h2>Be the firm: set the pay aside</h2>

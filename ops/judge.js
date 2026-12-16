@@ -13,7 +13,7 @@ async function refresh() {
   $('m-aside').textContent = usd(s.totals.setAsideCents); $('m-paid').textContent = usd(s.totals.paidCents); $('m-back').textContent = usd(s.totals.returnedCents);
   enable(['aside', 'aside-own'], s.state === 'ACCEPTED');
   const own = s.payTheseInvoices || []; $('own').hidden = !own.length; $('own-list').replaceChildren(...own.map(x => { const li = document.createElement('li'), code = document.createElement('code'); li.textContent = `${x.item}: ${usd(x.cents)}`; code.textContent = x.invoice; li.append(code); return li; })); enable(['clock', 'late'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['end'], s.state === 'IN_PROGRESS');
-  enable(['accept'], s.state === 'PROPOSED'); enable(['arrived'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['post', 'post-rolling'], ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(s.state));
+  enable(['accept', 'borrow'], s.state === 'PROPOSED'); enable(['arrived'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['post', 'post-rolling'], ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(s.state));
   const owe = [...s.blocks, s.trip].some(b => ['DUE', 'PAYING'].includes(b.state)), done = [...s.blocks, s.trip].every(b => ['CLAIMED', 'RETURNED', 'REVIEW', 'PROPOSED'].includes(b.state));
   if (!phoneOn) return say('', '');
   if (s.state === 'PROPOSED') say(usd(s.blocks.length * s.payPerBlockCents) + ' for this shift', 'Nothing is set aside yet.');
@@ -40,8 +40,11 @@ async function showReceipt() {
 }
 const post = async lockMode => { enable(['post', 'post-rolling'], false); $('log').innerHTML = ''; seen = 0; $('proof').innerHTML = '';
   const a = await api('/shifts', { firmName: 'Demo Catering', title: 'Waiter', blocks: 2, payPerBlockCents: 200, tripPayCents: 100, demoBlockSeconds: 30, cutoffMinutes: 120, lockMode, startsAt: new Date(Date.now() + 60 * 60000).toISOString() });
-  S = { ...S, id: a.shift.id, f: a.firmKey, door: a.doorCode, receipted: false }; save(); refresh(); };
+  S = { ...S, id: a.shift.id, f: a.firmKey, door: a.doorCode, receipted: false, w: undefined, borrowed: false }; save(); refresh(); };
 $('post').onclick = () => post('all'); $('post-rolling').onclick = () => post('rolling');
+$('borrow').onclick = async () => { enable(['accept', 'borrow'], false);
+  try { const x = await api(`/shifts/${S.id}/test-phone`, {}, S.f); S.w = x.workerKey; S.borrowed = true; save(); log('Our test phone accepted. It is a real Fiber wallet run by us; the pay you see lands in its wallet.'); }
+  catch (e) { log(e.message); } refresh(); };
 $('accept').onclick = async () => { enable(['accept'], false);
   if (S.ready) { const room = await w.canReceive(shift.blocks.length * shift.payPerBlockCents + shift.trip.payCents); if (!room.ok) { say('Your wallet is full', `It can receive ${usd(room.roomCents)} more. Cash out first.`); enable(['accept']); return; } }
   const hashes = await w.makeHashes(S.id, 3), x = await api(`/shifts/${S.id}/accept`, { workerName: 'You', hashes, workerLock: await w.workerLock() }); S.w = x.workerKey; save(); w.startReceiving(S.id, S.w); refresh(); };
@@ -52,7 +55,7 @@ $('late').onclick = async () => { await api(`/shifts/${S.id}/cancel`, {}, S.f); 
 $('arrived').onclick = async () => { await api(`/shifts/${S.id}/arrived`, {}, S.w); log('The firm is keeping the worker out. In 60 seconds trip pay becomes owed.'); refresh(); };
 $('end').onclick = async () => { await api(`/shifts/${S.id}/end-early`, {}, S.f); refresh(); };
 $('power').onclick = async () => { phoneOn = !phoneOn; $('phone').classList.toggle('off', !phoneOn); $('power').textContent = phoneOn ? 'Switch the phone off' : 'Switch the phone on';
-  $('power').disabled = true; if (phoneOn) { await w.startReceiving(S.id, S.w); log('Phone switched on.'); } else { await w.stop(); log('Phone switched off. Its wallet is shut down: it cannot sign or receive.'); } $('power').disabled = false; refresh(); };
+  $('power').disabled = true; if (phoneOn) { if (!S.borrowed) await w.startReceiving(S.id, S.w); log('Phone switched on.'); } else { await w.stop(); log('Phone switched off. Its wallet is shut down: it cannot sign or receive.'); } $('power').disabled = false; refresh(); };
 for (const [id, what] of [['kill-desk', 'desk'], ['kill-api', 'backend']]) $(id).onclick = async () => { try { if (!S.id) return log('Post a shift first. Stopping a service works only during your own demo shift.'); const r = await api('/demo/break', { what, shiftId: S.id }, S.f); log(r.note); } catch (e) { log(e.message); } };
 $('publish').onclick = async () => { enable(['publish'], false); $('mine').textContent = 'Saving your record with your own key. About a minute.';
   try { const r = await w.publishRecord(); const lock = await w.workerLock();
@@ -63,6 +66,6 @@ const firmCheck = async () => { try { const c = await w.checkFirm('firm_demo'); 
   firmCheck(); setInterval(() => refresh().catch(() => {}), 1500);
   setInterval(async () => { try { const d = await api('/demo/status'), b = d.lastBreak, ago = b ? (Date.now() - Date.parse(b.at)) / 1000 : 1e9; $('banner').style.display = ago < 60 ? 'block' : 'none'; if (ago < 60) $('banner').textContent = `Someone stopped our ${b.what} ${Math.round(ago)} seconds ago. It restarts by itself, and payments catch up.`; } catch { } }, 5000);
   for (let i = 0; ; i++) try { await w.join(); break; } catch (e) { $('p-status').textContent = 'Retrying: ' + e.message; if (i > 5) return say('This did not work', e.message); await sleep(4000); }
-  S.ready = true; save(); enable(['power']); if (S.id && S.w) w.startReceiving(S.id, S.w);
+  S.ready = true; save(); enable(['power']); if (S.id && S.w && !S.borrowed) w.startReceiving(S.id, S.w);
   say('Your wallet is ready', 'Now post a shift as the firm, on the left.'); $('p-bal').textContent = usd(await w.balanceCents()); refresh();
 })();

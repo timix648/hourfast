@@ -20,7 +20,7 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 
 ## Try it (about 5 minutes)
 
-A new wallet takes about two minutes to open the first time; everything after that takes seconds.
+A new wallet takes about two minutes to open the first time; everything after that takes seconds. **No second phone, or short on time?** Press **Use our test phone** (on /break) or **Skip the wait** (on the judge page): one of our two test phones, a real Fiber wallet that we run, accepts the shift in seconds and takes its pay like a worker's phone would. In our test the first block was paid 69 seconds after borrowing it, including setting the pay aside and a 30-second block.
 
 **On two screens, as a firm and a worker would use it:** open **https://hourfast.tech/break**, press **Start a test shift**, and open the worker link on your phone (or a second tab). The page walks you through a late cancel, a phone switched off, a worker kept out at the door, losing the phone, paying from your own Fiber wallet, and stopping our services.
 
@@ -232,7 +232,8 @@ The screens and the backend agree on these routes. The mock in `mock/server.mjs`
 - **Hosted LSP made this possible.** Keys on the phone, and pay that waits while the phone is off, are the product.
 - **The same-hash desk pattern** from the LSP's own tests (`lsp/tests/same_hash.rs`, in CKB) worked in SUSD on testnet.
 - **We changed one line in fiber-lsp-sdk 0.1.1** so an invoice can use a secret the app already made. The signer's checks are untouched. See `server/patch-sdk.mjs`. We sent it upstream with a test as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2): the SDK's own suite passes with it (67 tests, 0 failures).
-- **The SDK allows one open payment or invoice per wallet**, has no cancel method (we call the tenant RPC directly), and has no watchtower support yet.
+- **The SDK allows one open payment or invoice per wallet**, and has no cancel method (we call the tenant RPC directly).
+- **The hub's built-in watchtower watches every worker's channel.** We checked: the watchtower reports a status for a test wallet's channel and "watched channel not found" for a made-up one. If the hub has to settle a channel on chain while the phone is off, it pauses for the phone's signature (`submit_watchtower_signature`). The TypeScript SDK does not answer that request yet, and neither does our wallet; that is next.
 
 ## Roadmap
 

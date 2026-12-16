@@ -219,6 +219,11 @@ On the new wallet the time per payment grew from 6.9 s to about 10 s within its 
 
 **Why we are slower than entries that settle in milliseconds:** their worker or seller runs a node, or the platform holds the keys. Ours keeps the keys on the worker's phone and signs through the hosted LSP, which takes several round trips per payment. That is the price of a wallet the worker owns and of pay that waits while the phone is off. Seconds are fine for shift pay; the growth with history is what matters, and it is upstream's to fix.
 
+## Test phones for judges and the watchtower (16 December)
+
+- **Two test phones** (`judge1`, `judge2`): real hosted-LSP wallets run by our server, lent to a judge for a fresh demo shift. Borrowing on the live site: accepted in 3 s; the first block paid 49 s after the start with 30-second blocks; the full two-block shift settled in 83 s. On the judge page in a browser, the first block was paid 69 s after pressing the button; on /break (60-second blocks), 94 s. A phone cashes itself out when its room falls below $10, and is free again when its shift ends. At most 6 borrows per hour per address.
+- **The hub's built-in watchtower watches every worker's channel.** For a test wallet's channel, `get_watchtower_signing_status` returns `NoSignatureRequired`; for a made-up channel it returns "watched channel not found". If the hub must settle on chain while the phone is off, it waits for the phone's signature; our wallet does not answer that request yet.
+
 ## What we learned
 - Our nodes do not reconnect by themselves after a crash, because they use private addresses. `ops/links.py` does it. The first desk-crash claim could not complete until they were reconnected.
 - A worker with $100 of receiving room can earn $100 in total before the wallet needs more room. The engine must watch this and add room.

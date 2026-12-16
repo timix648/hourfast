@@ -1,6 +1,6 @@
 // Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
 import http from 'node:http'; import { execFileSync } from 'node:child_process'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
-import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts, workerEntry, freeze } from './record.mjs'; import { receipt, publicKey, attest } from './receipts.mjs'; import { chain } from './record.mjs'; import { rpc, units, UDT, invoice, payment } from './nodes.mjs'; import { readFileSync as readSecret } from 'node:fs';
+import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts, workerEntry, freeze } from './record.mjs'; import { receipt, publicKey, attest } from './receipts.mjs'; import { lendTestPhone, testPhonesFree } from './testphone.mjs'; import { chain } from './record.mjs'; import { rpc, units, UDT, invoice, payment } from './nodes.mjs'; import { readFileSync as readSecret } from 'node:fs';
 const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/var/lib/hourfast/hourfast.db';
 const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT); CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY, box TEXT, at INT)');
 const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200'), everything: db.prepare('SELECT body FROM shifts'), byHash: db.prepare('SELECT body FROM shifts WHERE body LIKE ? LIMIT 1') };
@@ -16,7 +16,7 @@ const pub = b => ({ i: b.i, payCents: b.payCents, hash: b.hash, state: b.state, 
 const view = s => { const sum = f => s.blocks.filter(f).reduce((a, b) => a + b.payCents, 0);
   return { id: s.id, firm: s.firm, lockMode: s.lockMode || 'all', title: s.title, place: s.place, startsAt: s.startsAt, blockMinutes: s.blockMinutes, cutoffMinutes: s.cutoffMinutes, payPerBlockCents: s.payPerBlockCents, feeCents: s.feeCents, worker: s.worker, state: s.state, demoBlockSeconds: s.demoBlockSeconds,
     openBy: s.firstDueAt ? new Date(s.firstDueAt + 12 * 3600000).toISOString() : null, lockCents: items(s).reduce((a, b) => a + b.payCents + b.feeCents, 0), trip: pub(s.trip), blocks: s.blocks.map(pub), events: s.events, createdAt: s.createdAt,
-    payer: s.payer || 'demo', payTheseInvoices: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? items(s).filter(b => b.holdInvoice && b.state === 'PROPOSED').map(b => ({ item: b.trip ? 'trip' : 'block ' + (b.i + 1), cents: b.payCents + b.feeCents, invoice: b.holdInvoice, paid: !!b.heldAt })) : [], payBy: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? new Date(s.askedAt + 30 * 60000).toISOString() : null, arrivedAt: s.arrivedAt ? new Date(s.arrivedAt).toISOString() : null, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded,
+    payer: s.payer || 'demo', testPhone: !!s.testPhone, payTheseInvoices: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? items(s).filter(b => b.holdInvoice && b.state === 'PROPOSED').map(b => ({ item: b.trip ? 'trip' : 'block ' + (b.i + 1), cents: b.payCents + b.feeCents, invoice: b.holdInvoice, paid: !!b.heldAt })) : [], payBy: s.payer === 'own' && s.state === 'SETTING_ASIDE' ? new Date(s.askedAt + 30 * 60000).toISOString() : null, arrivedAt: s.arrivedAt ? new Date(s.arrivedAt).toISOString() : null, notLetIn: !!s.notLetIn, lateUnfunded: !!s.lateUnfunded,
     totals: { setAsideCents: sum(b => ['SET_ASIDE', 'STARTED', 'DUE', 'PAYING'].includes(b.state)), paidCents: sum(b => ['PAID_WORKER', 'CLAIMED'].includes(b.state)) + (['PAID_WORKER', 'CLAIMED'].includes(s.trip.state) ? s.trip.payCents : 0), returnedCents: sum(b => b.state === 'RETURNED') } }; };
 const get = i => store.get(i) ?? (() => { throw new Bad(404, 'not_found', 'That shift does not exist.'); })();
 const need = (s, ...st) => { if (!st.includes(s.state)) throw new Bad(409, 'wrong_state', `Not possible while the shift is ${s.state}.`); };
@@ -176,7 +176,15 @@ const routes = [
   ['POST', /^\/api\/wallet\/cashout$/, async (_, b) => { if (!int(b.cents, 100, 10000)) throw new Bad(400, 'bad_input', 'Cash out $1 to $100.'); // test money goes back to our LSP, standing in for a bank transfer
     const { invoice_address } = await rpc('T', 'new_invoice', { amount: units(b.cents), currency: 'Fibt', payment_preimage: '0x' + randomBytes(32).toString('hex'), hash_algorithm: 'sha256', udt_type_script: UDT, expiry: '0x258', description: 'Hourfast test cash out' }); return { invoice: invoice_address }; }],
   ['POST', /^\/api\/demo\/break$/, (_, b, k, ip) => breakIt(b.what, b.shiftId, k, ip)],
-  ['GET', /^\/api\/demo\/status$/, () => ({ lastBreak: lastBreak ? { what: lastWhat, at: new Date(lastBreak).toISOString() } : null })],
+  // A judge with no second phone can borrow one of our test phones for a fresh demo shift. Real Fiber wallet, run by us.
+  ['POST', /^\/api\/shifts\/(\w+)\/test-phone$/, async ([i], _b, k, ip) => { const s = get(i); who(s, 'firm', k); need(s, 'PROPOSED');
+    if (!s.demoBlockSeconds || Date.now() - Date.parse(s.createdAt) > 2 * 3600000) throw new Bad(409, 'not_now', 'Our test phone works only for a demo shift you just posted.');
+    if (ip !== 'local' && hits('testphone', ip, 36e5) >= 6) throw new Bad(429, 'limit', 'You have borrowed our test phone a lot this hour. Please use your own phone, or wait a while.');
+    const got = await lendTestPhone(s, `http://127.0.0.1:${PORT}`); if (!got) throw new Bad(503, 'busy', 'Both test phones are busy. Use your own phone, or try again in a few minutes.');
+    if (ip !== 'local') hit('testphone', ip);
+    const x = get(i); x.testPhone = true; say(x, 'test_phone', 'Our test phone accepted the shift. It is a real Fiber wallet run by Hourfast, so its keys are ours.');
+    return { shift: view(x), workerKey: got.workerKey, doorCode: x.doorCode }; }],
+  ['GET', /^\/api\/demo\/status$/, () => ({ lastBreak: lastBreak ? { what: lastWhat, at: new Date(lastBreak).toISOString() } : null, testPhonesFree: testPhonesFree() })],
   ['GET', /^\/api\/proof$/, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) })],
 ];
 const server = http.createServer(async (rq, r) => {
