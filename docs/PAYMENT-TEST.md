@@ -254,3 +254,7 @@ The test phones used to start a new process for every borrow, and each new proce
 | Always on, fresh wallets | 6.6, 7.5, 8.3, 8.3, 10.3, 10.3, 11.0 s |
 
 A worked 2-block shift: blocks paid 10.0 s and 12.3 s after they ended. If the hub refuses a phone's login (it happens under load), the phone restarts itself at once and picks up the same shift; one such case was caught and fixed during these tests.
+
+## Answering "I'm at the door" (16 December)
+
+Live test: a worker said they were at the door; the firm pressed "Nobody is at the door"; the shift closed as DISPUTED and all $2 + $1 went back to the firm. Disputing was refused before the worker said they had arrived, and without the firm's key. A disputed shift counts as neither a late cancel nor a no-show, but its line in the firm's public log says DISPUTED. The evidence check passed afterwards (161 of 161 receipts, firm record on CKB matching). Open shifts are no longer listed on /api/proof, so nobody can find one to take it first.

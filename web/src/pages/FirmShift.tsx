@@ -59,7 +59,11 @@ export default function FirmShift() {
             <div className="door">
               <p className="quiet">Door code. Show it to {workerName(s)} when they arrive.</p>
               {s.state === 'SET_ASIDE' && s.arrivedAt && (
-                <p className="strong">{workerName(s)} has been at the door since {clock(s.arrivedAt)}. If the shift has not started {s.demoBlockSeconds ? '1 minute' : '15 minutes'} after the start time, the trip pay goes to them.</p>
+                <>
+                  <p className="strong">{workerName(s)} has been at the door since {clock(s.arrivedAt)}. If the shift has not started {s.demoBlockSeconds ? '1 minute' : '15 minutes'} after the start time, the trip pay goes to them.</p>
+                  {key && <Action kind="ghost" busyText="Sending" onRun={async () => setShift((await api.disputeArrival(s.id, key)).shift)}>Nobody is at the door</Action>}
+                  <p className="quiet small">If you press this, the trip pay comes back to you and the shift is marked as disputed on your record and the worker's.</p>
+                </>
               )}
               <p className="code-big" aria-label={'Door code ' + mine.doorCode.split('').join(' ')}>{mine.doorCode.split('').map((d, i) => <span key={i} aria-hidden="true">{d}</span>)}</p>
             </div>

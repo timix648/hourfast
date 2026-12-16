@@ -8,7 +8,7 @@ import { money, when } from '../words';
 const STATE: Record<ShiftState, string> = {
   PROPOSED: 'Waiting for someone to accept', ACCEPTED: 'Accepted, pay not set aside yet', SETTING_ASIDE: 'Setting the pay aside',
   SET_ASIDE: 'Pay set aside', IN_PROGRESS: 'Working', DONE: 'Finished and paid', CANCELLED_LATE: 'Cancelled late',
-  CANCELLED_EARLY: 'Cancelled in time', NO_SHOW: 'Nobody came', NOT_FUNDED: 'Could not set aside',
+  CANCELLED_EARLY: 'Cancelled in time', NO_SHOW: 'Nobody came', DISPUTED: 'Arrival disputed', NOT_FUNDED: 'Could not set aside',
 };
 const OPEN: ShiftState[] = ['PROPOSED', 'ACCEPTED', 'SETTING_ASIDE', 'SET_ASIDE'];
 

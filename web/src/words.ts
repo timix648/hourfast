@@ -49,6 +49,7 @@ export function workerHeadline(s: Shift): string {
     case 'CANCELLED_EARLY': return 'They cancelled in time. Nothing is owed.';
     case 'DONE': return `Finished. ${money(paidCents(s))} paid.`;
     case 'NO_SHOW': return 'You did not clock in. The pay went back to the firm.';
+    case 'DISPUTED': return 'The firm says you were not at the door. The trip pay went back to them, and the shift is marked as disputed on their record and yours.';
     case 'NOT_FUNDED': return "Your pay could not be set aside. Don't travel.";
   }
 }
@@ -71,6 +72,7 @@ export function firmHeadline(s: Shift): string {
     case 'CANCELLED_EARLY': return 'Cancelled in time. Everything comes back.';
     case 'DONE': return 'Finished. Receipt ready.';
     case 'NO_SHOW': return 'Nobody clocked in. Everything came back to you.';
+    case 'DISPUTED': return 'You said nobody was at the door. The trip pay came back to you, and the shift is marked as disputed on your record and the worker\'s.';
     case 'NOT_FUNDED': return 'We could not set the pay aside. Nothing was taken.';
   }
 }
@@ -101,7 +103,7 @@ export function firmHoldWord(h: Hold): string {
   }
 }
 
-export const FINAL: Shift['state'][] = ['CANCELLED_LATE', 'CANCELLED_EARLY', 'DONE', 'NO_SHOW', 'NOT_FUNDED'];
+export const FINAL: Shift['state'][] = ['CANCELLED_LATE', 'CANCELLED_EARLY', 'DONE', 'NO_SHOW', 'DISPUTED', 'NOT_FUNDED'];
 
 /** "Tue 15 Dec" */
 export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });

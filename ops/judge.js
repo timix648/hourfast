@@ -13,7 +13,7 @@ async function refresh() {
   $('m-aside').textContent = usd(s.totals.setAsideCents); $('m-paid').textContent = usd(s.totals.paidCents); $('m-back').textContent = usd(s.totals.returnedCents);
   enable(['aside', 'aside-own'], s.state === 'ACCEPTED');
   const own = s.payTheseInvoices || []; $('own').hidden = !own.length; $('own-list').replaceChildren(...own.map(x => { const li = document.createElement('li'), code = document.createElement('code'); li.textContent = `${x.item}: ${usd(x.cents)}`; code.textContent = x.invoice; li.append(code); return li; })); enable(['clock', 'late'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['end'], s.state === 'IN_PROGRESS');
-  enable(['accept', 'borrow'], s.state === 'PROPOSED'); enable(['arrived'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['post', 'post-rolling'], ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(s.state));
+  enable(['accept', 'borrow'], s.state === 'PROPOSED'); enable(['arrived'], s.state === 'SET_ASIDE' && !s.arrivedAt); enable(['dispute'], s.state === 'SET_ASIDE' && !!s.arrivedAt); enable(['post', 'post-rolling'], ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'DISPUTED', 'NOT_FUNDED'].includes(s.state));
   const owe = [...s.blocks, s.trip].some(b => ['DUE', 'PAYING'].includes(b.state)), done = [...s.blocks, s.trip].every(b => ['CLAIMED', 'RETURNED', 'REVIEW', 'PROPOSED'].includes(b.state));
   if (!phoneOn) return say('', '');
   if (s.state === 'PROPOSED') say(usd(s.blocks.length * s.payPerBlockCents) + ' for this shift', 'Nothing is set aside yet.');
@@ -23,7 +23,7 @@ async function refresh() {
   else if (s.state === 'CANCELLED_LATE') say(done ? `They cancelled. ${usd(s.trip.payCents)}, for the trip.` : 'They cancelled late', done ? 'Paid to your wallet.' : 'Your trip pay is on its way.');
   else if (s.state === 'CANCELLED_EARLY') say('They cancelled in time', 'Nothing is owed.');
   else if (s.state === 'DONE') say(owe ? 'Your pay is on its way' : `Finished. ${usd(s.totals.paidCents)} paid.`, '');
-  if (done && !S.receipted && ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW'].includes(s.state)) { S.receipted = true; save(); showReceipt(); }
+  if (done && !S.receipted && ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'DISPUTED'].includes(s.state)) { S.receipted = true; save(); showReceipt(); }
   if (S.borrowed) { $('p-bal').textContent = usd(s.totals.paidCents); $('p-bal').parentElement.lastChild.textContent = 'paid into our test phone'; } else $('p-bal').textContent = usd(await w.balanceCents()); enable(['publish'], done && !!S.receipted);
 }
 // The clock: from the moment pay is owed (a block ends, or a late cancel) to the moment it is in the worker's wallet.
@@ -59,6 +59,7 @@ $('aside').onclick = async () => { enable(['aside'], false); await api(`/shifts/
 $('clock').onclick = async () => { await api(`/shifts/${S.id}/clock-in`, { doorCode: S.door }, S.w); refresh(); };
 $('late').onclick = async () => { await api(`/shifts/${S.id}/cancel`, {}, S.f); refresh(); };
 $('arrived').onclick = async () => { await api(`/shifts/${S.id}/arrived`, {}, S.w); log('The firm is keeping the worker out. In 60 seconds trip pay becomes owed.'); refresh(); };
+$('dispute').onclick = async () => { await api(`/shifts/${S.id}/dispute-arrival`, {}, S.f); refresh(); };
 $('end').onclick = async () => { await api(`/shifts/${S.id}/end-early`, {}, S.f); refresh(); };
 $('power').onclick = async () => { phoneOn = !phoneOn; $('phone').classList.toggle('off', !phoneOn); $('power').textContent = phoneOn ? 'Switch the phone off' : 'Switch the phone on';
   $('power').disabled = true; if (phoneOn) { if (!S.borrowed) await w.startReceiving(S.id, S.w); log('Phone switched on.'); } else { await w.stop(); log('Phone switched off. Its wallet is shut down: it cannot sign or receive.'); } $('power').disabled = false; refresh(); };

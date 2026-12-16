@@ -21,6 +21,7 @@ function describe(r: ProofRun): [string, string] | null {
   }
   if (r.state === 'CANCELLED_EARLY' && [...r.blocks, r.trip].some(h => h?.state === 'RETURNED')) return ['Cancelled in time', 'everything went back to the firm'];
   if (r.state === 'NO_SHOW') return ['Nobody came', 'everything went back to the firm'];
+  if (r.state === 'DISPUTED') return ['Arrival disputed', 'trip pay went back to the firm, marked on both records'];
   return null;
 }
 

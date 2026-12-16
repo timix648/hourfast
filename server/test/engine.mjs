@@ -121,6 +121,11 @@ test('a settle lost in a desk crash is sent again, so the firm pay is still coll
   clock(31000); await x.run(5); assert.equal(x.s.blocks[0].state, 'CLAIMED');
 });
 
+test('the firm says nobody is at the door: the trip pay goes back, nothing is paid, the shift closes as disputed', async () => {
+  fresh(); const x = setup({ startsIn: 1000 }); x.accept(); await x.setAside(); x.arrived(); x.s.state = 'DISPUTED'; await x.run(5);
+  assert.equal(x.states(), 'RETURNED,RETURNED,RETURNED'); assert.ok(x.s.closed); assert.equal(sim.calls.filter(c => c === 'D.send_payment').length, 0);
+});
+
 test('rolling lock: only trip pay and block 1 are locked at first; block 2 is locked while block 1 runs', async () => {
   fresh(); const x = setup({ rolling: true }); x.accept(); await x.setAside();
   assert.equal(x.states(), 'SET_ASIDE,PROPOSED,SET_ASIDE');

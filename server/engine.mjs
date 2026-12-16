@@ -39,10 +39,10 @@ export class Engine {
   }
   goesBack(s, b) { if (b.lapsed) return b.state === 'SET_ASIDE';
     if (b.trip) return b.state === 'SET_ASIDE' && !['SET_ASIDE', 'CANCELLED_LATE'].includes(s.state);
-    return b.state === 'SET_ASIDE' && (['NO_SHOW', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) || (s.endedEarlyAt && s.endedEarlyAt < s.clockedInAt + b.i * s.blockMs)); }
+    return b.state === 'SET_ASIDE' && (['NO_SHOW', 'DISPUTED', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) || (s.endedEarlyAt && s.endedEarlyAt < s.clockedInAt + b.i * s.blockMs)); }
   async money(s) {
     if (s.state === 'SETTING_ASIDE') return this.setAside(s);
-    const over = ['NOT_FUNDED', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NO_SHOW', 'DONE'].includes(s.state) || s.lateUnfunded;
+    const over = ['NOT_FUNDED', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NO_SHOW', 'DISPUTED', 'DONE'].includes(s.state) || s.lateUnfunded;
     for (const b of items(s).filter(b => b.state === 'PROPOSED' && (over || b.uncovered || (s.endedEarlyAt && s.endedEarlyAt < s.clockedInAt + b.i * s.blockMs)))) {
       if (b.lockedAt) await this.giveBack(s, b); else if (s.state !== 'SETTING_ASIDE' && s.lockMode === 'rolling' && !b.trip && (b.uncovered || s.endedEarlyAt || over) && ['IN_PROGRESS', 'DONE', 'CANCELLED_LATE', 'NO_SHOW', 'CANCELLED_EARLY'].includes(s.state) && s.setAsideAt) this.set(s, b, 'RETURNED', `Block ${b.i + 1} was never locked, so nothing moved.`); }
     if (s.state === 'IN_PROGRESS') for (const b of s.blocks.filter(b => b.wantLock && b.state === 'PROPOSED' && !b.uncovered)) {
@@ -114,7 +114,7 @@ export class Engine {
   }
   settleState(s) {
     if (s.state === 'IN_PROGRESS' && items(s).every(b => ['CLAIMED', 'RETURNED', 'REVIEW'].includes(b.state))) { s.state = 'DONE'; this.say(s, 'shift_done', 'Shift finished.'); }
-    s.closed = ['DONE', 'NO_SHOW', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) && items(s).every(b => ['CLAIMED', 'RETURNED', 'REVIEW'].includes(b.state) || (b.state === 'PROPOSED' && !b.lockedAt));
+    s.closed = ['DONE', 'NO_SHOW', 'DISPUTED', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) && items(s).every(b => ['CLAIMED', 'RETURNED', 'REVIEW'].includes(b.state) || (b.state === 'PROPOSED' && !b.lockedAt));
     if (s.closed && !s.closedAt) { s.closedAt = new Date().toISOString(); freeze(s); } // the record line is fixed from here on
     this.store.save(s);
   }

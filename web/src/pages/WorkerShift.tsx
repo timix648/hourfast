@@ -53,7 +53,7 @@ export default function WorkerShift() {
   }
 
   const takenByOther = !mine && shift.state !== 'PROPOSED';
-  const tone = ['CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(shift.state) ? 'muted'
+  const tone = ['CANCELLED_EARLY', 'NO_SHOW', 'DISPUTED', 'NOT_FUNDED'].includes(shift.state) ? 'muted'
     : shift.state === 'ACCEPTED' || shift.state === 'SETTING_ASIDE' ? 'wait' : 'good';
   const done = FINAL.includes(shift.state);
 
@@ -127,7 +127,7 @@ function Hero({ shift, tone }: { shift: Shift; tone: string }) {
   const big =
     s.state === 'CANCELLED_LATE' ? (s.lateUnfunded ? null : tripCents(s)) :
     s.state === 'DONE' ? paidCents(s) :
-    ['IN_PROGRESS', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(s.state) ? null :
+    ['IN_PROGRESS', 'CANCELLED_EARLY', 'NO_SHOW', 'DISPUTED', 'NOT_FUNDED'].includes(s.state) ? null :
     shiftPayCents(s);
   return (
     <div className={'hero-wrap ' + tone} aria-live="polite">

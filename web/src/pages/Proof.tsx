@@ -6,7 +6,7 @@ import { clock, day, money } from '../words';
 
 const OUTCOME: Record<string, string> = {
   DONE: 'Finished and paid', CANCELLED_LATE: 'Cancelled late', CANCELLED_EARLY: 'Cancelled in time',
-  NO_SHOW: 'Nobody clocked in', NOT_FUNDED: 'Could not set aside', PROPOSED: 'Waiting for a worker',
+  NO_SHOW: 'Nobody clocked in', DISPUTED: 'Arrival disputed', NOT_FUNDED: 'Could not set aside', PROPOSED: 'Waiting for a worker',
   ACCEPTED: 'Accepted', SETTING_ASIDE: 'Setting aside', SET_ASIDE: 'Set aside', IN_PROGRESS: 'Running',
 };
 const secs = (n: number) => n < 90 ? `${Math.round(n * 10) / 10} s` : n < 5400 ? `${Math.round(n / 60)} min` : `${Math.round(n / 360) / 10} h`;
@@ -142,7 +142,7 @@ const took = (r: ProofRun) => {
 function Run({ r }: { r: ProofRun }) {
   const first = r.events[0]?.at, note = NOTES[r.shiftId];
   // How long it took only means something once the run has ended.
-  const t = ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'NOT_FUNDED'].includes(r.state) ? took(r) : '';
+  const t = ['DONE', 'CANCELLED_LATE', 'CANCELLED_EARLY', 'NO_SHOW', 'DISPUTED', 'NOT_FUNDED'].includes(r.state) ? took(r) : '';
   return (
     <li className={'run' + (problemRun(r) ? ' bad' : '')}>
       <span className="t">{first ? clock(first) : ''}</span>

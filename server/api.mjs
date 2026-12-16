@@ -161,6 +161,12 @@ const routes = [
       const res = await fetch(`http://127.0.0.1:${PORT}/api/shifts/${s.id}/${what}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + k }, body: '{}' }); out.push({ shiftId: s.id, ok: res.ok, message: res.ok ? undefined : (await res.json()).message }); }
     return { ...rosterView(r), done: out }; }],
   // The firm's contact is private: only the worker who accepted (or the firm) gets it. Shift pages and /proof are public.
+  // "I'm at the door" is only the worker's word. Until the trip pay is owed, the firm can answer "nobody is here": the trip pay then goes
+  // back to the firm and the shift is closed as DISPUTED, in the public log of both sides. No one has to judge it, and a firm that
+  // disputes often, or a worker who is disputed often, shows it to everyone. If the firm says nothing, the worker is paid as before.
+  ['POST', /^\/api\/shifts\/(\w+)\/dispute-arrival$/, ([i], _b, k) => { const s = get(i); who(s, 'firm', k);
+    if (s.state !== 'SET_ASIDE' || !s.arrivedAt) throw new Bad(409, 'wrong_state', 'Only while a worker says they are at the door and the shift has not started.');
+    s.state = 'DISPUTED'; s.disputedAt = Date.now(); say(s, 'arrival_disputed', 'The firm says nobody was at the door. The trip pay goes back to the firm, and the shift is marked as disputed on both records.'); engine.one(s.id); return { shift: view(s) }; }],
   ['GET', /^\/api\/shifts\/(\w+)\/contact$/, ([i], _b, k) => { const s = get(i); try { who(s, 'worker', k); } catch { try { who(s, 'firm', k); } catch { throw new Bad(403, 'not_yours', 'Only the worker who accepted can see the contact.'); } } return { contact: s.contact || '' }; }],
   ['GET', /^\/api\/shifts\/(\w+)$/, ([i]) => ({ shift: view(get(i)) })],
   ['GET', /^\/api\/hashes\/(0x[0-9a-f]{64})$/, ([h]) => { const r = q.byHash.get('%' + h + '%'); if (!r) throw new Bad(404, 'not_found', 'Unknown payment.'); return { shift: view(JSON.parse(r.body)) }; }],
@@ -201,7 +207,7 @@ routes.push(
     if (late && !funded) { s.lateUnfunded = true; say(s, 'cancelled', 'Firm cancelled late, before the pay was set aside. Nothing was locked, so nothing is owed, but it counts on the firm\'s record.', { late }); engine.one(s.id); return { shift: view(s) }; }
     say(s, 'cancelled', late ? 'Firm cancelled late.' : 'Firm cancelled in time.', { late }); engine.one(s.id); return { shift: view(s) }; }],
   ['POST', /^\/api\/shifts\/(\w+)\/end-early$/, ([i], _, k) => { const s = get(i); who(s, 'firm', k); need(s, 'IN_PROGRESS'); s.endedEarlyAt ??= Date.now(); say(s, 'ended_early', 'Firm ended the shift early. The current block is still paid.'); engine.one(s.id); return { shift: view(s) }; }],
-  ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const entries = record.log(f), st = record.state, on = st.data?.firm === f; return { firmId: f, ...counts(entries), entries, cellTxHash: on ? st.txHash : null, cell: on ? { type: { code_hash: TYPE_ID, hash_type: 'type', args: st.typeArgs }, publishedAt: st.at, shiftsOnChain: st.data.shifts } : null }; }],
+  ['GET', /^\/api\/firms\/(\w+)\/record$/, ([f]) => { const entries = record.log(f), st = record.state, on = st.data?.firm === f; return { firmId: f, ...counts(entries), disputedArrivals: entries.filter(e => e.state === 'DISPUTED').length, entries, cellTxHash: on ? st.txHash : null, cell: on ? { type: { code_hash: TYPE_ID, hash_type: 'type', args: st.typeArgs }, publishedAt: st.at, shiftsOnChain: st.data.shifts } : null }; }],
   ['GET', /^\/api\/proof\/summary$/, () => cached('summary', 5000, summary)],
   ['GET', /^\/api\/receipts\/key$/, () => ({ alg: 'Ed25519', x: publicKey })],
   ['GET', /^\/api\/shifts\/(\w+)\/receipt$/, ([i]) => receipt(get(i))],
@@ -220,7 +226,7 @@ routes.push(
     const x = get(i); x.testPhone = true; say(x, 'test_phone', 'Our test phone accepted the shift. It is a real Fiber wallet run by Hourfast, so its keys are ours.');
     return { shift: view(x), workerKey: got.workerKey, doorCode: x.doorCode }; }],
   ['GET', /^\/api\/demo\/status$/, () => ({ lastBreak: lastBreak ? { what: lastWhat, at: new Date(lastBreak).toISOString() } : null, testPhonesFree: testPhonesFree() })],
-  ['GET', /^\/api\/proof$/, () => cached('proof', 5000, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) }))],
+  ['GET', /^\/api\/proof$/, () => cached('proof', 5000, () => ({ shifts: q.all.all().map(r => view(JSON.parse(r.body))).filter(s => s.state !== 'PROPOSED').map(s => ({ shiftId: s.id, state: s.state, blocks: s.blocks, trip: s.trip, events: s.events.map(({ text: _, ...e }) => e) })) }))],
 );
 const server = http.createServer(async (rq, r) => {
   const u = new URL(rq.url, 'http://x'); r.setHeader('Access-Control-Allow-Origin', process.env.WEB_ORIGIN || '*'); r.setHeader('Access-Control-Allow-Headers', 'content-type,authorization'); r.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');

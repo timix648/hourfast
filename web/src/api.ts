@@ -3,7 +3,7 @@
 
 export type ShiftState =
   | 'PROPOSED' | 'ACCEPTED' | 'SETTING_ASIDE' | 'SET_ASIDE' | 'IN_PROGRESS'
-  | 'CANCELLED_LATE' | 'CANCELLED_EARLY' | 'DONE' | 'NO_SHOW' | 'NOT_FUNDED';
+  | 'CANCELLED_LATE' | 'CANCELLED_EARLY' | 'DONE' | 'NO_SHOW' | 'DISPUTED' | 'NOT_FUNDED';
 
 export type HoldState =
   | 'PROPOSED' | 'SET_ASIDE' | 'STARTED' | 'DUE' | 'PAYING'
@@ -53,7 +53,7 @@ export interface ProofSummary {
 }
 
 export interface FirmRecord {
-  firmId: string; shifts: number; setAside: number; cancelledLate: number; noShows?: number;
+  firmId: string; shifts: number; setAside: number; cancelledLate: number; noShows?: number; disputedArrivals?: number;
   cellTxHash?: string | null; mock?: boolean;
 }
 
@@ -104,6 +104,7 @@ export const api = {
     call<{ shift: Shift; workerKey?: string }>(`/shifts/${id}/accept`, { workerName, hashes, ...(workerLock ? { workerLock } : {}) }),
   borrow: (id: string, firmKey?: string) => call<{ shift: Shift; workerKey: string; doorCode: string }>(`/shifts/${id}/test-phone`, {}, firmKey),
   arrived: (id: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/arrived`, {}, key),
+  disputeArrival: (id: string, key: string) => call<{ shift: Shift }>(`/shifts/${id}/dispute-arrival`, {}, key),
   autoLock: (id: string, key: string, on: boolean) => call<{ shift: Shift }>(`/shifts/${id}/auto-lock`, { on }, key),
   setAside: (id: string, key?: string, payWith?: 'own') => call<{ shift: Shift }>(`/shifts/${id}/set-aside`, payWith ? { payWith } : {}, key),
   clockIn: (id: string, doorCode: string, key?: string) => call<{ shift: Shift }>(`/shifts/${id}/clock-in`, { doorCode }, key),

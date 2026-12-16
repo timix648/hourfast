@@ -30,7 +30,7 @@ export async function lendTestPhone(s, api) {
     (async () => { const end = Date.now() + 30 * 60000; try { // free the phone once the shift has nothing left that needs it
       while (Date.now() < end) { await new Promise(r => setTimeout(r, 5000));
         const sh = (await fetch(`${api}/api/shifts/${s.id}`).then(r => r.json()).catch(() => null))?.shift;
-        if (sh && ['DONE', 'NO_SHOW', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(sh.state) && ![...sh.blocks, sh.trip].some(b => ['DUE', 'PAYING', 'SET_ASIDE', 'STARTED'].includes(b.state))) break; }
+        if (sh && ['DONE', 'NO_SHOW', 'DISPUTED', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(sh.state) && ![...sh.blocks, sh.trip].some(b => ['DUE', 'PAYING', 'SET_ASIDE', 'STARTED'].includes(b.state))) break; }
     } finally { busy.delete(phone); } })();
     return { phone, workerKey: d.workerKey };
   } catch (e) { busy.delete(phone); throw e; }

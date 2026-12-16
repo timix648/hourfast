@@ -5,7 +5,7 @@ export const wanted = s => { // the one payment the phone should be ready to rec
   if (['IN_PROGRESS', 'DONE'].includes(s.state)) return s.blocks.find(ok) ?? null;
   return null;
 };
-export const finished = s => ['DONE', 'NO_SHOW', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) && ![...s.blocks, s.trip].some(b => ['DUE', 'PAYING'].includes(b.state));
+export const finished = s => ['DONE', 'NO_SHOW', 'DISPUTED', 'CANCELLED_EARLY', 'CANCELLED_LATE', 'NOT_FUNDED'].includes(s.state) && ![...s.blocks, s.trip].some(b => ['DUE', 'PAYING'].includes(b.state));
 const done = b => ['RETURNED', 'CLAIMED', 'PAID_WORKER'].includes(b.state);
 // An open invoice may be cleared only when we know its pay will never come: its block went back, or was already paid.
 // Never clear one for a block that is owed or being checked, or the worker could lose that pay.
