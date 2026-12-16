@@ -37,7 +37,7 @@ export function workerHeadline(s: Shift): string {
       return `Block ${n} of ${s.blocks.length}. ${money(paidCents(s))} paid so far.`;
     }
     case 'CANCELLED_LATE':
-      if (s.lateUnfunded) return 'They cancelled before your pay was set aside. Nothing was locked, so nothing is owed. It goes on their record.';
+      if (s.lateUnfunded) return 'They cancelled before your pay was set aside. Nothing was set aside, so nothing is owed. It goes on their record.';
       if (s.notLetIn) return `The shift did not start after you arrived. ${trip}, for the trip.`;
       if (s.trip?.state === 'RETURNED') return `They cancelled. The ${trip} trip pay was not collected in time and went back.`;
       return `They cancelled. ${trip}, for the trip.`;
@@ -51,22 +51,22 @@ export function workerHeadline(s: Shift): string {
 export function firmHeadline(s: Shift): string {
   const who = workerName(s);
   switch (s.state) {
-    case 'PROPOSED': return 'Waiting for someone to accept';
-    case 'ACCEPTED': return `${who} accepted. Set aside ${money(lockCents(s))}`;
-    case 'SETTING_ASIDE': return 'Setting the pay aside';
+    case 'PROPOSED': return 'Waiting for someone to accept.';
+    case 'ACCEPTED': return `${who} accepted. Set aside ${money(lockCents(s))}.`;
+    case 'SETTING_ASIDE': return 'Setting the pay aside.';
     case 'SET_ASIDE': return s.arrivedAt ? `${who} is at the door. Show the door code.` : 'Pay set aside.';
     case 'IN_PROGRESS': {
       const b = currentBlock(s), n = b ? b.i + 1 : s.blocks.filter(isPaid).length;
-      return `${who} is here. Block ${n} of ${s.blocks.length}`;
+      return `${who} is here. Block ${n} of ${s.blocks.length}.`;
     }
     case 'CANCELLED_LATE':
-      if (s.lateUnfunded) return 'Cancelled late, before the pay was set aside. Nothing was locked, but it counts on your record';
-      if (s.notLetIn) return `${who} was at the door and the shift did not start. ${money(tripCents(s))} goes to ${who}, the rest comes back`;
-      return `Cancelled late. ${money(tripCents(s))} goes to ${who}, the rest comes back`;
-    case 'CANCELLED_EARLY': return 'Cancelled in time. Everything comes back';
-    case 'DONE': return 'Finished. Receipt ready';
-    case 'NO_SHOW': return 'Nobody clocked in. Everything came back to you';
-    case 'NOT_FUNDED': return 'We could not set the pay aside. Nothing was taken';
+      if (s.lateUnfunded) return 'Cancelled late, before the pay was set aside. Nothing was set aside, but it counts on your record.';
+      if (s.notLetIn) return `${who} was at the door and the shift did not start. ${money(tripCents(s))} goes to ${who}, the rest comes back.`;
+      return `Cancelled late. ${money(tripCents(s))} goes to ${who}, the rest comes back.`;
+    case 'CANCELLED_EARLY': return 'Cancelled in time. Everything comes back.';
+    case 'DONE': return 'Finished. Receipt ready.';
+    case 'NO_SHOW': return 'Nobody clocked in. Everything came back to you.';
+    case 'NOT_FUNDED': return 'We could not set the pay aside. Nothing was taken.';
   }
 }
 

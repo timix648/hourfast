@@ -23,8 +23,9 @@ export default function FirmShift() {
     <Page wide title={s.title} mock={s.mock}>
       <div className="firm">
         <section className="firm-main" aria-live="polite">
-          <p className="eyebrow-line rise">{s.title} for {s.firm.name}, <span style={{ whiteSpace: 'nowrap' }}>{when(s.startsAt)}.</span></p>
+          <p className="eyebrow-line rise">{s.title} for {s.firm.name}, <span style={{ whiteSpace: 'nowrap' }}>{when(s.startsAt)}</span></p>
           <h1 className="title rise d1" key={s.state}>{firmHeadline(s)}</h1>
+          {mine && <NextStep shift={s} />}
           {error && <p className="err" role="status">We lost touch with Hourfast for a moment. Trying again.</p>}
           {!mine && <p className="quiet">You are viewing this shift. Only the device that posted it can change it.</p>}
 
@@ -32,7 +33,10 @@ export default function FirmShift() {
             <div className="share">
               <p>Share this link in your group:</p>
               <code className="link" tabIndex={0}>{invite}</code>
-              <Copy text={invite} label="Copy link" />
+              <div className="row">
+                <Copy text={invite} label="Copy link" />
+                <a className="btn ghost small" href={'https://wa.me/?text=' + encodeURIComponent(`${s.title} shift, pay set aside before you travel: ${invite}`)} target="_blank" rel="noreferrer">Share on WhatsApp</a>
+              </div>
             </div>
           )}
 
@@ -70,8 +74,8 @@ export default function FirmShift() {
         <aside className="firm-side">
           <dl className="facts">
             <div><dt>Worker</dt><dd>{s.worker?.name || 'Nobody yet'}</dd></div>
-            <div><dt>Blocks</dt><dd>{s.blocks.length} × {money(s.payPerBlockCents)}, {blockLength(s)}</dd></div>
-            <div><dt>Trip pay</dt><dd>{money(tripCents(s))} if you cancel less than {s.cutoffMinutes / 60} h before</dd></div>
+            <div><dt>Blocks</dt><dd>{s.blocks.length} × {money(s.payPerBlockCents)}, {blockLength(s)}. Each is paid as it ends.</dd></div>
+            <div><dt>Trip pay</dt><dd>{money(tripCents(s))} if you cancel less than {s.cutoffMinutes / 60} hour{s.cutoffMinutes === 60 ? '' : 's'} before</dd></div>
             <div><dt>Sets aside</dt><dd>{money(lockCents(s))}, including our 3% fee</dd></div>
             {s.payer === 'own' && <div><dt>Paid from</dt><dd>Your own Fiber wallet</dd></div>}
             {s.place && <div><dt>Place</dt><dd>{s.place}</dd></div>}
@@ -173,10 +177,13 @@ function FirmRecordLine({ firmId }: { firmId: string }) {
   useEffect(() => { api.record(firmId).then(setR, () => {}); }, [firmId]);
   if (!r) return null;
   return (
+    <details className="menu">
+      <summary>Firm record</summary>
     <p className="quiet small">
       {r.mock || firmId === 'firm_demo' ? 'Demo firm, shared by everyone testing this site: ' : "This firm's record: "}{r.shifts} shifts posted, {r.setAside} with pay set aside, {r.cancelledLate} cancelled late
       {r.noShows !== undefined ? `, ${r.noShows} with nobody clocking in` : ''}. <Link to="/proof">See every run</Link>
     </p>
+    </details>
   );
 }
 
@@ -228,4 +235,19 @@ function PayThese({ shift: s }: { shift: Shift }) {
       </ul>
     </section>
   );
+}
+
+/** One short line saying what the firm does next. */
+function NextStep({ shift: s }: { shift: Shift }) {
+  const who = workerName(s);
+  const line: Partial<Record<Shift['state'], string>> = {
+    PROPOSED: 'Next: share the link. When someone accepts, you set the pay aside.',
+    ACCEPTED: `Next: set the pay aside so ${who} can travel.`,
+    SETTING_ASIDE: 'This takes a few seconds.',
+    SET_ASIDE: `Next: when ${who} arrives, show them the door code.`,
+    IN_PROGRESS: `Nothing to do. ${who} is paid as each block ends.`,
+    DONE: 'Your receipt is below.',
+  };
+  const t = line[s.state];
+  return t ? <p className="next-step">{t}</p> : null;
 }
