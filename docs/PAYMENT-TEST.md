@@ -258,3 +258,7 @@ A worked 2-block shift: blocks paid 10.0 s and 12.3 s after they ended. If the h
 ## Answering "I'm at the door" (16 December)
 
 Live test: a worker said they were at the door; the firm pressed "Nobody is at the door"; the shift closed as DISPUTED and all $2 + $1 went back to the firm. Disputing was refused before the worker said they had arrived, and without the firm's key. A disputed shift counts as neither a late cancel nor a no-show, but its line in the firm's public log says DISPUTED. The evidence check passed afterwards (161 of 161 receipts, firm record on CKB matching). Open shifts are no longer listed on /api/proof, so nobody can find one to take it first.
+
+## Safari engine (16 December)
+
+WebKit (the engine inside Safari), Playwright 1.59.1, emulating an iPhone 15 screen, in Microsoft's Playwright container. The home page, post-a-shift and /break render with nothing off the screen. On the judge page the browser made its own worker wallet (not our test phone), accepted a shift, the firm set the pay aside and cancelled late, and the $1.00 trip pay arrived in that wallet; the receipt's Ed25519 signature and the payment secret were checked in the browser, with no script errors. The pay took 118 s because the wallet was still finishing its first-time setup; it waited and then landed, as designed. A real iPhone has not been tried yet.
