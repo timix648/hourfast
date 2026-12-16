@@ -29,8 +29,8 @@ export const currentBlock = (s: Shift) =>
 export const hours = (m: number) => m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} minutes`;
 /** The moment after which a cancel counts as late. */
 export const cutoffAt = (s: Shift) => new Date(Date.parse(s.startsAt) - s.cutoffMinutes * 60e3).toISOString();
-/** What "late" means for this shift as a clock time, so the worker never has to do sums: "after 1:45 PM". */
-export const lateWords = (s: Shift) => `after ${clock(cutoffAt(s))}`;
+/** What "late" means for this shift as a clock time, so the worker never has to do sums: "after 1:45 PM", or "now" once that time has passed. */
+export const lateWords = (s: Shift) => (Date.parse(cutoffAt(s)) <= Date.now() ? 'now' : `after ${clock(cutoffAt(s))}`);
 
 const partMs = (s: Shift) => (s.demoBlockSeconds ? s.demoBlockSeconds * 1000 : s.blockMinutes * 60000);
 /** When part i of the shift runs: from clock-in once the worker has started, otherwise from the planned start. */
