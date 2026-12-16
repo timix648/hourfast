@@ -25,12 +25,12 @@ CPUWeight=10
 IOWeight=10
 Nice=15
 OOMScoreAdjust=1000
-Environment=PUBLISH_RECORD=1 ACCEPT_WALLETS=1 WALLETS_PER_DAY=80 TEAM_IPS=169.58.22.120 WEB_ORIGIN=https://hourfast.144-91-116-230.sslip.io NODE_NO_WARNINGS=1
+Environment=PUBLISH_RECORD=1 ACCEPT_WALLETS=1 WALLETS_PER_DAY=80 TEAM_IPS=169.58.22.120 WEB_ORIGIN=https://hourfast.144-91-116-230.sslip.io TEST_PHONES=judge3,judge4 NODE_NO_WARNINGS=1
 WorkingDirectory=/opt/hourfast/server
 ExecStart=/opt/hourfast/node24/bin/node api.mjs
 Restart=always
 RestartSec=3
-MemoryMax=300M
+MemoryMax=800M
 CPUQuota=50%
 [Install]
 WantedBy=multi-user.target

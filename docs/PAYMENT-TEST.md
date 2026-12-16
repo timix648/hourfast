@@ -242,3 +242,15 @@ A 3-worker roster on the live site: two slots taken by our test phones, the thir
 
 - **Eight blocks.** A shift can now have up to 8 blocks, at most 8 hours in all (for example 4 blocks of 120 minutes), so a normal working day fits. Live test sh_71acabfc: 8 blocks of $1 with our test phone, all 8 paid and collected, $8.00, shift DONE.
 - **Automatic set-aside.** A firm can tick "set the pay aside for me" when it posts, or later. The server sets it aside by itself as soon as the 6-hour window opens, so a busy firm cannot forget, and the worker's screen says when it will happen. Live test sh_540fe56a: posted with the option on, accepted by our test phone, set aside with no firm action.
+
+## Always-on test phones (16 December, evening)
+
+The test phones used to start a new process for every borrow, and each new process needed 15 to 45 s before its channel could receive. They now run all the time (`worker.mjs <phone> serve`), so a judge borrows a phone that is already connected. Two fresh wallets (`judge3`, `judge4`) replaced `judge1` and `judge2`, which had slowed down after about 30 payments each (they stay as spares).
+
+| | Owed to paid, late cancel |
+|---|---|
+| Before (90 s rounds) | 43 to 70 s |
+| 5-minute rounds | 20 to 24 s |
+| Always on, fresh wallets | 6.6, 7.5, 8.3, 8.3, 10.3, 10.3, 11.0 s |
+
+A worked 2-block shift: blocks paid 10.0 s and 12.3 s after they ended. If the hub refuses a phone's login (it happens under load), the phone restarts itself at once and picks up the same shift; one such case was caught and fixed during these tests.

@@ -1,6 +1,6 @@
 // Hourfast backend. Same routes and shapes as mock/server.mjs. node api.mjs (http://127.0.0.1:4601)
 import http from 'node:http'; import { execFileSync } from 'node:child_process'; import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite';
-import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts, workerEntry, freeze } from './record.mjs'; import { receipt, publicKey, attest } from './receipts.mjs'; import { lendTestPhone, testPhonesFree } from './testphone.mjs'; import { chain } from './record.mjs'; import { rpc, units, UDT, invoice, payment } from './nodes.mjs'; import { readFileSync as readSecret } from 'node:fs';
+import { Engine, items } from './engine.mjs'; import { Onboard, config as walletConfig } from './onboard.mjs'; import { Record, counts, workerEntry, freeze } from './record.mjs'; import { receipt, publicKey, attest } from './receipts.mjs'; import { lendTestPhone, testPhonesFree, startTestPhones } from './testphone.mjs'; import { chain } from './record.mjs'; import { rpc, units, UDT, invoice, payment } from './nodes.mjs'; import { readFileSync as readSecret } from 'node:fs';
 const PORT = process.env.PORT || 4601, DB = process.env.HOURFAST_DB || '/var/lib/hourfast/hourfast.db';
 const db = new DatabaseSync(DB); db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS shifts(id TEXT PRIMARY KEY, closed INT, body TEXT); CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY, box TEXT, at INT)');
 const q = { get: db.prepare('SELECT body FROM shifts WHERE id=?'), put: db.prepare('INSERT INTO shifts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed, body=excluded.body'), act: db.prepare('SELECT id FROM shifts WHERE closed=0'), all: db.prepare('SELECT body FROM shifts ORDER BY rowid DESC LIMIT 200'), everything: db.prepare('SELECT body FROM shifts'), byHash: db.prepare('SELECT body FROM shifts WHERE body LIKE ? LIMIT 1') };
@@ -235,7 +235,7 @@ const server = http.createServer(async (rq, r) => {
   } catch (e) { if (!e.error) console.error(e.message); send(e.error ? e.code : 500, { error: e.error || 'server', message: e.error ? e.message : 'Something went wrong. Please try again.' }); }
 });
 server.keepAliveTimeout = 75000; server.headersTimeout = 80000; // longer than the web server in front of us
-server.listen(PORT, '127.0.0.1', () => console.log('Hourfast API on', PORT));
+server.listen(PORT, '127.0.0.1', () => { console.log('Hourfast API on', PORT); if (!process.env.NO_ENGINE) startTestPhones(`http://127.0.0.1:${PORT}`); });
 if (!process.env.NO_ENGINE) setInterval(() => { for (const id of store.active()) { const s = store.get(id); // automatic set-aside once the window opens
   if (s.autoLock && s.state === 'ACCEPTED' && (s.demoBlockSeconds || Date.parse(s.startsAt) - Date.now() <= 6 * 3600000)) try { setAside(s, false); } catch (e) { if (s.autoErr !== e.message) { s.autoErr = e.message; store.save(s); } } } }, 5000).unref();
 if (!process.env.NO_ENGINE) setInterval(() => engine.tick(), 1000); // NO_ENGINE=1 for a copy of the live database: never two engines on the same nodes

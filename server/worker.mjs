@@ -58,6 +58,26 @@ if (cmd === 'open') {
       if (finished(shift) && !(await c.listPayments()).some(p => !p.complete)) break; } catch (e) { log('retry:', e.message); }
     await sleep(700); }
   log('phone off');
+} else if (cmd === 'serve') { // an always-on test phone: node worker.mjs judge1 serve <api> <port>. One process owns the wallet file,
+  // so hashes, work and cash-out all happen here. It exits (and is restarted) only if its channel stays unusable or its login is refused.
+  const [api, port] = a, http = await import('node:http'); let cur = null, ready = false, badSince = null, room = null, cashing = false;
+  const hashesFor = async (sid, n) => { const P = storage.app[sid] ??= storage.app.code ? await Promise.all(Array.from({ length: n }, (_, i) => rec.secret(storage.app.code, sid, i))) : Array.from({ length: n }, () => randomBytes(32).toString('hex')); storage.flush(); return P.map(x => '0x' + createHash('sha256').update(Buffer.from(x, 'hex')).digest('hex')); };
+  const send = sid => async (i, invoice) => { const q = await fetch(`${api}/api/shifts/${sid}/blocks/${i}/invoice`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + cur.key }, body: JSON.stringify({ invoice }) }); if (!q.ok) throw Error(await q.text()); };
+  c.on(FiberLspEvent.Error, e => { if (/^(AUTH|-32999)$/.test(String(e.code)) || /auth|credential/i.test(e.message)) { log('login refused, restarting'); process.exit(3); } });
+  http.createServer((rq, rs) => { let b = ''; rq.on('data', d => b += d); rq.on('end', () => { try { const j = b ? JSON.parse(b) : {}, out = x => { rs.writeHead(200, { 'content-type': 'application/json' }); rs.end(JSON.stringify(x)); };
+    if (rq.url === '/status') return out({ ready, busy: !!cur, room });
+    if (rq.url === '/hashes') return hashesFor(j.shift, j.n).then(out, e => { rs.writeHead(400); rs.end(e.message); });
+    if (rq.url === '/assign') { cur = { sid: j.shift, key: j.key }; log('assigned', j.shift); return out({ ok: true }); }
+    rs.writeHead(404); rs.end(); } catch (e) { rs.writeHead(400); rs.end(String(e.message)); } }); }).listen(+port, '127.0.0.1');
+  log('serving on', port);
+  (async () => { for (;;) { try { const x = await ch(); ready = !!x; room = x ? usd(x.remoteBalance) : null; } catch { ready = false; }
+    if (ready) badSince = null; else if ((badSince ??= Date.now()) && Date.now() - badSince > 120000) { log('channel unusable for 2 minutes, restarting'); process.exit(4); }
+    if (!cur && ready && room !== null && room < 10 && !cashing) { cashing = true; try { const x = await ch(), { invoice } = await (await fetch(api + '/api/wallet/cashout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cents: 2000 }) })).json(); await c.payInvoice({ channelId: x.channelId, invoice, maxFee: 1000000n }); log('cash out sent'); } catch (e) { log('cash out failed', e.message); } cashing = false; }
+    await sleep(10000); } })();
+  for (;;) { if (cur) try { const { shift } = await (await fetch(`${api}/api/shifts/${cur.sid}`)).json(), sid = cur.sid;
+      await step({ client: c, shift, secret: i => Buffer.from(storage.app[sid][i], 'hex'), send: send(sid), log, lookup: async h => (await (await fetch(`${api}/api/hashes/${h}`)).json()).shift });
+      if (finished(shift) && !(await c.listPayments()).some(p => !p.complete)) { log('finished', sid); cur = null; } } catch (e) { log('retry:', e.message); }
+    await sleep(700); }
 } else if (cmd === 'cashout') { const x = await ch(), { invoice } = await (await fetch(a[1] + '/api/wallet/cashout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cents: +a[0] }) })).json(), t = Date.now();
   const p = await c.payInvoice({ channelId: x.channelId, invoice, maxFee: 1000000n }); for (let i = 0; i < 60; i++) { const y = await c.getPayment({ paymentHash: p.paymentHash, direction: 'outgoing' }); if (y?.complete) { log('cash out', y.status, ((Date.now() - t) / 1000).toFixed(1) + 's'); break; } await sleep(1000); }
 } else if (cmd === 'prove') { const { challengeText } = await import('../wallet/income.mjs'); console.log(JSON.stringify(await (await wallet(name)).signer.signMessage(challengeText(a[0]))));
