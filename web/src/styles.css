@@ -158,7 +158,7 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 /* Firm */
 .post { display: grid; grid-template-columns: 1fr; gap: 32px; }
 .post-fields { display: grid; gap: 18px; align-content: start; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 .total { align-self: start; }
 .total .amount { font-size: clamp(64px, 10vw, 96px); color: var(--ink); }
 .sum { margin: 0 0 14px; }
