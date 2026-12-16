@@ -576,17 +576,17 @@ function WorkRecord() {
     <details className="menu">
       <summary>Save my work record on CKB</summary>
       <p className="small">Your shifts, signed with your own key, on a public record anyone can check. It takes about a minute.</p>
-      <Action kind="ghost" busyText="Saving" onRun={async () => {
+      {!msg?.startsWith('Saved and checked') && <Action kind="ghost" busyText="Saving" onRun={async () => {
         const w = await getWallet() as HourfastWallet & { publishRecord(): Promise<unknown>; checkWorker(l: string): Promise<{ ok: boolean; onChain?: { shifts: number; worked: number; noShows: number } }> };
         await w.publishRecord();
         const lock = await w.workerLock();
         for (let i = 0; i < 40; i++) {
           const c = await w.checkWorker(lock).catch(() => null);
-          if (c?.ok && c.onChain) { setMsg(`Saved and checked on CKB: ${c.onChain.shifts} shifts, ${c.onChain.worked} worked, ${c.onChain.noShows} no-shows.`); return; }
+          if (c?.ok && c.onChain) { const n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`; setMsg(`Saved and checked on CKB: ${n(c.onChain.shifts, 'shift')}, ${c.onChain.worked} worked, ${n(c.onChain.noShows, 'no-show')}.`); return; }
           await new Promise(r => setTimeout(r, 3000));
         }
         setMsg('Saved. CKB has not shown it yet. Check again in a minute.');
-      }}>Save my record</Action>
+      }}>Save my record</Action>}
       {msg && <p className="small" role="status">{msg}</p>}
     </details>
   );

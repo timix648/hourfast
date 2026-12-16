@@ -95,6 +95,7 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
             <div className="row"><Copy text={worker} label="Copy link" />
               <a className="btn ghost small" href={worker} target="_blank" rel="noreferrer">{borrowed ? 'See the worker\'s screen' : 'Open as the worker'}</a></div>
           )}
+          {!borrowed && s.state !== 'PROPOSED' && <p className="quiet">Done{workerName(s) ? `: ${workerName(s)} accepted` : ''}.</p>}
           {borrowed && <p className="quiet small">Our test phone is the worker for this shift. Its pay lands in its own Fiber wallet.</p>}
           {borrowed && s.state === 'SET_ASIDE' && <div className="row">
             <Action kind="go" busyText="Starting" onRun={async () => setShift((await api.clockIn(id, firm?.doorCode ?? '', borrowed)).shift)}>The worker arrives and enters the code</Action>
