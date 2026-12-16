@@ -111,7 +111,7 @@ export default function WorkerShift() {
         {mine && shift.state === 'DONE' && (
           <>
             {!viewOnly && <WorkRecord />}
-            {wallet.balance !== null && <p className="next">Your wallet now holds <b>{money(wallet.balance)}</b> of test money, from all your shifts.</p>}
+            {wallet.balance !== null && <p className="next">Your wallet now holds <b>{money(wallet.balance)}</b> of test money{wallet.balance >= 100 ? <>: {money(100)} that Hourfast put in to open it, and {money(wallet.balance - 100)} from your shifts</> : null}.</p>}
             {!viewOnly && <IncomeProof open />}
           </>
         )}
