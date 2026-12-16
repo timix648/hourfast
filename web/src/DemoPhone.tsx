@@ -63,6 +63,12 @@ export default function DemoPhone() {
               {phase === 'paid' && <>Working 7:30 to 9:00 PM. {money(PART)} paid so far.</>}
             </p>
           </div>
+          <p className={'advice-line' + (phase === 'wait' ? ' wait' : '')}>{phase === 'wait' ? 'Wait for it before you leave.' : 'You can put your phone away.'}</p>
+          <dl className="facts">
+            <div><dt>Pay</dt><dd>{money(TOTAL)}, paid in 3 parts, every 90 minutes.</dd></div>
+            <div><dt>Late cancel</dt><dd>{money(TRIP)} for your trip if they cancel after 4:00 PM</dd></div>
+            <div><dt>You pay</dt><dd>Nothing</dd></div>
+          </dl>
           {phase === 'paid' && <p className="ph-toast">+{money(PART)} paid</p>}
         </div>
       </div>

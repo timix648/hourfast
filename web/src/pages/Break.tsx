@@ -30,7 +30,7 @@ export default function Break() {
       {!id ? (
         <div className="stack narrow">
           <Action kind="go" busyText="Posting" onRun={start}>Start a test shift</Action>
-          <p className="why">Two blocks of $2, a minute each, and $1 trip pay. Prefer one screen? The <a href="/judge.html">judge page</a> plays both sides.</p>
+          <p className="why">Two parts of $2, a minute each, and $1 trip pay. Prefer one screen? The <a href="/judge.html">judge page</a> plays both sides.</p>
         </div>
       ) : (
         <Run id={id} onNew={() => { localStorage.removeItem(KEY); setId(null); }} />

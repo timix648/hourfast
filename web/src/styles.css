@@ -355,8 +355,13 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .phone-screen .amount { font-size: 68px; margin-bottom: 12px; }
 .phone-screen .hero { font-size: 19px; }
 .phone-screen .bar { margin-bottom: 12px; }
+.phone-screen .hero-wrap { padding-bottom: 10px; margin-bottom: 0; }
+.phone-screen .advice-line { font-size: 14px; margin: 4px 0 10px; gap: 8px; }
+.phone-screen .advice-line::before { width: 8px; height: 8px; }
+.phone-screen .facts { font-size: 13px; margin: 0; }
+.phone-screen .facts > div { padding: 7px 0; grid-template-columns: 5.2rem 1fr; gap: 8px; }
 .phone-screen .seg { height: 8px; }
-.ph-toast { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); margin: 0; background: var(--money); color: var(--paper); border-radius: 999px; padding: 9px 18px; font-weight: 650; font-size: 15px; white-space: nowrap; }
+.ph-toast { position: absolute; left: 0; right: 0; bottom: 22px; width: max-content; margin: 0 auto; background: var(--money); color: var(--paper); border-radius: 999px; padding: 9px 18px; font-weight: 650; font-size: 15px; white-space: nowrap; }
 .shot .replay { position: absolute; right: 12px; bottom: 76px; background: var(--paper); }
 .hero-proof { margin: 18px 0 0; font-size: 15px; color: var(--ink-2); }
 .hero-proof a { color: inherit; }
