@@ -85,7 +85,8 @@ setInterval(() => hitPrune.run(Date.now() - 2 * 864e5), 36e5).unref();
 const lastStop = () => db.prepare("SELECT who, at FROM hits WHERE kind = 'break' ORDER BY at DESC LIMIT 1").get();
 { const l = lastStop(); if (l) { lastBreak = l.at; lastWhat = l.who; } }
 const LOCK_CAP = Number(process.env.FIRM_LOCK_CAP || 8000), PER_HOUR = 10, PER_DAY = 40;
-function limitPosts(ip) { if (ip === 'local') return;
+const TEAM = (process.env.TEAM_IPS || '').split(',').filter(Boolean); // our own testers: no posting limit
+function limitPosts(ip) { if (ip === 'local' || TEAM.includes(ip)) return;
   if (hits('post', ip, 36e5) >= PER_HOUR || hits('post', ip, 864e5) >= PER_DAY) throw new Bad(429, 'limit', 'You have posted a lot of test shifts. Please wait a while.'); hit('post', ip); }
 const lockedCents = () => store.active().map(id => store.get(id)).filter(s => ['SETTING_ASIDE', 'SET_ASIDE', 'IN_PROGRESS', 'CANCELLED_LATE'].includes(s.state))
   .reduce((a, s) => a + items(s).filter(b => !['CLAIMED', 'RETURNED', 'PROPOSED'].includes(b.state) || s.state === 'SETTING_ASIDE').reduce((x, b) => x + b.payCents + b.feeCents, 0), 0);
