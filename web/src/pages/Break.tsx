@@ -2,7 +2,7 @@ import { serverNow } from '../clock';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, saved } from '../api';
-import { Action, Copy, Loading, Page, Problem, useNow, useShift } from '../ui';
+import { Action, Copy, Loading, Page, Problem, QR, useNow, useShift } from '../ui';
 import { firmHeadline, firmHoldWord, FINAL, money, partRange, workerName } from '../words';
 import type { Receipt, Shift } from '../api';
 
@@ -90,6 +90,13 @@ function Run({ id, onNew }: { id: string; onNew: () => void }) {
           </div>}
           {!borrowed && s.state === 'PROPOSED' && (
             <p className="small" style={{ marginTop: 12 }}>{wide ? 'Or be the worker yourself: accept on the phone on the right. Its wallet is made in this browser.' : 'Or be the worker yourself, on another phone or tab:'}</p>
+          )}
+          {!borrowed && s.state === 'PROPOSED' && (
+            <details className="menu">
+              <summary>Use a real phone as the worker</summary>
+              <p className="small">Scan this with the phone's camera and open it in Chrome.</p>
+              <QR text={worker} label="The worker's link as a QR code" />
+            </details>
           )}
           {!wide && (
             <div className="row"><Copy text={worker} label="Copy link" />
