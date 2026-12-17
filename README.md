@@ -26,7 +26,8 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | Payments proven by the worker's own secret | **163** on 17 Dec (112 shift blocks, 51 trip payments), $220.50; [check them yourself](#try-it-2-minutes-with-our-test-phone-5-with-your-own) with `node ops/verify-evidence.mjs` |
 | Scenario tests on testnet | **11 of 11** exact to the cent by the firm's own payment records, plus lost phone, firm paying from its own wallet, and speed runs |
 | Failure test | **20 of 20** random shifts correct while we killed the payment desk 6 times, the backend 5 times and the phone 7 times |
-| Speed (new wallet) | pay locked in within **1.4 s**, a finished block reaches the worker in **10.5 s**, the desk collects in **1 s** |
+| Speed (new wallet) | pay locked in within **1.4 s**, a finished part reaches the worker in **10.5 s**, the desk collects in **1 s** |
+| Real outside users | **A US warehouse hirer from our interviews** ran a shift with his worker on their own phones: all 3 parts ($24.00) paid. Workers in Nigeria were paid in full on 6 more shifts. What they found was fixed the same day ([details](docs/PAYMENT-TEST.md#outside-users-17-december-morning)) |
 | Interviews | **12 in 3 countries** (Nigeria, UK, US): 7 workers, every one cancelled late at least once and paid nothing; 5 hirers, 3 agreed to a test-money trial (one in writing) |
 | Outside Fiber | paid a public 0.11 node we do not run; our SDK change is offered upstream as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2), passing the SDK's own 67 tests |
 | Automated checks on every push | 16 tests of the engine's money rules against stand-in nodes (late cancel, kept out, no-show, end early, phone off, 12-hour window, time rule, rolling lock, no double pay), plus unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
@@ -39,7 +40,7 @@ A new wallet takes about two minutes to open the first time; everything after th
 
 The same site also answers at **https://hourfast.144-91-116-230.sslip.io** as a backup, in case a network blocks the main address.
 
-When the shift ends, press **Check the receipt yourself**: the page checks our signature and the secret the phone revealed for each payment, in your browser. The old judge page address, /judge.html, now opens /break.
+When the shift ends, press **Check the receipt yourself**: the page checks our signature and the secret the phone revealed for each payment, in your browser.
 
 A firm posts real shifts at `/firm/new`, and `/proof` lists every run, failures included.
 
@@ -169,7 +170,7 @@ The desk only pays out while at least 36 h 21 m remain on the firm's hold, so it
 |---|---|
 | Holds, cancels and payments on Fiber testnet, in SUSD | All money is test money |
 | Worker keys made and kept on the phone | We run the desk's and the LSP's nodes, and the firm's payroll node. In real use that node belongs to a licensed payroll partner and firms top it up by bank transfer, so they need no crypto. We tested a firm paying from a phone wallet instead: fiber-lsp-sdk 0.1.1 allows one held payment per wallet, and a cancelled hold broke the wallet's channel ([test](docs/PAYMENT-TEST.md)) |
-| Pay reaching a phone that was off, on a real Android phone | Demo blocks last 30 seconds |
+| Pay reaching a phone that was off, on a real Android phone | Quick test plays each hour of a shift as one minute |
 | Killing and restarting our own services | The firm's top-up from a bank is a refill between our nodes |
 | The firm's record cell on CKB | The door code is weak proof that the worker arrived |
 | Interviews: five people who hire, seven workers in three countries; three hirers agreed to a test-money trial | Tax, payslips, identity and wage law |
