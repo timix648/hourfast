@@ -156,3 +156,13 @@ export function blockLength(s: Shift): string {
   const m = s.blockMinutes;
   return m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'} each` : `${m} minutes each`;
 }
+
+/** Latest time the worker can start: one part's length after the start (or after the lock-in, if that came later).
+ *  After it the server closes the shift as nobody clocked in, unless the worker said they were at the door. */
+export const startBy = (s: Shift) => {
+  const len = s.demoBlockSeconds ? s.demoBlockSeconds * 1000 : s.blockMinutes * 60000;
+  const locked = s.events.find(e => e.kind === 'set_aside')?.at;
+  return new Date(Math.max(Date.parse(s.startsAt), locked ? Date.parse(locked) : 0) + len).toISOString();
+};
+/** "7:00 PM" today, or "Fri 18 Dec, 7:00 PM" on another day. */
+export const timeOrDay = (iso: string) => new Date(iso).toDateString() === new Date().toDateString() ? clock(iso) : when(iso);

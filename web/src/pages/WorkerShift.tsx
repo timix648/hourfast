@@ -3,10 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, saved, Shift } from '../api';
 import { getWallet, HourfastWallet, WalletStatus } from '../wallet';
 import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift, useSlow, OTHER_TAB } from '../ui';
-import {
-  currentBlock, FINAL, holdWord, money, paidCents, partRange, paidAtWords, partTimes, payLine, shiftPayCents, tripCents,
-  workerHeadline, startLine, lateWords, receivedCents,
-} from '../words';
+import { currentBlock, FINAL, holdWord, money, paidCents, partRange, paidAtWords, partTimes, payLine, shiftPayCents, tripCents, workerHeadline, startLine, lateWords, receivedCents, startBy, timeOrDay } from '../words';
 
 const WALLET_READY = 'hf.walletReady';
 const CODE_SHOWN = 'hf.recoveryShown';
@@ -324,6 +321,7 @@ function ClockIn({ shift, workerKey, onDone }: { shift: Shift; workerKey?: strin
         onDone(r.shift);
       }}>Start my shift</Action>
       <p id="code-help" className="why">{code.length !== 4 ? 'Type the 4 numbers to start. Your paid time starts then.' : 'Your paid time starts when you press Start.'}</p>
+      {!shift.arrivedAt && <p className="quiet small">If you have not started by <b>{timeOrDay(startBy(shift))}</b>, the shift closes and the pay goes back to the firm. Arrived but they won't give you the code? Tap the link below.</p>}
       <AtTheDoor shift={shift} workerKey={workerKey} onDone={onDone} />
     </form>
   );
@@ -409,6 +407,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
     <div className="advice" aria-live="polite">
       {body}
       {slow && !wallet.paused && <p className="small">This is taking longer than usual. Keep this page open, and tell {s.firm.name} if it has not changed soon.</p>}
+      {s.state === 'IN_PROGRESS' && s.blocks.some(b => b.state === 'STARTED') && <p className="quiet small">Need to leave early? Ask the manager to end the shift. The part you are working is still paid.</p>}
       {owed && <p className="quiet small">You do not need this open while you work. After your shift, open this link once, any time within {lapse}, and your pay lands in about a minute.</p>}
       <p className="quiet small">Your pay goes to a wallet we made on this phone, in this browser, when you accepted. Only this phone can spend it, and it signs for your pay by itself.</p>
     </div>
