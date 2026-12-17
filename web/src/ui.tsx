@@ -190,3 +190,12 @@ export function QR({ text, label }: { text: string; label: string }) {
     </svg>
   );
 }
+
+/** The wallet SDK lets one tab use the wallet at a time, and a phone can freeze a background tab while it holds it. If opening
+ *  takes this long, say so plainly instead of spinning. */
+export const OTHER_TAB = 'Still opening. Hourfast may be open in another tab on this phone: close the other Hourfast tabs, then reload this page.';
+export function useSlow(active: boolean, ms = 20000): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { setSlow(false); if (!active) return; const t = setTimeout(() => setSlow(true), ms); return () => clearTimeout(t); }, [active, ms]);
+  return slow;
+}

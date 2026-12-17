@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, saved, Shift } from '../api';
 import { getWallet, HourfastWallet, WalletStatus } from '../wallet';
-import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift } from '../ui';
+import { Action, Copy, Loading, Page, Problem, QR, useCountUp, useLanded, useNow, usePollWhile, useShift, useSlow, OTHER_TAB } from '../ui';
 import {
   currentBlock, FINAL, holdWord, money, paidCents, partRange, paidAtWords, partTimes, payLine, shiftPayCents, tripCents,
   workerHeadline, startLine, lateWords, receivedCents,
@@ -364,6 +364,7 @@ function plain(m?: string): string | undefined {
 
 /** One line that says truthfully whether the phone can be put away. */
 function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) {
+  const tabStuck = useSlow(!!localStorage.getItem(WALLET_READY) && wallet.status === 'starting' && !/reconnect/i.test(wallet.message || ''));
   let line: string | null = null, waiting = false;
   if (s.state === 'SET_ASIDE') {
     const ready = s.trip?.hasInvoice || !tripCents(s);
@@ -394,6 +395,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   );
   else if (wallet.status === 'full') body = <p className="err">{plain(wallet.message) ? plain(wallet.message) + '.' : 'Your wallet is full.'}</p>;
   // The wallet lost its connection and is getting it back: say so, even if the pay is already safe.
+  else if (tabStuck) body = <p className="advice-line wait" role="alert">{OTHER_TAB}</p>;
   else if (wallet.status === 'starting' && /reconnect/i.test(wallet.message || '')) body = <p className="advice-line wait">Reconnecting. Your pay is safe and waits for you.</p>;
   else if (wallet.status === 'starting' && waiting) body = (
     <>

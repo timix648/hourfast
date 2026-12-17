@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, saved, Shift } from '../api';
 import { getWallet } from '../wallet';
-import { Action, Copy, Page, PayChoices, useCountUp } from '../ui';
+import { Action, Copy, Page, PayChoices, useCountUp, useSlow, OTHER_TAB } from '../ui';
 import { clock, FINAL, money, receivedCents as received, when } from '../words';
 import { CodeGroups, IncomeProof, WorkRecord } from './WorkerShift';
 import { RestoreForm } from './Restore';
@@ -46,6 +46,7 @@ function Mine({ ids }: { ids: string[] }) {
   const [balance, setBalance] = useState<number | null>(null);
   const [room, setRoom] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const slow = useSlow(!!localStorage.getItem('hf.walletReady') && balance === null && !problem);
   const [shifts, setShifts] = useState<Shift[] | null>(null);
 
   const refresh = async () => {
@@ -75,7 +76,7 @@ function Mine({ ids }: { ids: string[] }) {
       <div>
       <section className="balance" aria-live="polite">
         <p className="amount">{balance === null ? '…' : money(shown)}</p>
-        <p className="strong">{balance === null ? (problem ? 'We could not open your wallet right now.' : 'Opening your wallet on this phone.') : 'In your wallet on this phone. It is yours: only this phone holds the keys.'}</p>
+        <p className="strong">{balance === null ? (problem ? 'We could not open your wallet right now.' : slow ? OTHER_TAB : 'Opening your wallet on this phone.') : 'In your wallet on this phone. It is yours: only this phone holds the keys.'}</p>
         <p className="quiet small">
           Test dollars with no real value.
           {room !== null && <> It can receive {money(room)} more.</>}
