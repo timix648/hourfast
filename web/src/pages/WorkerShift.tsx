@@ -225,6 +225,9 @@ function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift
   const [name, setName] = useState(saved.workerName());
   const [problem, setProblem] = useState<string | null>(null);
   const risk = useKeysRisk();
+  // Start making the wallet as soon as the worker opens the link, so its 2-minute first start happens while they read
+  // the job, not after they accept. Harmless if they never accept: it is the same wallet any later shift will use.
+  useEffect(() => { if (!risk) getWallet().then(w => w.join()).catch(() => {}); }, [risk]);
   return (
     <form className="stack" onSubmit={e => e.preventDefault()} aria-describedby="accept-note">
       {risk === 'in-app' && <OpenInChrome />}
