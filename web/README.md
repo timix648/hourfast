@@ -1,6 +1,6 @@
 # Hourfast screens
 
-The six screens from the build document, in React. They talk to the API on the same address, so a build is served by the same nginx as `/api`.
+The screens, in React. They talk to the API on the same address, so a build is served by the same nginx as `/api`.
 
 | Address | Screen |
 |---|---|
@@ -11,6 +11,11 @@ The six screens from the build document, in React. They talk to the API on the s
 | `/proof` | Every run |
 | `/break` | Try to break it |
 | `/restore` | Collect pay on a new phone with the recovery code |
+| `/my-wallet` | The worker's wallet: balance, history, cash out |
+| `/firm/t/:id` | A team booking (one post, many workers) |
+| `/firm/move` | Move a firm's keys to another browser |
+| `/firm` | A firm's shifts |
+| `/receipt/:id` | A shift's receipt, checked in the browser |
 
 ## Run it
 

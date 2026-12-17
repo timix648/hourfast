@@ -1,4 +1,6 @@
-# Start here
+# Build plan
+
+*The plan we wrote at the start of the hackathon, kept as a record. Some details changed while building; the [README](../README.md) and the code describe what was built.*
 
 **Hourfast shows casual workers that the pay for a shift is already set aside before they leave home. If the firm cancels late, the worker still gets trip pay.**
 
