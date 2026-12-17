@@ -81,7 +81,7 @@ function Mine({ ids }: { ids: string[] }) {
           Test dollars with no real value.
           {room !== null && <> It can receive {money(room)} more.</>}
           {shifts && shifts.length > 0 && <> Your {shifts.length === 1 ? 'shift has' : `${shifts.length} shifts have`} paid {money(earned)} in all.</>}
-          {extra > 0 && extra <= 100 && <> The other {money(extra)} is what Hourfast put in to open your wallet.</>}
+          {extra > 0 && extra <= 100 && <> {earned === 0 ? `That ${money(extra)} is` : `The other ${money(extra)} is`} what Hourfast put in to open your wallet, so it can receive pay.</>}
         </p>
         {problem && <p className="err small">{problem}</p>}
       </section>

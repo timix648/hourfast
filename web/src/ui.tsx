@@ -1,3 +1,4 @@
+import { onElsewhere } from './wallet';
 import { Logo } from './Logo';
 import { serverNow } from './clock';
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -13,6 +14,7 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
   return (
     <div className={wide ? 'page wide' : 'page'}>
       <a className="skip" href="#main">Skip to content</a>
+      <ElsewhereNotice />
       <header className="top">
         <Link to="/" className="mark"><Logo size={28} wind />Hourfast</Link>
         {wide && (
@@ -120,6 +122,22 @@ export function Action({ onRun, children, kind = 'main', disabled, busyText }:
         {busy ? busyText || 'One moment' : children}
       </button>
       {err && <p className="err" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/** Shown when another tab took the wallet: only one tab can use it at a time. */
+function ElsewhereNotice() {
+  const [on, setOn] = useState(false);
+  useEffect(() => onElsewhere(setOn), []);
+  if (!on) return null;
+  return (
+    <div className="elsewhere" role="alertdialog" aria-labelledby="else-h" aria-describedby="else-p">
+      <div className="elsewhere-card">
+        <h2 id="else-h" className="sub">Hourfast is open in <span className="it">another tab.</span></h2>
+        <p id="else-p">Your wallet works in one tab at a time, so we paused it here. Your pay is safe.</p>
+        <button className="btn go" onClick={() => location.reload()}>Use it here</button>
+      </div>
     </div>
   );
 }

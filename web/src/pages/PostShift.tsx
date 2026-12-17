@@ -6,6 +6,8 @@ import { Action, Arrow, Copy, Page, useCountUp, PayChoices } from '../ui';
 import { feeFor, lockFor, money, SET_ASIDE_HOURS } from '../words';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+/** The phone's own time zone, e.g. "WAT" or "GMT+1", so the firm knows the start time is theirs, not UTC. */
+const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName')?.value || 'local time';
 const localInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const toCents = (v: string) => Math.round(Number(v) * 100);
 
@@ -121,7 +123,7 @@ export default function PostShift() {
           <p className="quiet small" style={{ marginTop: -8 }}>Anyone with the shift link can read this. Keep private details for the contact below.</p>
           <label className="field"><span>Your contact for the worker <em>(optional)</em></span><input value={f.contact} onChange={set('contact')} maxLength={120} placeholder="WhatsApp +44 7700 900123, ask for Sam" /></label>
           <p className="quiet small" style={{ marginTop: -8 }}>Only the worker who accepts sees this.</p>
-          <label className="field"><span>Starts</span><input id="f-startsAt" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} aria-describedby="starts-note" /><Err k="startsAt" /></label>
+          <label className="field"><span>Starts <em>(your time, {zone})</em></span><input id="f-startsAt" type="datetime-local" min={localInput(new Date(serverNow()))} value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} aria-describedby="starts-note" /><Err k="startsAt" /></label>
           <p id="starts-note" className="quiet small" style={{ marginTop: -8 }}>
             {f.demo ? 'In a quick test the worker can start as soon as they arrive, and each hour plays as one minute.' : 'The worker is paid at the real times from here.'}
           </p>

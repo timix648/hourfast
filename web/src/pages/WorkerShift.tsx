@@ -486,20 +486,27 @@ export function IncomeProof({ open }: { open?: boolean }) {
           <div className="row"><Copy text={link} label="Copy link" /><a className="btn ghost small" href={share} target="_blank" rel="noreferrer">Send on WhatsApp</a></div>
         </div>
       )}
-      <form className="stack tight" onSubmit={e => e.preventDefault()}>
-        <label className="field"><span>Prove it's you <em>(type the word they give you)</em></span>
-          <input value={word} onChange={e => { setWord(e.target.value); setProof(null); }} maxLength={40} autoCapitalize="off" />
-        </label>
-        <Action kind="ghost" disabled={!word.trim()} busyText="Signing" onRun={async () => setProof(await (await getWallet()).proveIncome(word.trim()))}>Make my code</Action>
-        {!word.trim() && <p className="why">They give you a word, you show them the code it makes.</p>}
-      </form>
-      {proof && (
-        <div className="stack tight appear">
-          <QR text={proof} label="Your proof code as a QR code" />
-          <p className="link" translate="no">{proof}</p>
-          <div className="row"><Copy text={proof} label="Copy code" /></div>
-        </div>
-      )}
+      <details className="menu prove">
+        <summary>Asked to prove the link is really yours?</summary>
+        <ol className="how">
+          <li>The landlord or lender opens your link and gives you a word, any word, like <b>mango</b>.</li>
+          <li>Type that word here and tap <b>Make my code</b>.</li>
+          <li>Show them the code. Their page checks it: only this phone can make it, so they know the shifts are yours.</li>
+        </ol>
+        <form className="stack tight" onSubmit={e => e.preventDefault()}>
+          <label className="field"><span>The word they gave you</span>
+            <input value={word} onChange={e => { setWord(e.target.value); setProof(null); }} maxLength={40} autoCapitalize="off" placeholder="mango" />
+          </label>
+          <Action kind="ghost" disabled={!word.trim()} busyText="Making your code" onRun={async () => setProof(await (await getWallet()).proveIncome(word.trim()))}>Make my code</Action>
+        </form>
+        {proof && (
+          <div className="stack tight appear">
+            <QR text={proof} label="Your proof code as a QR code" />
+            <p className="link" translate="no">{proof}</p>
+            <div className="row"><Copy text={proof} label="Copy code" /></div>
+          </div>
+        )}
+      </details>
     </section>
   );
 }

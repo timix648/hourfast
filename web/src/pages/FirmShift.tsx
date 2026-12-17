@@ -67,6 +67,7 @@ export default function FirmShift() {
                 </>
               )}
               <p className="code-big" aria-label={'Door code ' + mine.doorCode.split('').join(' ')}>{mine.doorCode.split('').map((d, i) => <span key={i} aria-hidden="true">{d}</span>)}</p>
+              <div className="row"><Copy text={mine.doorCode} label="Copy code" /></div>
             </div>
           )}
 

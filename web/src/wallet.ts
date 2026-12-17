@@ -59,11 +59,38 @@ function mockWallet(): HourfastWallet {
   };
 }
 
+// One tab at a time. The wallet SDK lets only one tab use the wallet, and a second tab just hangs on "Opening".
+// So the newest tab that needs the wallet asks the others to let go, and they show "Hourfast is open in another tab".
+const tabs = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('hourfast-wallet') : null;
+const me = Math.random().toString(36).slice(2);
+let elsewhere = false;
+const elsewhereSubs = new Set<(v: boolean) => void>();
+/** True once another tab has taken the wallet: this tab must not use it until reloaded. */
+export function onElsewhere(cb: (v: boolean) => void): () => void { elsewhereSubs.add(cb); cb(elsewhere); return () => { elsewhereSubs.delete(cb); }; }
+tabs?.addEventListener('message', async e => {
+  const m = e.data as { kind: string; from: string; to?: string };
+  if (m.kind !== 'claim' || m.from === me || !loading || elsewhere) return;
+  elsewhere = true; elsewhereSubs.forEach(f => f(true));
+  const held = loading; loading = Promise.reject(new Error('Hourfast is open in another tab.')); loading.catch(() => {});
+  try { await (await held).stop(); } catch { /* it was not running */ }
+  tabs.postMessage({ kind: 'released', from: me, to: m.from });
+});
+/** Ask other tabs to let go of the wallet; wait briefly for them. */
+function claim(): Promise<void> {
+  if (!tabs) return Promise.resolve();
+  return new Promise(done => {
+    let t = setTimeout(done, 700); // no answer: no other tab holds it
+    const on = (e: MessageEvent) => { const m = e.data; if (m.kind === 'released' && m.to === me) { clearTimeout(t); tabs.removeEventListener('message', on); t = setTimeout(done, 500); } };
+    tabs.addEventListener('message', on);
+    tabs.postMessage({ kind: 'claim', from: me });
+  });
+}
+
 export function getWallet(): Promise<HourfastWallet> {
   if (!loading && import.meta.env.VITE_WALLET === 'mock') loading = Promise.resolve(mockWallet());
   if (!loading) {
     const url = '/wallet/wallet.js';
-    loading = import(/* @vite-ignore */ url)
+    loading = claim().then(() => import(/* @vite-ignore */ url))
       .then((m: any) => m.createWallet() as HourfastWallet)
       .catch(() => { loading = null; throw new Error('Your wallet could not load. Check your connection and try again.'); });
   }
