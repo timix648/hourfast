@@ -20,36 +20,36 @@
   --sans: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --serif: 'Instrument Serif', Georgia, serif;
   --ease: cubic-bezier(.2, .7, .2, 1);
+  /* "light dark" tells phones we handle dark ourselves, so they do not force-darken the light page. */
   color-scheme: light dark;
 }
-/* Dark mode: our own warm dark, so phones in dark mode get a designed page instead of Chrome's forced darkening. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #141311;
-    --paper-2: #26231e;
-    --sheet: #1d1b18;
-    --ink: #f1ece2;
-    --ink-2: #bfb8aa;
-    --line: #3a362e;
-    --money: #6ccb94;
-    --money-2: #86d9a8;
-    --money-deep: #173a27;
-    --money-soft: #1b3324;
-    --wait: #e6a75e;
-    --wait-soft: #3a2b16;
-    --bad: #ff8f80;
-    --bad-soft: #3e1d18;
-    --focus: #8ab4ff;
-  }
-  .btn.main:hover:not(:disabled) { background: #fff; color: var(--paper); }
-  .btn.go:hover:not(:disabled) { background: var(--money-2); border-color: var(--money-2); color: var(--paper); }
-  .btn.danger { color: var(--paper); }
-  .btn:disabled { border-color: rgba(241, 236, 226, .3); color: rgba(241, 236, 226, .5); }
-  input, select, textarea { border-color: #554f43; }
-  .btn .arrow { background: rgba(0, 0, 0, .14); }
-  .elsewhere { background: rgba(0, 0, 0, .7); }
-  .steps > li.past::before { color: var(--paper); }
+/* Dark mode: chosen with the switch in the header. Light is the default. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #141311;
+  --paper-2: #26231e;
+  --sheet: #1d1b18;
+  --ink: #f1ece2;
+  --ink-2: #bfb8aa;
+  --line: #3a362e;
+  --money: #6ccb94;
+  --money-2: #86d9a8;
+  --money-deep: #173a27;
+  --money-soft: #1b3324;
+  --wait: #e6a75e;
+  --wait-soft: #3a2b16;
+  --bad: #ff8f80;
+  --bad-soft: #3e1d18;
+  --focus: #8ab4ff;
 }
+[data-theme="dark"] .btn.main:hover:not(:disabled) { background: #fff; color: var(--paper); }
+[data-theme="dark"] .btn.go:hover:not(:disabled) { background: var(--money-2); border-color: var(--money-2); color: var(--paper); }
+[data-theme="dark"] .btn.danger { color: var(--paper); }
+[data-theme="dark"] .btn:disabled { border-color: rgba(241, 236, 226, .3); color: rgba(241, 236, 226, .5); }
+[data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { border-color: #554f43; }
+[data-theme="dark"] .btn .arrow { background: rgba(0, 0, 0, .14); }
+[data-theme="dark"] .elsewhere { background: rgba(0, 0, 0, .7); }
+[data-theme="dark"] .steps > li.past::before { color: var(--paper); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 var(--sans); font-variant-numeric: lining-nums tabular-nums; overflow-x: hidden; }
@@ -475,5 +475,8 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .prove { margin-top: 4px; }
 
 /* Dark mode highlighter: a soft lime wash, so the light words stay readable while it sweeps. */
-@media (prefers-color-scheme: dark) { .hl { background-image: linear-gradient(rgba(215, 242, 122, .32), rgba(215, 242, 122, .32)); } }
+[data-theme="dark"] .hl { background-image: linear-gradient(rgba(215, 242, 122, .32), rgba(215, 242, 122, .32)); }
 @media (max-width: 380px) { .nav { font-size: 13.5px; gap: 6px; } }
+.tags { display: inline-flex; align-items: center; gap: 8px; }
+.theme-switch { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: var(--ink); display: inline-grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s; }
+.theme-switch:hover { border-color: var(--ink); }

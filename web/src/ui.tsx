@@ -29,6 +29,7 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
         <span className="tags">
           {mock && <span className="tag">Demo data</span>}
           <span className="tag">Test money</span>
+          <ThemeSwitch />
         </span>
       </header>
       <main id="main" tabIndex={-1}>{children}</main>
@@ -123,6 +124,26 @@ export function Action({ onRun, children, kind = 'main', disabled, busyText }:
       </button>
       {err && <p className="err" role="alert">{err}</p>}
     </div>
+  );
+}
+
+/** Light by default; a small switch for dark, remembered on this device. */
+function ThemeSwitch() {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
+  const flip = () => {
+    const next = !dark; setDark(next);
+    if (next) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+    try { localStorage.setItem('hf.theme', next ? 'dark' : 'light'); } catch { /* private tab */ }
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', next ? '#141311' : '#f4f1ea');
+  };
+  return (
+    <button type="button" className="theme-switch" onClick={flip} aria-pressed={dark} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
+      {dark ? (
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor" /><g stroke="currentColor" strokeWidth="2" strokeLinecap="round">{[0, 45, 90, 135, 180, 225, 270, 315].map(a => <line key={a} x1="12" y1="2.5" x2="12" y2="4.5" transform={`rotate(${a} 12 12)`} />)}</g></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor" /></svg>
+      )}
+    </button>
   );
 }
 
