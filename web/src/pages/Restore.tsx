@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { saved } from '../api';
+import { api, saved, type Shift } from '../api';
+import { when } from '../words';
 import { getWallet } from '../wallet';
 import { Action, Page } from '../ui';
 
@@ -22,7 +23,7 @@ export default function Restore() {
 /** Type the recovery code, get back the shifts that may still owe pay. */
 export function RestoreForm() {
   const [code, setCode] = useState('');
-  const [found, setFound] = useState<{ shiftId: string }[] | null>(null);
+  const [found, setFound] = useState<{ shiftId: string; shift?: Shift }[] | null>(null);
   return (
     <>
       {!found ? (
@@ -36,7 +37,7 @@ export function RestoreForm() {
           <Action kind="go" disabled={code.replace(/[\s-]/g, '').length < 32} busyText="Looking for your shifts" onRun={async () => {
             const list = await (await getWallet()).restore(code);
             for (const s of list) saved.setWorker(s.shiftId, { workerKey: s.workerKey, name: saved.workerName() || 'You' });
-            setFound(list);
+            setFound(await Promise.all(list.map(async s => ({ shiftId: s.shiftId, shift: await api.get(s.shiftId).then(r => r.shift).catch(() => undefined) }))));
           }}>Find my shifts</Action>
           {code.replace(/[\s-]/g, '').length < 32 && <p className="why">Type all eight groups to search.</p>}
         </form>
@@ -46,7 +47,7 @@ export function RestoreForm() {
         <div className="stack">
           <p>Open each shift. Keep it open until its pay arrives, then go to the next one.</p>
           <ul className="holds">
-            {found.map(s => <li key={s.shiftId} className="hold"><span>Shift {s.shiftId}</span><span /><Link className="word" to={'/s/' + s.shiftId}>Open</Link></li>)}
+            {found.map(s => <li key={s.shiftId} className="hold"><span>{s.shift ? <><strong>{s.shift.title}</strong> for {s.shift.firm.name}<br /><span className="quiet small">{when(s.shift.startsAt)}</span></> : 'A shift'}</span><span /><Link className="word" to={'/s/' + s.shiftId}>Open</Link></li>)}
           </ul>
         </div>
       )}
