@@ -30,7 +30,7 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | Real outside users | **A US warehouse hirer from our interviews** ran a shift with his worker on their own phones: all 3 parts ($24.00) paid. Workers in Nigeria were paid in full on 6 more shifts. What they found was fixed the same day ([details](docs/PAYMENT-TEST.md#outside-users-17-december-morning)) |
 | Interviews | **12 in 3 countries** (Nigeria, UK, US): 7 workers, every one cancelled late at least once and paid nothing; 5 hirers, 3 agreed to a test-money trial (one in writing) |
 | Outside Fiber | paid a public 0.11 node we do not run; our SDK change is offered upstream as [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2), passing the SDK's own 67 tests |
-| Automated checks on every push | 16 tests of the engine's money rules against stand-in nodes (late cancel, kept out, no-show, end early, phone off, 12-hour window, time rule, rolling lock, no double pay), plus unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
+| Automated checks on every push | 18 tests of the engine's money rules against stand-in nodes (late cancel, kept out, no-show, end early, phone off, 12-hour window, time rule, rolling lock, no double pay), plus unit tests, wallet bundle, screens build, mock backend ([CI](https://github.com/timix648/hourfast/actions/workflows/ci.yml)) |
 
 ## Try it (2 minutes with our test phone, 5 with your own)
 
