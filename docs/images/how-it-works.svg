@@ -1,57 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 440" font-family="system-ui, Segoe UI, Roboto, sans-serif" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 560" font-family="system-ui, Segoe UI, Roboto, sans-serif" role="img" aria-labelledby="t d">
   <title id="t">How Hourfast moves a block of pay</title>
   <desc id="d">The firm's node locks pay at the desk on a hash made by the worker's phone. When a block ends the desk pays the worker through the LSP on the same hash. The phone's secret then lets the desk collect from the firm. The firm's record is a cell on CKB.</desc>
   <style>
+    .bg { fill: #fbfaf6; }
     .box { fill: #ffffff; stroke: #155e3b; stroke-width: 2; }
     .soft { fill: #eef4f0; stroke: #155e3b; stroke-width: 1.5; stroke-dasharray: 5 4; }
     .h { font-size: 17px; font-weight: 700; fill: #16201b; }
     .s { font-size: 13px; fill: #42504a; }
     .a { stroke: #155e3b; stroke-width: 2.5; fill: none; marker-end: url(#m); }
     .b { stroke: #8a5a00; stroke-width: 2.5; fill: none; marker-end: url(#n); stroke-dasharray: 7 5; }
-    .n { font-size: 13px; font-weight: 700; fill: #155e3b; }
-    .o { font-size: 13px; font-weight: 700; fill: #8a5a00; }
+    .n, .o { font-size: 13px; font-weight: 700; paint-order: stroke; stroke: #fbfaf6; stroke-width: 6px; stroke-linejoin: round; }
+    .n { fill: #155e3b; }
+    .o { fill: #8a5a00; }
   </style>
   <defs>
     <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#155e3b"/></marker>
     <marker id="n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8a5a00"/></marker>
   </defs>
-  <rect class="box" x="20" y="70" width="190" height="110" rx="14"/>
-  <text class="h" x="40" y="104">Firm node</text>
-  <text class="s" x="40" y="128">pays into a hold,</text>
-  <text class="s" x="40" y="148">per block, in SUSD</text>
-  <rect class="box" x="300" y="70" width="190" height="110" rx="14"/>
-  <text class="h" x="320" y="104">Desk node</text>
-  <text class="s" x="320" y="128">holds the money but</text>
-  <text class="s" x="320" y="148">cannot spend it</text>
-  <rect class="box" x="580" y="70" width="170" height="110" rx="14"/>
-  <text class="h" x="600" y="104">LSP</text>
-  <text class="s" x="600" y="128">keeps the worker's</text>
-  <text class="s" x="600" y="148">channel online</text>
-  <rect class="box" x="810" y="50" width="150" height="150" rx="26"/>
-  <text class="h" x="830" y="88">Worker's</text>
-  <text class="h" x="830" y="108">phone</text>
-  <text class="s" x="830" y="134">makes every secret,</text>
-  <text class="s" x="830" y="154">keeps its own keys,</text>
-  <text class="s" x="830" y="174">can be switched off</text>
-  <path class="a" d="M210,110 L298,110"/>
-  <text class="n" x="222" y="98">1 lock on hash H</text>
-  <path class="a" d="M490,110 L578,110"/>
-  <path class="a" d="M750,110 L808,110"/>
-  <text class="n" x="500" y="98">3 block ends: pay on H</text>
-  <path class="b" d="M885,200 C885,270 395,270 395,182"/>
-  <text class="o" x="520" y="262">4 the phone takes the pay and reveals its secret</text>
-  <path class="b" d="M330,182 C330,215 115,215 115,182"/>
-  <text class="o" x="140" y="232">5 the desk collects from the firm</text>
-  <path class="a" d="M885,50 C885,18 395,18 395,68"/>
-  <text class="n" x="520" y="30">2 the phone shares only H = sha256(secret)</text>
-  <rect class="soft" x="20" y="300" width="460" height="120" rx="14"/>
-  <text class="h" x="40" y="334">The firm's record on CKB</text>
-  <text class="s" x="40" y="358">One cell, unique by Type ID, holds the hash of every closed</text>
-  <text class="s" x="40" y="378">shift. The worker's phone checks it on CKB before accepting.</text>
-  <text class="s" x="40" y="398">Hiding or renaming a late cancel breaks the hash.</text>
-  <rect class="soft" x="500" y="300" width="460" height="120" rx="14"/>
-  <text class="h" x="520" y="334">If the firm cancels late</text>
-  <text class="s" x="520" y="358">The shift pay goes back to the firm and the trip pay,</text>
-  <text class="s" x="520" y="378">a separate hold, goes to the worker the same way.</text>
-  <text class="s" x="520" y="398">Blocks that never start go back to the firm.</text>
+  <rect class="bg" x="0" y="0" width="1100" height="560" rx="18"/>
+
+  <!-- 2: phone shares only the hash, drawn above the boxes -->
+  <path class="a" d="M995,95 C1005,40 425,40 425,93"/>
+  <text class="n" x="715" y="36" text-anchor="middle">2  the phone shares only H = sha256(secret)</text>
+
+  <rect class="box" x="20" y="95" width="200" height="110" rx="14"/>
+  <text class="h" x="40" y="129">Firm node</text>
+  <text class="s" x="40" y="153">pays into a hold,</text>
+  <text class="s" x="40" y="173">per block, in SUSD</text>
+
+  <rect class="box" x="330" y="95" width="200" height="110" rx="14"/>
+  <text class="h" x="350" y="129">Desk node</text>
+  <text class="s" x="350" y="153">holds the money but</text>
+  <text class="s" x="350" y="173">cannot spend it</text>
+
+  <rect class="box" x="660" y="95" width="180" height="110" rx="14"/>
+  <text class="h" x="680" y="129">LSP</text>
+  <text class="s" x="680" y="153">keeps the worker's</text>
+  <text class="s" x="680" y="173">channel online</text>
+
+  <rect class="box" x="905" y="80" width="180" height="150" rx="26"/>
+  <text class="h" x="922" y="116">Worker's</text>
+  <text class="h" x="922" y="136">phone</text>
+  <text class="s" x="922" y="162">makes every secret,</text>
+  <text class="s" x="922" y="182">keeps its own keys,</text>
+  <text class="s" x="922" y="202">can be switched off</text>
+
+  <!-- 1 and 3: straight arrows, labels in the gap above the line -->
+  <path class="a" d="M220,165 L328,165"/>
+  <text class="n" x="274" y="135" text-anchor="middle">1  lock on</text>
+  <text class="n" x="274" y="152" text-anchor="middle">hash H</text>
+  <path class="a" d="M530,165 L658,165"/>
+  <text class="n" x="594" y="135" text-anchor="middle">3  block ends:</text>
+  <text class="n" x="594" y="152" text-anchor="middle">pay on H</text>
+  <path class="a" d="M840,165 L903,165"/>
+
+  <!-- 4 and 5: return paths below the boxes, labels under each curve -->
+  <path class="b" d="M995,230 C1005,330 470,330 470,207"/>
+  <text class="o" x="740" y="330" text-anchor="middle">4  the phone takes the pay and reveals its secret</text>
+  <path class="b" d="M390,207 C390,265 120,265 120,207"/>
+  <text class="o" x="255" y="275" text-anchor="middle">5  the desk collects from the firm</text>
+
+  <rect class="soft" x="20" y="400" width="520" height="130" rx="14"/>
+  <text class="h" x="40" y="436">The firm's record on CKB</text>
+  <text class="s" x="40" y="462">One cell, unique by Type ID, holds the hash of every closed</text>
+  <text class="s" x="40" y="482">shift. The worker's phone checks it on CKB before accepting.</text>
+  <text class="s" x="40" y="502">Hiding or renaming a late cancel breaks the hash.</text>
+
+  <rect class="soft" x="560" y="400" width="520" height="130" rx="14"/>
+  <text class="h" x="580" y="436">If the firm cancels late</text>
+  <text class="s" x="580" y="462">The shift pay goes back to the firm, and the trip pay,</text>
+  <text class="s" x="580" y="482">a separate hold, goes to the worker the same way.</text>
+  <text class="s" x="580" y="502">Blocks that never start go back to the firm.</text>
 </svg>
