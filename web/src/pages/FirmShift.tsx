@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, FirmRecord, saved, Shift } from '../api';
-import { Action, Copy, Loading, Page, Problem, QR, useNow, useShift } from '../ui';
+import { Action, Copy, Loading, Page, Problem, QR, useNow, useShift, PayChoices } from '../ui';
 import { partRange, payLine, clock, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName, startLine } from '../words';
 
 export default function FirmShift() {
@@ -43,7 +43,7 @@ export default function FirmShift() {
           {mine && s.state === 'ACCEPTED' && (
             <div className="stack">
               <p>This locks in {money(lockCents(s))}: {money(shiftPayCents(s))} wages, {money(tripCents(s))} trip pay and our fee. {workerName(s)} is told not to travel until it is done.</p>
-              <p className="quiet small">Paid from your Hourfast payroll account. In real use you top it up by bank transfer, through our licensed payroll partner, and need no crypto. On this test site it is filled with test money for you.</p>
+              <PayChoices legend="Pay from" name="pay-from" current="Hourfast payroll account" note="In real use you top it up by bank transfer and need no crypto. Here it holds test money." soon={['Bank transfer', 'Debit card']} />
               {tooEarly && <p className="why">You can lock in the pay from {SET_ASIDE_HOURS} hours before the start, which is {when(new Date(start - SET_ASIDE_HOURS * 3600e3).toISOString())}.</p>}
               <Action kind="go" disabled={tooEarly} busyText="Locking in" onRun={async () => setShift((await api.setAside(s.id, key)).shift)}>
                 Lock in {money(lockCents(s))}

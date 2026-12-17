@@ -158,7 +158,7 @@ function Hero({ shift, tone, watching }: { shift: Shift; tone: string; watching?
       {travel === 'no' && <p className="travel no">Don't travel yet.</p>}
       {travel === 'yes' && <p className="travel yes"><Tick /> Safe to travel.</p>}
       {big !== null && <Amount cents={big} />}
-      {s.state === 'IN_PROGRESS' && <Progress shift={s} />}
+      {s.state === 'IN_PROGRESS' && <><Progress shift={s} /><BarKey shift={s} /></>}
       <h1 id="headline" className="hero">
         {s.state === 'IN_PROGRESS' ? <BlockLine shift={s} />
           : s.state === 'PROPOSED' ? <><span className="sr-only">{money(shiftPayCents(s))} </span>{workerHeadline(s)}</>
@@ -192,6 +192,13 @@ function BlockLine({ shift: s }: { shift: Shift }) {
   const now = useNow(1000);
   const b = currentBlock(s);
   if (!b) return <>Your shift is running. {money(paidCents(s))} paid so far.</>;
+  // Say what is true now: when several parts have ended, or the whole shift has, say so instead of naming the first one.
+  const ended = s.blocks.filter(x => ['DUE', 'PAYING', 'REVIEW'].includes(x.state));
+  const onWay = ended.reduce((a, x) => a + x.payCents, 0);
+  if (b.state !== 'STARTED' && !s.blocks.some(x => ['SET_ASIDE', 'STARTED'].includes(x.state)))
+    return <>Your work time is over. <span className="it">{money(onWay)} is on its way to this phone.</span></>;
+  if (b.state !== 'STARTED' && ended.length > 1)
+    return <>{ended.length} parts are done. <span className="it">{money(onWay)} is on its way to this phone.</span></>;
   if (b.state !== 'STARTED') return <>{partRange(s, b.i)} is done. <span className="it">Its pay is on its way.</span></>;
   const end = blockEnd(s, b.i);
   const left = end ? Math.max(0, Math.round((end - now) / 1000)) : null;
@@ -219,6 +226,20 @@ function Progress({ shift: s }: { shift: Shift }) {
       </ol>
     </div>
   );
+}
+
+/** A small key under the bar: only the colours it shows right now. */
+function BarKey({ shift: s }: { shift: Shift }) {
+  const has = (...k: string[]) => s.blocks.some(b => k.includes(b.state));
+  const items: [string, string][] = [];
+  if (has('PAID_WORKER', 'CLAIMED')) items.push(['k-paid', 'Paid']);
+  if (has('STARTED')) items.push(['k-work', 'Working now']);
+  if (has('DUE', 'PAYING')) items.push(['k-way', 'On its way']);
+  if (has('REVIEW')) items.push(['k-check', 'Being checked']);
+  if (has('PROPOSED', 'SET_ASIDE')) items.push(['k-next', 'Still to come']);
+  if (has('RETURNED')) items.push(['k-back', 'Went back to the firm']);
+  if (items.length < 2 && !has('DUE', 'PAYING', 'REVIEW')) return null;
+  return <ul className="bar-key">{items.map(([c, t]) => <li key={c} className={c}><i />{t}</li>)}</ul>;
 }
 
 function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift, key: string | undefined, name: string) => void }) {
@@ -358,7 +379,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   if (waiting && since.current === null) since.current = now;
   if (!waiting) since.current = null;
   const slow = waiting && since.current !== null && now - since.current > 180e3;
-  const lapse = s.demoBlockSeconds ? '30 minutes (demo)' : '12 hours';
+  const lapse = s.demoBlockSeconds ? '30 minutes' : '12 hours';
 
   let body: JSX.Element | null = null;
   if (wallet.paused) body = <p className="advice-line wait">Phone off (pretend). Your pay will wait for you.</p>;

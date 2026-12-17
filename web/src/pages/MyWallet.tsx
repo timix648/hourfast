@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, saved, Shift } from '../api';
 import { getWallet } from '../wallet';
-import { Action, Copy, Page, useCountUp } from '../ui';
-import { clock, money, receivedCents as received, when } from '../words';
+import { Action, Copy, Page, PayChoices, useCountUp } from '../ui';
+import { clock, FINAL, money, receivedCents as received, when } from '../words';
 import { CodeGroups, IncomeProof, WorkRecord } from './WorkerShift';
 import { RestoreForm } from './Restore';
 
@@ -17,6 +17,8 @@ function myShiftIds(): string[] {
   return ids;
 }
 
+/** Pay locked in or on its way sits half-arrived in the wallet, and the wallet cannot send money out until it lands. */
+const payMoving = (s: Shift) => !FINAL.includes(s.state) && [...s.blocks, ...(s.trip ? [s.trip] : [])].some(h => ['SET_ASIDE', 'STARTED', 'DUE', 'PAYING', 'REVIEW'].includes(h.state));
 const waitingOnPhone = (s: Shift) => [...s.blocks, ...(s.trip ? [s.trip] : [])].some(h => ['DUE', 'PAYING'].includes(h.state));
 
 /** The worker's own money: balance, shifts, cash out, recovery code and a new phone. */
@@ -64,16 +66,21 @@ function Mine({ ids }: { ids: string[] }) {
   const shown = useCountUp(balance ?? 0, 600);
   const earned = (shifts ?? []).reduce((a, s) => a + received(s), 0);
   const owed = (shifts ?? []).filter(waitingOnPhone);
+  const moving = (shifts ?? []).filter(payMoving);
+  const extra = balance !== null && shifts ? balance - earned : 0;
 
   return (
     <>
+     <div className="wallet-top">
+      <div>
       <section className="balance" aria-live="polite">
         <p className="amount">{balance === null ? '…' : money(shown)}</p>
         <p className="strong">{balance === null ? (problem ? 'We could not open your wallet right now.' : 'Opening your wallet on this phone.') : 'In your wallet on this phone. It is yours: only this phone holds the keys.'}</p>
         <p className="quiet small">
           Test dollars with no real value.
           {room !== null && <> It can receive {money(room)} more.</>}
-          {shifts && <> Earned from {shifts.length} {shifts.length === 1 ? 'shift' : 'shifts'}: {money(earned)}.</>}
+          {shifts && shifts.length > 0 && <> Your {shifts.length === 1 ? 'shift has' : `${shifts.length} shifts have`} paid {money(earned)} in all.</>}
+          {extra > 0 && extra <= 100 && <> The other {money(extra)} is what Hourfast put in to open your wallet.</>}
         </p>
         {problem && <p className="err small">{problem}</p>}
       </section>
@@ -83,8 +90,9 @@ function Mine({ ids }: { ids: string[] }) {
       )}
 
       <div className="wallet-actions">
-        <CashOut balance={balance} onDone={refresh} />
+        <CashOut balance={balance} moving={moving} onDone={refresh} />
         <p className="quiet small">You never pay anything in. Money only arrives, from your shifts.</p>
+      </div>
       </div>
 
       <section className="wallet-part" aria-labelledby="sh-h">
@@ -101,7 +109,9 @@ function Mine({ ids }: { ids: string[] }) {
           </ul>
         )}
       </section>
+     </div>
 
+     <div className="wallet-top wallet-low">
       <section className="wallet-part" aria-labelledby="rc-h">
         <h2 id="rc-h" className="sub">Your recovery <span className="it">code.</span></h2>
         <Recovery />
@@ -112,21 +122,40 @@ function Mine({ ids }: { ids: string[] }) {
         <IncomeProof />
         <WorkRecord />
       </section>
+     </div>
     </>
   );
 }
 
 /** Test money only: it goes back to Hourfast, standing in for the worker's bank or mobile money. */
-function CashOut({ balance, onDone }: { balance: number | null; onDone: () => void }) {
+function CashOut({ balance, moving, onDone }: { balance: number | null; moving: Shift[]; onDone: () => void }) {
+  const [amt, setAmt] = useState('');
   const [done, setDone] = useState<string | null>(null);
-  if (!balance) return <p className="quiet small">Nothing to cash out yet.</p>;
+  if (!balance) return <p className="quiet small">Nothing to cash out yet. Pay from your shifts lands here.</p>;
+  // Our cash-out desk takes $1 to $100 at a time.
+  const max = Math.min(balance, 10000);
+  const cents = amt.trim() === '' ? max : Math.round(Number(amt) * 100);
+  const bad = !Number.isFinite(cents) || cents < 100 ? 'Cash out at least $1.' : cents > max ? `You can cash out up to ${money(max)}.` : null;
   return (
-    <div className="stack tight">
-      <Action kind="go" busyText="Cashing out" onRun={async () => {
-        await (await getWallet()).cashOut(balance);
-        setDone(`${money(balance)} cashed out at ${clock(new Date().toISOString())}.`); onDone();
-      }}>Cash out {money(balance)}</Action>
-      <p className="why">In real use this goes to your bank or mobile money. On this test site it goes back to Hourfast instead.</p>
+    <div className="stack tight cash-out">
+      <h2 className="sub" style={{ marginTop: 8 }}>Cash <span className="it">out.</span></h2>
+      <div className="field">
+        <label htmlFor="co-amt">How much ($)</label>
+        <div className="amount-row">
+          <input id="co-amt" type="number" inputMode="decimal" min={1} max={max / 100} step="0.01" value={amt} placeholder={(max / 100).toFixed(2)}
+            onChange={e => setAmt(e.target.value)} aria-invalid={amt !== '' && !!bad} aria-describedby="co-note" />
+          <button type="button" className="btn ghost small" onClick={() => setAmt((max / 100).toFixed(2))}>All</button>
+        </div>
+        <p id="co-note" className="quiet small">Leave it empty to cash out everything, {money(max)}.</p>
+      </div>
+      {amt !== '' && bad && <p className="err small">{bad}</p>}
+      <PayChoices legend="Send it to" name="cash-to" current="Hourfast test pool" note="On this test site, money you cash out goes back to Hourfast." soon={['Bank account', 'Mobile money']} />
+      {moving.length > 0 && <p className="why">Pay from {moving[0].title}{moving.length > 1 ? ` and ${moving.length - 1} more shift${moving.length > 2 ? 's' : ''}` : ''} is still on its way to this phone. You can cash out once it has landed.</p>}
+      <Action kind="go" disabled={!!bad || moving.length > 0} busyText="Cashing out" onRun={async () => {
+        try { await (await getWallet()).cashOut(cents); }
+        catch (e) { throw new Error(/Wait until/.test((e as Error).message) ? 'Some pay is still on its way to this phone. Cash out once it has landed.' : (e as Error).message); }
+        setDone(`${money(cents)} cashed out at ${clock(new Date().toISOString())}.`); setAmt(''); onDone();
+      }}>Cash out {money(bad ? max : cents)}</Action>
       {done && <p className="small" role="status">{done}</p>}
     </div>
   );

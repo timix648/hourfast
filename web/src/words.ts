@@ -51,7 +51,7 @@ export const partRange = (s: Shift, i: number) => { const t = partTimes(s, i); r
 export const paidAtWords = (s: Shift, i: number) => `at ${clock(iso(partTimes(s, i).end))}`;
 /** How often pay arrives: "every 90 minutes", "every minute (demo)". */
 export function payEvery(s: Shift): string {
-  if (s.demoBlockSeconds) return s.demoBlockSeconds === 60 ? 'every minute (demo)' : `every ${s.demoBlockSeconds} seconds (demo)`;
+  if (s.demoBlockSeconds) return s.demoBlockSeconds === 60 ? 'every minute (quick test)' : `every ${s.demoBlockSeconds} seconds (quick test)`;
   return `every ${hours(s.blockMinutes)}`;
 }
 /** One line for the pay: "$72, paid in 3 parts, every 90 minutes." */
@@ -152,7 +152,7 @@ export const startLine = (s: Shift) => {
 };
 
 export function blockLength(s: Shift): string {
-  if (s.demoBlockSeconds) return `${s.demoBlockSeconds} seconds each (demo)`;
+  if (s.demoBlockSeconds) return `${s.demoBlockSeconds} seconds each (quick test)`;
   const m = s.blockMinutes;
   return m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'} each` : `${m} minutes each`;
 }

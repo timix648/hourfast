@@ -2,7 +2,7 @@ import { serverNow } from '../clock';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, saved } from '../api';
-import { Action, Arrow, Copy, Page, useCountUp } from '../ui';
+import { Action, Arrow, Copy, Page, useCountUp, PayChoices } from '../ui';
 import { feeFor, lockFor, money, SET_ASIDE_HOURS } from '../words';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -48,7 +48,7 @@ export default function PostShift() {
   const blocks = f.demo ? f.hours : (f.parts && partChoices(f.hours).includes(f.parts) ? f.parts : defaultParts(f.hours));
   const blockMinutes = f.demo ? 60 : (f.hours * 60) / blocks;
   const rate = toCents(f.rate), pay = Math.round(rate * blockMinutes / 60), trip = toCents(f.trip), wages = pay * blocks;
-  const startMs = f.demo ? serverNow() + 30 * 60e3 : Date.parse(f.startsAt);
+  const startMs = Date.parse(f.startsAt);
   const at = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const paidAt = Array.from({ length: blocks }, (_, i) => at(startMs + (i + 1) * blockMinutes * 60e3));
   // Each problem names its field, and shows only after the first Post or after the person leaves that field.
@@ -59,10 +59,9 @@ export default function PostShift() {
     if (!(rate > 0)) p.push(['rate', 'Add the pay per hour.']);
     else if (!(pay >= 100 && pay <= 10000)) p.push(['rate', `Each paid part would be ${money(pay)}. Keep it from $1 to $100.`]);
     if (!(trip >= 100 && trip <= pay)) p.push(['trip', `Trip pay must be from $1 up to ${money(Math.max(100, pay))}, the pay for one part.`]);
-    if (!f.demo) {
-      if (!f.startsAt || isNaN(Date.parse(f.startsAt))) p.push(['startsAt', 'Pick a start time.']);
-      else if (Date.parse(f.startsAt) < serverNow() - 60e3) p.push(['startsAt', 'The start time has passed.']);
-    }
+    if (!f.startsAt || isNaN(Date.parse(f.startsAt))) p.push(['startsAt', 'Pick a start time.']);
+    else if (Date.parse(f.startsAt) < serverNow() - 60e3) p.push(['startsAt', 'That time has passed. Pick a later one.']);
+    else if (f.demo && Date.parse(f.startsAt) - serverNow() > 2 * 3600e3) p.push(['startsAt', 'A quick test has to start within 2 hours. Pick an earlier time, or choose Real times.']);
     // A new worker's test wallet can receive $30 in total, so a bigger shift could not be paid on this test site.
     if (pay >= 100 && trip >= 100 && wages + trip > MAX_TEST_CENTS) p.push(['rate', `On this test site a worker can receive up to ${money(MAX_TEST_CENTS)} in all. Wages and trip pay come to ${money(wages + trip)}: lower the pay or the hours.`]);
     return p;
@@ -122,12 +121,15 @@ export default function PostShift() {
           <p className="quiet small" style={{ marginTop: -8 }}>Anyone with the shift link can read this. Keep private details for the contact below.</p>
           <label className="field"><span>Your contact for the worker <em>(optional)</em></span><input value={f.contact} onChange={set('contact')} maxLength={120} placeholder="WhatsApp +44 7700 900123, ask for Sam" /></label>
           <p className="quiet small" style={{ marginTop: -8 }}>Only the worker who accepts sees this.</p>
+          <label className="field"><span>Starts</span><input id="f-startsAt" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} aria-describedby="starts-note" /><Err k="startsAt" /></label>
+          <p id="starts-note" className="quiet small" style={{ marginTop: -8 }}>
+            {f.demo ? 'In a quick test the worker can start as soon as they arrive, and each hour plays as one minute.' : 'The worker is paid at the real times from here.'}
+          </p>
           <fieldset className="mode">
             <legend>How should it run?</legend>
             <label className={f.demo ? 'on' : ''}><input type="radio" name="mode" checked={f.demo} onChange={() => setF(o => ({ ...o, demo: true }))} /><span><b>Quick test</b> Each hour plays as one minute. Up to {money(MAX_TEST_CENTS)}.</span></label>
             <label className={!f.demo ? 'on' : ''}><input type="radio" name="mode" checked={!f.demo} onChange={() => setF(o => ({ ...o, demo: false }))} /><span><b>Real times</b> Paid at the real times of the shift.</span></label>
           </fieldset>
-          {!f.demo && <label className="field"><span>Starts</span><input id="f-startsAt" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} onBlur={blur('startsAt')} aria-invalid={bad('startsAt')} /><Err k="startsAt" /></label>}
           <div className="pair">
             <label className="field"><span>Pay per hour ($)</span><input type="number" inputMode="decimal" min={1} step="0.01" id="f-rate" value={f.rate} onChange={set('rate')} onBlur={blur('rate')} aria-invalid={bad('rate')} /></label>
             <label className="field"><span>How many hours</span>
@@ -172,7 +174,8 @@ export default function PostShift() {
           </dl>
           <label className="check"><input type="checkbox" checked={f.autoLock} onChange={e => setF({ ...f, autoLock: e.target.checked })} /> <span>Lock it in for me</span></label>
           <p className="quiet small" style={{ marginTop: -6 }}>We lock it in {SET_ASIDE_HOURS} hours before the start, or as soon as someone accepts if that is later, so you cannot forget.</p>
-          <p className="quiet small">Nothing is taken now. It comes from your Hourfast payroll account (in real use topped up by bank transfer; here, test money). You lock it in after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
+          <PayChoices legend="Pay from" name="pay-from" current="Hourfast payroll account" note="Filled with test money on this site." soon={['Bank transfer', 'Debit card']} />
+          <p className="quiet small">Nothing is taken now. You lock it in after someone accepts, from {SET_ASIDE_HOURS} hours before the start. If the shift goes ahead, the trip pay and its fee come back to you.</p>
           {tried && problems.length > 0 && <p className="err small">Please fix the {problems.length === 1 ? 'field' : 'fields'} marked in red.</p>}
           <Action kind="go" busyText="Posting" onRun={async () => {
             if (all.length) {

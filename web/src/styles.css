@@ -410,3 +410,31 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .my-shifts .hold > span:first-child { line-height: 1.35; }
 .my-shifts .hold .word { font-weight: 600; }
 #new-phone { scroll-margin-top: 24px; }
+
+/* Choices that are on the way: shown greyed out so people see where bank and mobile money will go. */
+.pay-choices { grid-template-columns: 1fr !important; gap: 8px; }
+.pay-choices label { padding: 10px 14px; font-size: 15px; }
+.pay-choices b { font-size: 16px; }
+.mode label.soon { opacity: .55; cursor: not-allowed; border-style: dashed; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: var(--paper-2); margin-top: 4px; }
+.amount-row { display: flex; gap: 8px; align-items: stretch; }
+.amount-row input { flex: 1; min-width: 0; }
+.cash-out .field > label { font-weight: 600; font-size: 15px; }
+/* My wallet on a tablet or computer: money on the left, shifts on the right. */
+@media (min-width: 900px) {
+  .wallet-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: start; }
+  .wallet-top > .wallet-part { margin-top: 8px; border-top: 0; padding-top: 0; }
+}
+/* What each colour of the shift bar means. */
+.bar-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--ink-2); }
+.bar-key li { display: flex; align-items: center; gap: 6px; }
+.bar-key i { width: 18px; height: 8px; border-radius: 4px; background: var(--paper-2); display: inline-block; }
+.bar-key .k-paid i { background: var(--money); }
+.bar-key .k-way i { background: var(--wait); }
+.bar-key .k-work i { background: var(--money); background-image: repeating-linear-gradient(-45deg, transparent 0 4px, rgba(255,255,255,.35) 4px 8px); }
+.bar-key .k-back i { background: var(--line); }
+.bar-key .k-check i { background: var(--bad); }
+@media (min-width: 900px) {
+  .wallet-low { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
+  .wallet-low > .wallet-part { margin-top: 0; border-top: 0; padding-top: 0; }
+}

@@ -124,6 +124,19 @@ export function Action({ onRun, children, kind = 'main', disabled, busyText }:
   );
 }
 
+/** One working choice and the ones on the way, greyed out, so people see where bank and mobile money will go. */
+export function PayChoices({ legend, name, current, note, soon }: { legend: string; name: string; current: string; note: ReactNode; soon: string[] }) {
+  return (
+    <fieldset className="mode pay-choices">
+      <legend>{legend}</legend>
+      <label className="on"><input type="radio" name={name} checked readOnly /><span><b>{current}</b> {note}</span></label>
+      {soon.map(x => (
+        <label key={x} className="soon"><input type="radio" name={name} disabled /><span><b>{x}</b> <span className="tag">Coming soon</span></span></label>
+      ))}
+    </fieldset>
+  );
+}
+
 /** Follows one shift live. */
 export function useShift(id: string | undefined) {
   const [shift, setShift] = useState<Shift | null>(null);
