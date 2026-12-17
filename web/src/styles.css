@@ -495,3 +495,4 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
   .firm-shifts .amt br { display: none; }
   .firm-shifts .amt .quiet { margin-left: 6px; }
 }
+#mv-h ~ .stack .qr { width: 248px; height: 248px; }

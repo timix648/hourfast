@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, RosterView, Shift } from '../api';
-import { Arrow, Page } from '../ui';
+import { Arrow, Copy, Page, QR } from '../ui';
+import { moveLink } from '../firmMove';
 import { firmHeadline, FINAL, lockCents, money, paidCents, when } from '../words';
 
 /** What this device posted: single shifts and teams, from the keys the post page saved. */
@@ -52,7 +53,8 @@ export default function FirmShifts() {
           {past.length > 0 && <List title="Finished and cancelled" rows={past} />}
         </>
       )}
-      <p className="quiet small" style={{ marginTop: 32 }}>Shifts are kept on the device that posted them, with no account. On another phone or browser you will not see them here, so keep each shift's link if you switch devices.</p>
+      {rows && rows.length > 0 && <MoveToDevice />}
+      {rows && rows.length === 0 && <p className="quiet small" style={{ marginTop: 32 }}>Shifts are kept on the device that posted them, with no account. Posted on another device? Open its Your shifts page and use "Use another device".</p>}
     </Page>
   );
 }
@@ -76,6 +78,27 @@ function List({ title, rows }: { title: string; rows: Row[] }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** No accounts: the keys live on this device. This hands them to another device as a link and a QR code. */
+function MoveToDevice() {
+  const [m, setM] = useState<ReturnType<typeof moveLink> | null>(null);
+  return (
+    <section className="wallet-part" aria-labelledby="mv-h">
+      <h2 id="mv-h" className="sub">Use another <span className="it">device.</span></h2>
+      <p className="small">There is no login: your shifts live on this device. To manage them on another phone or computer too, open this link there, or scan the QR code with it.</p>
+      {!m ? <button className="btn ghost" onClick={() => setM(moveLink())}>Make the link</button> : (
+        <div className="stack tight appear">
+          <QR text={m.url} label="Link that moves your shifts, as a QR code" />
+          <div className="row">
+            <Copy text={m.url} label="Copy link" />
+            <a className="btn ghost small" href={'https://wa.me/?text=' + encodeURIComponent('My Hourfast shifts. Keep this private: ' + m.url)} target="_blank" rel="noreferrer">Send to my own WhatsApp</a>
+          </div>
+          <p className="why">Keep it private, like a password: anyone with it can lock in pay or cancel these shifts. Make a new one after you post more.</p>
+        </div>
+      )}
     </section>
   );
 }
