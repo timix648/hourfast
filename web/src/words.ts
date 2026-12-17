@@ -157,10 +157,11 @@ export function blockLength(s: Shift): string {
   return m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'} each` : `${m} minutes each`;
 }
 
-/** Latest time the worker can start: one part's length after the start (or after the lock-in, if that came later).
+/** Latest time the worker can start: one part's length (at least 5 minutes on a quick test) after the start (or after the lock-in, if that came later).
  *  After it the server closes the shift as nobody clocked in, unless the worker said they were at the door. */
 export const startBy = (s: Shift) => {
-  const len = s.demoBlockSeconds ? s.demoBlockSeconds * 1000 : s.blockMinutes * 60000;
+  // Same rule as server/engine.mjs: one part on a real shift, at least 5 minutes on a quick test.
+  const len = s.demoBlockSeconds ? Math.max(s.demoBlockSeconds * 1000, 5 * 60000) : s.blockMinutes * 60000;
   const locked = s.events.find(e => e.kind === 'set_aside')?.at;
   return new Date(Math.max(Date.parse(s.startsAt), locked ? Date.parse(locked) : 0) + len).toISOString();
 };
