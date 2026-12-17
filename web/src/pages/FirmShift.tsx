@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, FirmRecord, saved, Shift } from '../api';
 import { Action, Copy, Loading, Page, Problem, QR, useNow, useShift, PayChoices } from '../ui';
-import { partRange, payLine, clock, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName, startLine } from '../words';
+import { partRange, payLine, clock, FINAL, firmHeadline, firmHoldWord, lockCents, money, SET_ASIDE_HOURS, shiftPayCents, tripCents, when, workerName, startLine, startBy, timeOrDay } from '../words';
 
 export default function FirmShift() {
   const { id = '' } = useParams();
@@ -60,6 +60,7 @@ export default function FirmShift() {
           {mine && (s.state === 'SET_ASIDE' || s.state === 'IN_PROGRESS') && mine.doorCode && (
             <div className="door">
               <p className="quiet">Door code. Show it to {workerName(s)} when they arrive.</p>
+              {s.state === 'SET_ASIDE' && !s.arrivedAt && <p className="small">{now > Date.parse(s.startsAt) ? `${workerName(s)} has not started yet. ` : ''}If {workerName(s)} has not started by <b>{timeOrDay(startBy(s))}</b>, the shift closes and everything comes back to you.</p>}
               {s.state === 'SET_ASIDE' && s.arrivedAt && (
                 <>
                   <p className="strong">{workerName(s)} has been at the door since {clock(s.arrivedAt)}. If the shift has not started {s.demoBlockSeconds ? '1 minute' : '15 minutes'} after the start time, the trip pay goes to them.</p>
@@ -162,7 +163,7 @@ function Receipt({ shift: s }: { shift: Shift }) {
         <div><dt>Came back to you</dt><dd>{money(back)}</dd></div>
       </dl>
       {review > 0 && <p className="quiet">We are checking {review === 1 ? 'one payment' : review + ' payments'}.</p>}
-      <a className="quiet small" href={`/api/shifts/${s.id}/receipt`} target="_blank" rel="noreferrer">Signed receipt (data)</a>
+      <Link className="btn ghost small" to={'/receipt/' + s.id}>See the full receipt</Link>
     </div>
   );
 }
