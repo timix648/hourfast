@@ -104,6 +104,7 @@ export default function WorkerShift() {
 
         {mine && shift.state === 'DONE' && (
           <>
+            <Link className="btn ghost small" to={'/receipt/' + shift.id} style={{ justifySelf: 'start' }}>See your receipt</Link>
             {!viewOnly && <WorkRecord />}
             {wallet.balance !== null && <p className="next">Your wallet now holds <b>{money(wallet.balance)}</b> of test money{wallet.balance >= 100 ? <>: {money(100)} that Hourfast put in to open it, and {money(wallet.balance - 100)} from your shifts</> : null}.</p>}
             {!viewOnly && <IncomeProof open />}

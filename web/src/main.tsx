@@ -12,6 +12,7 @@ import Proof from './pages/Proof';
 import Break from './pages/Break';
 import FirmShifts from './pages/FirmShifts';
 import FirmMove from './pages/FirmMove';
+import ReceiptPage from './pages/ReceiptPage';
 import MyWallet from './pages/MyWallet';
 import Restore from './pages/Restore';
 import Team from './pages/Team';
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<Home />} />
         <Route path="/firm" element={<FirmShifts />} />
         <Route path="/firm/move" element={<FirmMove />} />
+        <Route path="/receipt/:id" element={<ReceiptPage />} />
         <Route path="/firm/new" element={<PostShift />} />
         <Route path="/firm/s/:id" element={<FirmShift />} />
         <Route path="/firm/t/:id" element={<Team />} />

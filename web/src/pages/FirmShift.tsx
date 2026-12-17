@@ -163,7 +163,7 @@ function Receipt({ shift: s }: { shift: Shift }) {
         <div><dt>Came back to you</dt><dd>{money(back)}</dd></div>
       </dl>
       {review > 0 && <p className="quiet">We are checking {review === 1 ? 'one payment' : review + ' payments'}.</p>}
-      <a className="quiet small" href={`/api/shifts/${s.id}/receipt`} target="_blank" rel="noreferrer">Signed receipt (data)</a>
+      <Link className="btn ghost small" to={'/receipt/' + s.id}>See the full receipt</Link>
     </div>
   );
 }

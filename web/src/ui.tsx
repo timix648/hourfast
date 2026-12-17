@@ -172,7 +172,7 @@ export function PayChoices({ legend, name, current, note, soon }: { legend: stri
       <legend>{legend}</legend>
       <label className="on"><input type="radio" name={name} checked readOnly /><span><b>{current}</b> {note}</span></label>
       {soon.map(x => (
-        <label key={x} className="soon"><input type="radio" name={name} disabled /><span><b>{x}</b> <span className="tag">Coming soon</span></span></label>
+        <label key={x} className="soon"><input type="radio" name={name} disabled /><span><b>{x}</b> <span className="soon-tag">Coming soon</span></span></label>
       ))}
     </fieldset>
   );
