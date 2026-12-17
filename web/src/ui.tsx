@@ -23,13 +23,14 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
             <NavLink to="/break">Try to break it</NavLink>
             <NavLink to="/firm/new">Post a shift</NavLink>
             <NavLink to="/firm" end className="nav-wide-only">Your shifts</NavLink>
-            <NavLink to="/my-wallet">My wallet</NavLink>
           </nav>
         )}
-        {!wide && <NavLink className="nav-wallet" to="/my-wallet">My wallet</NavLink>}
         <span className="tags">
           {mock && <span className="tag">Demo data</span>}
           <span className="tag">Test money</span>
+          <NavLink className="icon-btn" to="/my-wallet" aria-label="My wallet" title="My wallet">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3" /><rect x="4" y="7.5" width="16" height="12" rx="2.5" /><circle cx="16" cy="13.5" r="1.3" fill="currentColor" stroke="none" /></svg>
+          </NavLink>
           <ThemeSwitch />
         </span>
       </header>
@@ -139,7 +140,7 @@ function ThemeSwitch() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', next ? '#141311' : '#f4f1ea');
   };
   return (
-    <button type="button" className="theme-switch" onClick={flip} aria-pressed={dark} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
+    <button type="button" className="theme-switch icon-btn" onClick={flip} aria-pressed={dark} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
       {dark ? (
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor" /><g stroke="currentColor" strokeWidth="2" strokeLinecap="round">{[0, 45, 90, 135, 180, 225, 270, 315].map(a => <line key={a} x1="12" y1="2.5" x2="12" y2="4.5" transform={`rotate(${a} 12 12)`} />)}</g></svg>
       ) : (
