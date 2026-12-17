@@ -23,6 +23,7 @@ export default function FirmShift() {
     <Page wide title={s.title} mock={s.mock}>
       <div className="firm">
         <section className="firm-main" aria-live="polite">
+          {mine && <Link className="back-link" to="/firm">All your shifts</Link>}
           <p className="eyebrow-line rise">{s.title} for {s.firm.name}, <span style={{ whiteSpace: 'nowrap' }}>{startLine(s)}</span></p>
           <h1 className="title rise d1" key={s.state}>{firmHeadline(s)}</h1>
           {mine && <NextStep shift={s} />}

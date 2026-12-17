@@ -22,6 +22,7 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
             <NavLink to="/proof">Every run</NavLink>
             <NavLink to="/break">Try to break it</NavLink>
             <NavLink to="/firm/new">Post a shift</NavLink>
+            <NavLink to="/firm" end className="nav-wide-only">Your shifts</NavLink>
             <NavLink to="/my-wallet">My wallet</NavLink>
           </nav>
         )}
@@ -41,6 +42,7 @@ export function Page({ children, wide, mock, title }: { children: ReactNode; wid
           <Link to="/proof">Every run</Link>
           <Link to="/my-wallet">My wallet</Link>
           <Link to="/my-wallet#new-phone">Lost your phone?</Link>
+          <Link to="/firm">Firms: your shifts</Link>
           <span className="note-end">Test money only. Nothing here has value.</span>
         </footer>
       )}

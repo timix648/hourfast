@@ -53,6 +53,7 @@ export default function Team() {
 
   return (
     <Page wide title={`Team for ${t.title}`}>
+      <Link className="back-link" to="/firm">All your shifts</Link>
       <p className="eyebrow-line rise">{t.title}, {when(t.startsAt)}</p>
       <h1 className="title rise d1">Your team of <span className="it">{t.slots}.</span></h1>
       {!mine && <p className="quiet">You are viewing this team. Only the device that posted it can change it.</p>}

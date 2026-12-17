@@ -10,6 +10,7 @@ import FirmShift from './pages/FirmShift';
 import WorkerShift from './pages/WorkerShift';
 import Proof from './pages/Proof';
 import Break from './pages/Break';
+import FirmShifts from './pages/FirmShifts';
 import MyWallet from './pages/MyWallet';
 import Restore from './pages/Restore';
 import Team from './pages/Team';
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/firm" element={<FirmShifts />} />
         <Route path="/firm/new" element={<PostShift />} />
         <Route path="/firm/s/:id" element={<FirmShift />} />
         <Route path="/firm/t/:id" element={<Team />} />

@@ -480,3 +480,18 @@ input.code { font: 650 36px/1 var(--sans); letter-spacing: 0.45em; text-indent: 
 .tags { display: inline-flex; align-items: center; gap: 8px; }
 .theme-switch { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: var(--ink); display: inline-grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s; }
 .theme-switch:hover { border-color: var(--ink); }
+/* Firms: their own list of shifts. */
+.back-link { display: inline-block; font-size: 15px; margin-bottom: 10px; }
+.back-link::before { content: '\2190\00a0'; }
+.firm-shifts .needs { background: var(--wait-soft); border-radius: 12px; padding-left: 12px; padding-right: 12px; }
+.firm-shifts .needs .word { color: var(--wait); }
+@media (max-width: 640px) { .nav-wide-only { display: none; } }
+.firm-shifts .hold { grid-template-columns: 1fr auto auto; }
+.firm-shifts .amt { text-align: right; line-height: 1.25; }
+@media (max-width: 640px) {
+  .firm-shifts .hold { grid-template-columns: 1fr auto; row-gap: 4px; }
+  .firm-shifts .hold > span:first-child { grid-column: 1 / -1; }
+  .firm-shifts .amt { text-align: left; }
+  .firm-shifts .amt br { display: none; }
+  .firm-shifts .amt .quiet { margin-left: 6px; }
+}

@@ -91,6 +91,7 @@ export default function PostShift() {
       <Page wide title="Share your shift">
         <section className="stack narrow">
           <h1 className="title">Share this link in <span className="it">your group.</span></h1>
+          <p className="small">You can find this shift again any time under <Link to="/firm">Your shifts</Link>.</p>
           <p>The first person to accept gets the shift. You lock in the pay after they accept.</p>
           <div className="share">
             <code className="link" tabIndex={0}>{posted.url}</code>
@@ -110,6 +111,7 @@ export default function PostShift() {
       <form className="post" onSubmit={e => e.preventDefault()} noValidate>
         <div className="post-fields">
           <h1 className="title">Post a <span className="it">shift.</span></h1>
+          {posted === null && Object.keys(localStorage).some(k => k.startsWith('hf.firm.')) && <p className="small" style={{ marginTop: -8 }}>Posted before? <Link to="/firm">See all your shifts</Link>.</p>}
           <label className="field"><span>Your firm</span><input id="f-firmName" value={f.firmName} onChange={set('firmName')} onBlur={blur('firmName')} aria-invalid={bad('firmName')} autoComplete="organization" maxLength={60} /><Err k="firmName" /></label>
           <label className="field"><span>Job</span><input id="f-title" value={f.title} onChange={set('title')} onBlur={blur('title')} aria-invalid={bad('title')} maxLength={60} /><Err k="title" /></label>
           <label className="field"><span>Workers needed</span>
