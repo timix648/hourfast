@@ -22,8 +22,8 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 
 | | |
 |---|---|
-| Shifts run on the live site (testnet, real Fiber payments) | **128** checked on 16 Dec (the live count at [/proof](https://hourfast.tech/proof) keeps growing), failures included |
-| Payments proven by the worker's own secret | **105** on 16 Dec (79 shift blocks, 26 trip payments), $140.00; [check them yourself](#try-it-2-minutes-with-our-test-phone-5-with-your-own) with `node ops/verify-evidence.mjs` |
+| Shifts run on the live site (testnet, real Fiber payments) | **202** checked on 17 Dec (the live count at [/proof](https://hourfast.tech/proof) keeps growing), failures included |
+| Payments proven by the worker's own secret | **163** on 17 Dec (112 shift blocks, 51 trip payments), $220.50; [check them yourself](#try-it-2-minutes-with-our-test-phone-5-with-your-own) with `node ops/verify-evidence.mjs` |
 | Scenario tests on testnet | **11 of 11** exact to the cent by the firm's own payment records, plus lost phone, firm paying from its own wallet, and speed runs |
 | Failure test | **20 of 20** random shifts correct while we killed the payment desk 6 times, the backend 5 times and the phone 7 times |
 | Speed (new wallet) | pay locked in within **1.4 s**, a finished block reaches the worker in **10.5 s**, the desk collects in **1 s** |
@@ -50,13 +50,13 @@ git clone https://github.com/timix648/hourfast.git && cd hourfast
 node ops/verify-evidence.mjs          # Node 20 or newer, no install needed
 ```
 
-It should end like this (our run on 16 December; the counts grow with every test):
+It should end like this (our run on 17 December; the counts grow with every test):
 
 ```text
-receipts signed by our pinned key: 128 of 128
-payments (shift blocks and trip pay) with a secret matching their hash: 105, worth $140.00
-firm record on CKB: 128 shifts, 33 cancelled late, rebuilt from the receipts and matching
-record history on CKB: 41 of 41 versions are a prefix of today's log
+receipts signed by our pinned key: 202 of 202
+payments (shift blocks and trip pay) with a secret matching their hash: 163, worth $220.50
+firm record on CKB: 202 shifts, 60 cancelled late, rebuilt from the receipts and matching
+record history on CKB: 93 of 93 versions are a prefix of today's log
 ALL CHECKS PASSED
 ```
 
@@ -112,7 +112,8 @@ All on CKB testnet with Fiber v0.11.0-rc2. Full records: [docs/PAYMENT-TEST.md](
 | Lost phone | Phone killed after block 1 was paid; a second phone typed the recovery code and collected block 2 (+$2.00). Our server stores only a 149-character sealed box |
 | Proof of income | A landlord's browser checked a worker's $4.00 against CKB, and that the person showing it holds the worker's key; a lying server was caught 5 of 5 ways |
 | Firm pays from its own Fiber wallet | Full shift paid from a separate node's own payments; a part-paid, cancelled shift gave every hold back |
-| Late cancels on the live site | 33 on 16 Dec: 26 paid the trip; 3 were cancelled before any pay was locked in, so nothing was locked to pay out (they still count on the firm's record); 3 were not collected because the test phone never came back within the window (the pay went back to the firm, as designed); 1 is from our first long test, before a wallet fix that morning |
+| Late cancels on the live site | 59 counted on 17 Dec: 49 paid the trip; 5 were cancelled before any pay was locked in, so nothing was locked to pay out (they still count on the firm's record); 3 were not collected because the test phone never came back within the window (the pay went back to the firm, as designed); 1 is still open (a test phone thrown away mid-shift); 1 is from our first long test |
+| Outside testers, 16 to 17 Dec | A firm and a worker on their own phones in Nigeria ran two shifts: $6.00 and then $7.50 reached the worker's own phone wallet, and the worker cashed out. Three problems they surfaced were fixed that night: the hub's wallet slots filling up, the engine giving up on a closed browser, and the desk's channel being closed by the hub ([details](docs/PAYMENT-TEST.md#second-and-third-outside-runs-16-to-17-december-night)) |
 | Tampering with the evidence | Changing an amount, faking a secret, hiding or renaming a late cancel: all caught |
 
 **A finding we fixed.** The long failure test found that after the desk was killed, a payment could fail before its links were back, and the worker's wallet then cancelled the invoice it thought was no longer needed. Failed payments are now retried safely, and the wallet only clears an invoice whose pay was already made or went back. The second run passed 20 of 20.
