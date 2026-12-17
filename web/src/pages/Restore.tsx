@@ -45,7 +45,7 @@ export function RestoreForm() {
         <p>No shifts are waiting on pay for this code.</p>
       ) : (
         <div className="stack">
-          <p>Open each shift. Keep it open until its pay arrives, then go to the next one.</p>
+          <p>Open each shift once. Its pay lands in about a minute, then go to the next one.</p>
           <ul className="holds">
             {found.map(s => <li key={s.shiftId} className="hold"><span>{s.shift ? <><strong>{s.shift.title}</strong> for {s.shift.firm.name}<br /><span className="quiet small">{when(s.shift.startsAt)}</span></> : 'A shift'}</span><span /><Link className="word" to={'/s/' + s.shiftId}>Open</Link></li>)}
           </ul>

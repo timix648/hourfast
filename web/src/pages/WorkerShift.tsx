@@ -356,8 +356,8 @@ function AtTheDoor({ shift: s, workerKey, onDone }: { shift: Shift; workerKey?: 
 const KNOWN = /^(Starting|Getting test funds|Opening your wallet|Reconnecting)$/;
 function plain(m?: string): string | undefined {
   if (!m || KNOWN.test(m)) return m;
-  if (/tenant limit|busy|too many/i.test(m)) return 'Our payment server is busy right now. Your pay is safe and waits for you. Keep this open and we keep trying';
-  if (/time[sd]? ?out|websocket|rpc|network|subscription|fetch|socket/i.test(m)) return 'Your wallet lost its connection. Your pay is safe and waits for you. Keep this open and we keep trying';
+  if (/tenant limit|busy|too many/i.test(m)) return 'Our payment server is busy right now. Your pay is safe and waits for you. We keep trying, or open this link again later';
+  if (/time[sd]? ?out|websocket|rpc|network|subscription|fetch|socket/i.test(m)) return 'Your wallet lost its connection. Your pay is safe and waits for you. We keep trying, or open this link again later';
   if (/[A-Z]{3,}|[{}<>]|0x[0-9a-f]/i.test(m) && !/^[A-Z][a-z]/.test(m)) return 'Your wallet hit a problem. Your pay is safe and waits for you';
   return m.replace(/\.$/, '');
 }
@@ -365,16 +365,17 @@ function plain(m?: string): string | undefined {
 /** One line that says truthfully whether the phone can be put away. */
 function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) {
   const tabStuck = useSlow(!!localStorage.getItem(WALLET_READY) && wallet.status === 'starting' && !/reconnect/i.test(wallet.message || ''));
+  const lapse = s.demoBlockSeconds ? '30 minutes' : '12 hours';
   let line: string | null = null, waiting = false;
   if (s.state === 'SET_ASIDE') {
     const ready = s.trip?.hasInvoice || !tripCents(s);
-    line = ready ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.'; waiting = !ready;
+    line = ready ? 'You can put your phone away.' : 'Getting your pay ready. Keep this open for a moment.'; waiting = !ready;
   } else if (s.state === 'IN_PROGRESS') {
     const b = currentBlock(s);
-    if (b?.state === 'STARTED') { line = b.hasInvoice ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.'; waiting = !b.hasInvoice; }
-    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Pay for ${partRange(s, b.i)} is on its way. It lands while this page is open; if you close it, your pay waits and lands the next time you open this link.`; waiting = true; }
+    if (b?.state === 'STARTED') { line = b.hasInvoice ? 'You can put your phone away.' : 'Getting your pay ready. Keep this open for a moment.'; waiting = !b.hasInvoice; }
+    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Pay for ${partRange(s, b.i)} is landing now, usually within a minute. If you close this, it waits: open this link any time in the next ${lapse} and it lands then.`; waiting = true; }
   } else if (s.state === 'CANCELLED_LATE' && s.trip && !['PAID_WORKER', 'CLAIMED', 'RETURNED'].includes(s.trip.state)) {
-    line = 'Your trip pay is on its way. It lands while this page is open; if you close it, your pay waits for you.'; waiting = true;
+    line = `Your trip pay is landing now, usually within a minute. If you close this, it waits: open this link any time in the next ${lapse} and it lands then.`; waiting = true;
   }
   const owed = [...s.blocks, ...(s.trip ? [s.trip] : [])].some(h => ['STARTED', 'DUE', 'PAYING', 'REVIEW'].includes(h.state));
   // If the pay has been "getting ready" for over 3 minutes, say so plainly instead of leaving the worker guessing.
@@ -383,7 +384,6 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   if (waiting && since.current === null) since.current = now;
   if (!waiting) since.current = null;
   const slow = waiting && since.current !== null && now - since.current > 180e3;
-  const lapse = s.demoBlockSeconds ? '30 minutes' : '12 hours';
 
   let body: JSX.Element | null = null;
   if (wallet.paused) body = <p className="advice-line wait">Phone off (pretend). Your pay will wait for you.</p>;
@@ -409,7 +409,7 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
     <div className="advice" aria-live="polite">
       {body}
       {slow && !wallet.paused && <p className="small">This is taking longer than usual. Keep this page open, and tell {s.firm.name} if it has not changed soon.</p>}
-      {owed && <p className="quiet small">If your phone is off, your pay waits for you, up to {lapse} after each part ends.</p>}
+      {owed && <p className="quiet small">You do not need this open while you work. After your shift, open this link once, any time within {lapse}, and your pay lands in about a minute.</p>}
       <p className="quiet small">Your pay goes to a wallet we made on this phone, in this browser, when you accepted. Only this phone can spend it, and it signs for your pay by itself.</p>
     </div>
   );

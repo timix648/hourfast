@@ -87,7 +87,7 @@ function Mine({ ids }: { ids: string[] }) {
       </section>
 
       {owed.length > 0 && (
-        <p className="warn" role="note">{owed.length === 1 ? 'One shift has' : `${owed.length} shifts have`} pay waiting for this phone. Open {owed.length === 1 ? 'it' : 'each one'} below and keep it open until the pay lands.</p>
+        <p className="warn" role="note">{owed.length === 1 ? 'One shift has' : `${owed.length} shifts have`} pay waiting for this phone. Open {owed.length === 1 ? 'it' : 'each one'} below and the pay lands in about a minute.</p>
       )}
 
       <div className="wallet-actions">
