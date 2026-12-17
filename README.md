@@ -46,6 +46,8 @@ We interviewed **12 people in Nigeria, the UK and the US** ([docs/INTERVIEWS.md]
 
 ## Test it on a computer (about 3 minutes)
 
+**Short on time:** the demo at [/break](https://hourfast.tech/break) takes 3 minutes · `node ops/verify-evidence.mjs` checks every receipt in 10 seconds · [/proof](https://hourfast.tech/proof) lists every shift ever run.
+
 1. Open **https://hourfast.tech/break** in a desktop browser and press **Start a test shift**.
 2. Press **Use our test phone**. One of our two always-on test phones (a real Fiber wallet that we run) accepts the shift. Its screen shows live in a phone beside the firm's controls.
 3. Press **Be the firm: lock in the pay**. The pay is held on Fiber in about 2 seconds, against a secret only that phone knows.
@@ -110,7 +112,7 @@ All on CKB testnet with Fiber v0.11.0-rc2. Every test and its result: [docs/PAYM
 |---|---|
 | Shifts on the live site | **234** with signed receipts on 17 Dec, failures included |
 | Payments proven by the worker's own secret | **211**, worth $330.80 |
-| Real outside users | A US warehouse hirer from our interviews ran a shift with his worker on their own phones: all 3 parts ($24.00) paid. "Knowing the pay is locked in upfront cuts out no-shows and gives both sides peace of mind." (Marcus, USA). Workers in Nigeria were paid in full on 6 more shifts |
+| Real outside users | A US warehouse hirer from our interviews ran a shift with his worker on their own phones: all 3 parts ($24.00) paid. "Knowing the pay is locked in upfront cuts out no-shows and gives both sides peace of mind." (Marcus, USA). Workers in Nigeria were paid in full on 6 more shifts ([details](docs/PAYMENT-TEST.md#outside-users-17-december-morning)) |
 
 Check our numbers without trusting us, from a fresh clone (Node 20 or newer, no install):
 
