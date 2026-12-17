@@ -5,7 +5,7 @@ import json, os, subprocess, sys, time, urllib.request
 sys.path.insert(0, '/opt/hourfast/ops')
 STATE = '/var/lib/hourfast-alert/state.json'
 URL = 'https://hourfast.tech'
-BACKUP = 'https://hourfast.144-91-116-230.sslip.io'  # the old address, kept for existing wallets
+BACKUP = os.environ.get('HOURFAST_BACKUP', '')  # an optional second address, set in the service's environment
 UNITS = ['hourfast-T', 'hourfast-D', 'hourfast-E', 'hourfast-links', 'hourfast-api']
 
 def get(url, t=12):
@@ -23,7 +23,7 @@ def checks():
     except Exception as e:
         bad['site'] = f'The public site does not answer: {str(e)[:80]}'
     try:
-        get(BACKUP + '/api/proof/summary')
+        if BACKUP: get(BACKUP + '/api/proof/summary')
     except Exception as e:
         bad['backup site'] = f'The backup address does not answer: {str(e)[:80]}'
     try:

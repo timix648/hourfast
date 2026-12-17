@@ -25,7 +25,8 @@ CPUWeight=10
 IOWeight=10
 Nice=15
 OOMScoreAdjust=1000
-Environment=PUBLISH_RECORD=1 ACCEPT_WALLETS=1 WALLETS_PER_DAY=80 TEAM_IPS=169.58.22.120,144.91.116.230 WEB_ORIGIN=https://hourfast.144-91-116-230.sslip.io TEST_PHONES=judge3,judge4 NODE_NO_WARNINGS=1
+Environment=PUBLISH_RECORD=1 ACCEPT_WALLETS=1 WALLETS_PER_DAY=80 WEB_ORIGIN=https://hourfast.tech TEST_PHONES=judge3,judge4 NODE_NO_WARNINGS=1
+EnvironmentFile=-/etc/hourfast/api.env
 WorkingDirectory=/opt/hourfast/server
 ExecStart=/opt/hourfast/node24/bin/node api.mjs
 Restart=always

@@ -1,7 +1,7 @@
 // Load test: workers run shifts at the same time while many simulated judges read the public site.
 // node test/load.mjs <worker> [worker...]   Money is checked per shift from the signed receipts.
 import { spawn, execFileSync } from 'node:child_process';
-const workers = process.argv.slice(2), B = 'http://127.0.0.1:4601', PUB = 'https://hourfast.144-91-116-230.sslip.io', dir = new URL('..', import.meta.url).pathname;
+const workers = process.argv.slice(2), B = 'http://127.0.0.1:4601', PUB = process.env.HOURFAST_URL || 'https://hourfast.tech', dir = new URL('..', import.meta.url).pathname;
 const wait = ms => new Promise(r => setTimeout(r, ms)), lat = [], errs = {};
 const c = async (m, p, b, k) => { const r = await fetch(B + '/api' + p, { method: m, headers: { 'content-type': 'application/json', ...(k ? { authorization: 'Bearer ' + k } : {}) }, body: b && JSON.stringify(b) }); return { status: r.status, ...await r.json() }; };
 const last = o => JSON.parse(o.split('\n').filter(l => /^[\[{]/.test(l)).at(-1));

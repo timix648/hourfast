@@ -7,7 +7,7 @@
 Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for the "Show Me the Use Case" hackathon. It runs on testnet with test dollars (SUSD).
 
 **Demo video (2:50):** https://youtu.be/jkcZMqQ19es
-**Live site:** https://hourfast.tech (backup address: https://hourfast.144-91-116-230.sslip.io)
+**Live site:** https://hourfast.tech
 
 ![Try to break it during a real shift: the firm's controls and where the money is on the left, the worker's own screen, live, in a phone on the right.](docs/images/break-live.png)
 
