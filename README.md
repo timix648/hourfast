@@ -19,6 +19,8 @@ Built on [Fiber](https://www.fiber.world/), CKB's payment channel network, for t
 | Worker's wallet | A bank account | The company's ledger | **A Fiber wallet on their own phone. Pay waits while the phone is off and lands when it is back** |
 | Proof afterwards | A payslip, if any | The company's word | **Signed receipts and a record on CKB that a landlord can check** |
 
+**Contents:** [The problem and who it is for](#the-problem-and-who-it-is-for) · [Late cancels, and who pays](#late-cancels-and-who-pays) · [Test it on a computer (about 3 minutes)](#test-it-on-a-computer-about-3-minutes) · [What Fiber does here](#what-fiber-does-here) · [What it does](#what-it-does) · [What works now](#what-works-now) · [Real, mocked and limited](#real-mocked-and-limited) · [Since Quest 2](#since-quest-2) · [What's next](#whats-next) · [Problems we hit](#problems-we-hit) · [What we learned about the Fiber tools](#what-we-learned-about-the-fiber-tools) · [Run it yourself](#run-it-yourself) · [API](#api) · [Repository](#repository) · [Team and credits](#team-and-credits)
+
 ## The problem and who it is for
 
 Waiters, event staff, warehouse pickers and day labourers often pay to travel to a one-off shift, then get a message on the way: cancelled, don't come. They lose the fare and the day and get nothing. In a UK government study, **59% of insecure workers usually get nothing** when a shift is cancelled, and 60% of those cancelled got two days' notice or less ([Ipsos for the UK government, May 2026](https://assets.publishing.service.gov.uk/media/6a7af526bbafcd1db3b6e3d1/experiences-of-workers-in-insecure-work-research-paper.pdf), pages 6 and 9). In the US, **15% of service workers** had a whole shift cancelled in the past month ([Harvard Shift Project, July 2026](https://shift.hks.harvard.edu/wp-content/uploads/2026/07/fww_factsheet_report_final.pdf), page 2).
@@ -109,12 +111,6 @@ All on CKB testnet with Fiber v0.11.0-rc2. Every test and its result: [docs/PAYM
 | Shifts on the live site | **234** with signed receipts on 17 Dec, failures included |
 | Payments proven by the worker's own secret | **211**, worth $330.80 |
 | Real outside users | A US warehouse hirer from our interviews ran a shift with his worker on their own phones: all 3 parts ($24.00) paid. "Knowing the pay is locked in upfront cuts out no-shows and gives both sides peace of mind." (Marcus, USA). Workers in Nigeria were paid in full on 6 more shifts |
-| Failure test | 20 of 20 random shifts correct to the cent while we killed the desk 6 times, the backend 5 times and the phone 7 times |
-| Phone off | Paid 12.6 s after a phone came back from 10 minutes off; on a real Android phone on 5G, paid after 151 s away with the page closed |
-| Speed, new wallet | Pay locked in within 1.4 s; a finished part reaches the worker in about 10 s |
-| Lost phone | A second phone with the recovery code collected the pay not yet received |
-| Firm pays from its own Fiber node | Tested with a separate node over the public network |
-| Outside Fiber | Our hub paid a public 0.11 node we do not run. Our one-line SDK change is [pull request #2](https://github.com/joii2020/fiber-lsp-sdk-ts/pull/2) upstream, passing the SDK's 67 tests |
 
 Check our numbers without trusting us, from a fresh clone (Node 20 or newer, no install):
 
@@ -149,13 +145,10 @@ Full records: [docs/PAYMENT-TEST.md](docs/PAYMENT-TEST.md).
 | 20 random shifts while the desk was killed 6 times, the backend 5 times and the phone 7 times | 20 of 20 correct to the cent |
 | Two workers at once while 30 simulated readers loaded the site | 8 of 8 shifts correct; 16,067 web requests (not payments), median 4 ms, 95% under 72 ms, no errors |
 | Worker's own record | Published from the worker's own key (4 shifts); a firm's check confirmed our signature and the history |
-| Evidence check (15 Dec, afternoon) | 88 of 88 receipts valid; 86 payments proven by the phone's own secret (65 shift blocks and 21 trip payments), $106.00; firm record matches CKB, 9 of 9 earlier versions line up |
 | Outside Fiber nodes | Our hub opened a $2 SUSD channel with a public 0.11 node it does not run and paid it in 1.26 s. One 0.10.1 bootnode did not accept our open request; we did not find why, and other teams report 0.10.1 opening channels with 0.11 |
 | Lost phone | Phone killed after block 1 was paid; a second phone typed the recovery code and collected block 2 (+$2.00). Our server stores only a 149-character sealed box |
 | Proof of income | A landlord's browser checked a worker's $4.00 against CKB, and that the person showing it holds the worker's key; a lying server was caught 5 of 5 ways |
 | Firm pays from its own Fiber wallet | Full shift paid from a separate node's own payments; a part-paid, cancelled shift gave every hold back |
-| Late cancels on the live site | 59 counted on 17 Dec: 49 paid the trip; 5 were cancelled before any pay was locked in, so nothing was locked to pay out (they still count on the firm's record); 3 were not collected because the test phone never came back within the window (the pay went back to the firm, as designed); 1 is still open (a test phone thrown away mid-shift); 1 is from our first long test |
-| Outside users, 17 Dec | A US warehouse hirer from our interviews ran a shift with his worker: all 3 parts ($24.00) paid. Workers B0s and Ben were paid in full on four more shifts. Two problems they surfaced were fixed that morning ([details](docs/PAYMENT-TEST.md#outside-users-17-december-morning)) |
 | Outside testers, 16 to 17 Dec | A firm and a worker on their own phones in Nigeria ran two shifts: $6.00 and then $7.50 reached the worker's own phone wallet, and the worker cashed out. Three problems they surfaced were fixed that night: the hub's wallet slots filling up, the engine giving up on a closed browser, and the desk's channel being closed by the hub ([details](docs/PAYMENT-TEST.md#second-and-third-outside-runs-16-to-17-december-night)) |
 | Tampering with the evidence | Changing an amount, faking a secret, hiding or renaming a late cancel: all caught |
 
