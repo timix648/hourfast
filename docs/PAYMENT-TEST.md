@@ -281,3 +281,15 @@ What went wrong, and what changed:
 - **The worker's wallet took about 6 minutes to open.** Our hub kept its spare CKB in one cell, so it funded new worker channels one at a time, and an automated test had just opened about 10 wallets. The hub now has its CKB in 9 separate cells, so several workers can open wallets at once.
 - **Part 4 was returned.** A phone prepares one payment at a time; part 3 waited while the phone was closed, and part 4 passed the 10-minute demo window. Demo shifts now wait 30 minutes for the phone (real shifts: 12 hours, unchanged).
 - **Screens:** the firm's headline kept naming the first part after the work time was over, and the worker's line said "Paid at 11:28" before the pay could arrive. Both now say what is happening. The worker screen now says the pay goes to a wallet made on their phone that only their phone can spend, and shows its total as it grows.
+
+## Second and third outside runs (16 to 17 December, night)
+
+Three more problems found by real use, all fixed the same night:
+
+- **The hub filled up.** Fiber's hosted LSP keeps a runtime for every wallet that has connected, up to 64, and a phone that closes without saying goodbye keeps its slot. It reached 64 of 64, so new wallets stalled. We freed 38 slots held by abandoned or day-old wallets, and the server now does this every 5 minutes once 40 are in use (`server/hubslots.mjs`). The hub refuses to free a wallet with pay on its way, and any request from a wallet restarts it, so this is safe.
+- **The engine gave up on a closed browser.** A payment to an unreachable phone fails with a routing error; the engine counted every one-second check as an attempt and sent the block to review after 30 seconds. It now counts only real retries, at most once a minute, for as long as the firm's hold allows. New engine test: a phone unreachable for an hour is still paid when it returns (17 of 17 pass).
+- **The desk lost its link to the hub, and the hub force-closed their channel** (23:43 UTC), which stopped every payout for 13 minutes. We opened a new desk-to-hub channel (150 + 100 test dollars) and the stuck pay landed within a minute. The server now checks every minute that the desk is connected to the hub and the firm node, and reconnects it if not. The closed channel's money returns to the desk on chain.
+
+Also from these runs: a new worker's wallet now starts as soon as they open the shift link, not when they accept, and the worker screen says pay waits if the page is closed.
+
+Checks that passed after the fixes: a shift with the browser closed mid-shift (paid when it reopened), a team of 2 (both paid), and a 1-hour shift with real times (paid 10 s after the hour). The worker in Nigeria was paid all 3 parts of a second shift ($7.50) and pressed Cash out.

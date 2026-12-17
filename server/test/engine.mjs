@@ -14,6 +14,7 @@ mock.module('../nodes.mjs', { namedExports: {
   rpc: async (n, m, p) => { sim.calls.push(n + '.' + m);
     if (n === 'D' && m === 'new_invoice') { const i = { status: 'Open', invoice_address: 'hold:' + p.payment_hash, invoice: { amount: p.amount } }; sim.invoices.set(p.payment_hash, i); return i; }
     if (n === 'E' && m === 'send_payment') { const h = p.invoice.slice(5); if (sim.firmFails) { sim.firmPays.set(h, { status: 'Failed' }); return {}; } sim.invoices.get(h).status = 'Received'; sim.firmPays.set(h, { status: 'Inflight' }); return {}; }
+    if (n === 'D' && m === 'send_payment' && sim.unreachable) { const h = p.invoice.slice(7); sim.deskPays.set(h, { status: 'Failed', failed_error: 'Build payment route error: Failed to build route, PathFind error: no path found' }); return {}; }
     if (n === 'D' && m === 'send_payment') { const h = p.invoice.slice(7); sim.deskPays.set(h, sim.phoneOn ? { status: 'Success', payment_preimage: sim.secrets.get(h) } : { status: 'Inflight' }); return {}; }
     if (n === 'D' && m === 'settle_invoice' && sim.loseSettle) { sim.loseSettle--; return {}; }
     if (n === 'D' && m === 'settle_invoice') { const i = sim.invoices.get(p.payment_hash); assert.equal('0x' + createHash('sha256').update(Buffer.from(p.payment_preimage.slice(2), 'hex')).digest('hex'), p.payment_hash, 'settled with the right secret'); i.status = 'Paid'; sim.firmPays.get(p.payment_hash).status = 'Success'; return {}; }
@@ -42,7 +43,7 @@ function setup(o = {}) {
     states: () => items(s).map(b => b.state).join(',') };
 }
 const clock = t => { mock.timers.tick(t); };
-const fresh = () => { sim.invoices.clear(); sim.firmPays.clear(); sim.deskPays.clear(); sim.secrets.clear(); sim.phoneOn = true; sim.firmFails = false; sim.calls = []; mock.timers.reset(); mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 16, 12) }); };
+const fresh = () => { sim.unreachable = false; sim.invoices.clear(); sim.firmPays.clear(); sim.deskPays.clear(); sim.secrets.clear(); sim.phoneOn = true; sim.firmFails = false; sim.calls = []; mock.timers.reset(); mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 16, 12) }); };
 
 test('full shift: every block is paid to the worker and collected from the firm; trip pay goes back', async () => {
   fresh(); const x = setup(); x.accept(); await x.setAside(); assert.equal(x.s.state, 'SET_ASIDE');
@@ -124,6 +125,13 @@ test('a settle lost in a desk crash is sent again, so the firm pay is still coll
 test('the firm says nobody is at the door: the trip pay goes back, nothing is paid, the shift closes as disputed', async () => {
   fresh(); const x = setup({ startsIn: 1000 }); x.accept(); await x.setAside(); x.arrived(); x.s.state = 'DISPUTED'; await x.run(5);
   assert.equal(x.states(), 'RETURNED,RETURNED,RETURNED'); assert.ok(x.s.closed); assert.equal(sim.calls.filter(c => c === 'D.send_payment').length, 0);
+});
+
+test('a phone that cannot be reached for an hour is retried, not given up on, and is paid once it is back', async () => {
+  fresh(); const x = setup({ blocks: 1 }); x.accept(); await x.setAside(); x.clockIn(); clock(1); await x.run(); x.phoneInvoices(); sim.unreachable = true;
+  clock(H); for (let k = 0; k < 120; k++) { await x.run(1); clock(30000); }
+  assert.equal(x.s.blocks[0].state, 'PAYING', 'still trying after an hour unreachable');
+  sim.unreachable = false; clock(61000); await x.run(5); assert.equal(x.s.blocks[0].state, 'CLAIMED');
 });
 
 test('rolling lock: only trip pay and block 1 are locked at first; block 2 is locked while block 1 runs', async () => {

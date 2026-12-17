@@ -246,6 +246,9 @@ function AcceptForm({ shift, onAccepted }: { shift: Shift; onAccepted: (s: Shift
   const [name, setName] = useState(saved.workerName());
   const [problem, setProblem] = useState<string | null>(null);
   const risk = useKeysRisk();
+  // Start making the wallet as soon as the worker opens the link, so its 2-minute first start happens while they read
+  // the job, not after they accept. Harmless if they never accept: it is the same wallet any later shift will use.
+  useEffect(() => { if (!risk) getWallet().then(w => w.join()).catch(() => {}); }, [risk]);
   return (
     <form className="stack" onSubmit={e => e.preventDefault()} aria-describedby="accept-note">
       {risk === 'in-app' && <OpenInChrome />}
@@ -368,9 +371,9 @@ function StatusLine({ shift: s, wallet }: { shift: Shift; wallet: WalletView }) 
   } else if (s.state === 'IN_PROGRESS') {
     const b = currentBlock(s);
     if (b?.state === 'STARTED') { line = b.hasInvoice ? 'You can put your phone away.' : 'Getting your pay ready, keep this open.'; waiting = !b.hasInvoice; }
-    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Pay for ${partRange(s, b.i)} is on its way. Keep this open to receive it.`; waiting = true; }
+    else if (b && ['DUE', 'PAYING'].includes(b.state)) { line = `Pay for ${partRange(s, b.i)} is on its way. It lands while this page is open; if you close it, your pay waits and lands the next time you open this link.`; waiting = true; }
   } else if (s.state === 'CANCELLED_LATE' && s.trip && !['PAID_WORKER', 'CLAIMED', 'RETURNED'].includes(s.trip.state)) {
-    line = 'Your trip pay is on its way. Keep this open to receive it.'; waiting = true;
+    line = 'Your trip pay is on its way. It lands while this page is open; if you close it, your pay waits for you.'; waiting = true;
   }
   const owed = [...s.blocks, ...(s.trip ? [s.trip] : [])].some(h => ['STARTED', 'DUE', 'PAYING', 'REVIEW'].includes(h.state));
   // If the pay has been "getting ready" for over 3 minutes, say so plainly instead of leaving the worker guessing.

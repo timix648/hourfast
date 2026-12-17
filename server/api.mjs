@@ -245,5 +245,10 @@ server.listen(PORT, '127.0.0.1', () => { console.log('Hourfast API on', PORT); i
 if (!process.env.NO_ENGINE) setInterval(() => { for (const id of store.active()) { const s = store.get(id); // automatic set-aside once the window opens
   if (s.autoLock && s.state === 'ACCEPTED' && (s.demoBlockSeconds || Date.parse(s.startsAt) - Date.now() <= 6 * 3600000)) try { setAside(s, false); } catch (e) { if (s.autoErr !== e.message) { s.autoErr = e.message; store.save(s); } } } }, 5000).unref();
 if (!process.env.NO_ENGINE) setInterval(() => engine.tick(), 1000);
+// The hub force-closes a channel whose peer stays disconnected (it closed the desk's on 16 Dec). Keep the desk connected to the hub
+// and to the firm node: reconnect within a minute if the link drops.
+if (!process.env.NO_ENGINE) { const P2P = { T: '/ip4/127.0.0.1/tcp/18328', E: '/ip4/127.0.0.1/tcp/18330' }, keys = {};
+  setInterval(async () => { try { const peers = (await rpc('D', 'list_peers', {})).peers.map(p => p.pubkey);
+    for (const n of ['T', 'E']) { keys[n] ??= (await rpc(n, 'node_info', {})).pubkey; if (!peers.includes(keys[n])) { console.log('desk reconnecting to', n); await rpc('D', 'connect_peer', { pubkey: keys[n], address: P2P[n] }); } } } catch (e) { console.error('desk link', e.message); } }, 60000).unref(); }
 if (!process.env.NO_ENGINE) setInterval(() => freeHubSlots().then(r => { if (r.freed) console.log('hub slots freed', r.freed, 'of', r.active); }).catch(e => console.error('hub slots', e.message)), 5 * 60000).unref(); // see hubslots.mjs // NO_ENGINE=1 for a copy of the live database: never two engines on the same nodes
 if (process.env.ACCEPT_WALLETS) { let on = false; setInterval(async () => { if (on) return; on = true; await onboard.accept().catch(e => console.error('accept', e.message)); on = false; }, 1500); }
