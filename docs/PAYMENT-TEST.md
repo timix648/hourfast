@@ -293,3 +293,17 @@ Three more problems found by real use, all fixed the same night:
 Also from these runs: a new worker's wallet now starts as soon as they open the shift link, not when they accept, and the worker screen says pay waits if the page is closed.
 
 Checks that passed after the fixes: a shift with the browser closed mid-shift (paid when it reopened), a team of 2 (both paid), and a 1-hour shift with real times (paid 10 s after the hour). The worker in Nigeria was paid all 3 parts of a second shift ($7.50) and pressed Cash out.
+
+## Outside users, 17 December (morning)
+
+Real people on their own phones, no help from us during the shift:
+
+| Shift | Firm | Worker | Result |
+|---|---|---|---|
+| sh_87e3beb4, sh_e4873380, sh_6d8fc23b | Metro Logistics (van unloading) | B0s | All 3 parts paid each time ($6.90, $6.90, $7.50) |
+| sh_59b6c74d | Metro Logistics | Ben, a new worker | All 3 parts paid ($6.00); his wallet opened about 3.5 minutes after he opened the link |
+| sh_305b8628 | Midwest Logistics Hub, a US warehouse hirer from our interviews | Joe | All 3 parts paid ($24.00): locked in 6 s after accepting, every part paid |
+
+What they surfaced, and what changed the same morning:
+- **A frozen tab held the wallet.** Fiber's wallet SDK lets one tab use a wallet at a time, and a phone can freeze a background tab while it holds it; a new tab then waited for ever on "Opening your wallet". A new tab now takes the wallet over and older tabs say so, and a wallet that takes over 20 s to open says another tab may hold it.
+- **A quick-test no-show after one minute.** The hirer's first try (sh_daee60e6) set the start to the minute it was posted; the worker accepted, the pay locked in, and one minute later, before he could get the door code, the shift was a no-show and the pay went back. Quick tests now give the worker 5 minutes after the start or lock-in to clock in (real shifts: one part, unchanged). New engine test, 18 of 18 pass.

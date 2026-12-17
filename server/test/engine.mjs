@@ -134,6 +134,12 @@ test('a phone that cannot be reached for an hour is retried, not given up on, an
   sim.unreachable = false; clock(61000); await x.run(5); assert.equal(x.s.blocks[0].state, 'CLAIMED');
 });
 
+test('quick test: a worker has 5 minutes after lock-in to type the door code, not one part', async () => {
+  fresh(); const x = setup({ blockMs: 60000, startsIn: 0 }); x.s.demoBlockSeconds = 60; x.accept(); await x.setAside();
+  clock(2 * 60000); await x.run(); assert.equal(x.s.state, 'SET_ASIDE', 'still waiting after 2 minutes');
+  clock(4 * 60000); await x.run(); assert.equal(x.s.state, 'NO_SHOW', 'a no-show after 6 minutes');
+});
+
 test('rolling lock: only trip pay and block 1 are locked at first; block 2 is locked while block 1 runs', async () => {
   fresh(); const x = setup({ rolling: true }); x.accept(); await x.setAside();
   assert.equal(x.states(), 'SET_ASIDE,PROPOSED,SET_ASIDE');

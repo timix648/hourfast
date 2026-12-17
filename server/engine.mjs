@@ -24,7 +24,9 @@ export class Engine {
     if (['PROPOSED', 'ACCEPTED'].includes(s.state) && (s.demoBlockSeconds ? now - Date.parse(s.createdAt) > 30 * 60000 : now > Date.parse(s.startsAt))) { s.state = 'CANCELLED_EARLY'; this.say(s, 'expired', 'The pay was never locked in, so the shift was closed.'); }
     // The worker said "I'm at the door" and the shift still has not started: the firm kept them out, so trip pay is owed.
     if (s.state === 'SET_ASIDE' && s.arrivedAt && now > Math.max(Date.parse(s.startsAt), s.arrivedAt) + (s.demoBlockSeconds ? 60000 : 15 * 60000)) { s.state = 'CANCELLED_LATE'; s.notLetIn = true; s.firstDueAt = now; this.say(s, 'not_let_in', 'The worker was at the door and the shift did not start. Trip pay is owed.'); }
-    if (s.state === 'SET_ASIDE' && !s.arrivedAt && now > Math.max(Date.parse(s.startsAt), s.setAsideAt) + len) { s.state = 'NO_SHOW'; this.say(s, 'no_show', 'Nobody clocked in. Everything goes back to the firm.'); }
+    // Time to clock in before it counts as a no-show: one part on a real shift; at least 5 minutes on a quick test, so a worker who
+    // has to get the door code from the firm is not marked absent after one minute (a hirer's test on 17 Dec).
+    if (s.state === 'SET_ASIDE' && !s.arrivedAt && now > Math.max(Date.parse(s.startsAt), s.setAsideAt) + (s.demoBlockSeconds ? Math.max(len, 5 * 60000) : len)) { s.state = 'NO_SHOW'; this.say(s, 'no_show', 'Nobody clocked in. Everything goes back to the firm.'); }
     if (s.state === 'IN_PROGRESS') for (const b of s.blocks) {
       const start = s.clockedInAt + b.i * len;
       if (b.state === 'SET_ASIDE' && !b.lapsed && now >= start && !(s.endedEarlyAt && s.endedEarlyAt < start)) this.set(s, b, 'STARTED', `Block ${b.i + 1} started.`);
