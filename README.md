@@ -110,8 +110,8 @@ All on CKB testnet with Fiber v0.11.0-rc2. Every test and its result: [docs/PAYM
 
 | | |
 |---|---|
-| Shifts on the live site | **234** with signed receipts on 17 Dec, failures included |
-| Payments proven by the worker's own secret | **211**, worth $330.80 |
+| Shifts on the live site | **237** with signed receipts on 18 Dec, failures included |
+| Payments proven by the worker's own secret | **213**, worth $332.80 |
 | Real outside users | A US warehouse hirer from our interviews ran a shift with his worker on their own phones: all 3 parts ($24.00) paid. "Knowing the pay is locked in upfront cuts out no-shows and gives both sides peace of mind." (Marcus, USA). Workers in Nigeria were paid in full on 6 more shifts ([details](docs/PAYMENT-TEST.md#outside-users-17-december-morning)) |
 
 Check our numbers without trusting us, from a fresh clone (Node 20 or newer, no install):
@@ -121,17 +121,18 @@ git clone https://github.com/timix648/hourfast.git && cd hourfast
 node ops/verify-evidence.mjs
 ```
 
-Our run on 17 December ended:
+Our run on 18 December ended:
 
 ```text
-receipts signed by our pinned key: 234 of 234
-payments (shift blocks and trip pay) with a secret matching their hash: 211, worth $330.80
-firm record on CKB: 234 shifts, 69 cancelled late, rebuilt from the receipts and matching
-record history on CKB: 123 of 123 versions are a prefix of today's log
+receipts signed by our pinned key: 237 of 237
+payments (shift blocks and trip pay) with a secret matching their hash: 213, worth $332.80
+firm record on CKB: 237 shifts, 72 cancelled late, rebuilt from the receipts and matching
+record history on CKB: 126 of 126 versions are a prefix of today's log
+settled by the operator after the shift closed (its record line keeps the state at closing): sh_90909d02 (1 block(s) returned)
 ALL CHECKS PASSED
 ```
 
-The counts grow with every shift. Any mismatch prints what differs and exits with an error.
+The counts grow with every shift. Any mismatch prints what differs and exits with an error. A shift's line on CKB is fixed when the shift closes. If a block was still under review then and the operator settles it later, the line stays as it was, the receipt shows the later outcome, and the checker names that shift instead of hiding it.
 
 ### Every test
 

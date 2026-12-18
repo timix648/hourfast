@@ -2,6 +2,9 @@
 // 1. Every receipt is signed by OUR key, pinned in docs/receipt-key.json in this repository (not the key inside the file).
 // 2. Every paid block carries a secret whose sha256 is its hash. Only whoever made the secret could produce it.
 // 3. The firm's log is rebuilt from the receipts themselves, and must hash to what its cell on CKB says.
+//    Each receipt carries the signed line its shift got when it closed. A block still under review at that moment can be
+//    settled later by the operator; the line stays as it was and the receipt's items show the later outcome. This check
+//    allows only that: the same shift, and later changes only on blocks that were still open when the shift closed.
 // 4. Every earlier version of that cell on CKB must be a prefix of today's log, so a rewritten history is caught.
 import { createPublicKey, verify, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -20,8 +23,14 @@ for (const r of ev.receipts) {
   }
 }
 // The firm's log, rebuilt from the receipts with the same rule the backend uses (server/record.mjs).
-const entry = r => { const b = r.items.filter(x => x.kind === 'block'), t = r.items.find(x => x.kind === 'trip');
+const live = r => { const b = r.items.filter(x => x.kind === 'block'), t = r.items.find(x => x.kind === 'trip');
   return { shift: r.shift, state: r.state, startsAt: r.startsAt, setAside: r.setAside, closedAt: r.closedAt, blocksPaid: b.filter(x => x.state === 'CLAIMED').length, blocksReturned: b.filter(x => x.state === 'RETURNED').length, tripPaid: t?.state === 'CLAIMED', ...(r.notLetIn ? { notLetIn: true } : {}), ...(r.lateUnfunded ? { lateUnfunded: true } : {}) }; };
+const later = [], entry = r => { const now = live(r); if (!r.record) return now; const f = JSON.parse(r.record), b = r.items.filter(x => x.kind === 'block').length;
+  const same = ['shift', 'state', 'startsAt', 'setAside', 'closedAt', 'notLetIn', 'lateUnfunded'].every(k => f[k] === now[k]);
+  const dp = now.blocksPaid - f.blocksPaid, dr = now.blocksReturned - f.blocksReturned, dt = now.tripPaid !== f.tripPaid;
+  if (!same || dp < 0 || dr < 0 || dp + dr > b - f.blocksPaid - f.blocksReturned || (f.tripPaid && !now.tripPaid)) bad.push(r.shift + ': its record line does not fit its own items');
+  else if (dp || dr || dt) later.push(`${r.shift} (${[dp && dp + ' block(s) paid', dr && dr + ' block(s) returned', dt && 'trip paid'].filter(Boolean).join(', ')})`);
+  return f; };
 const rec = ev.firmRecord, log = ev.receipts.filter(r => r.firm === rec?.data?.firm && r.closedAt).sort((a, b) => a.closedAt.localeCompare(b.closedAt) || a.shift.localeCompare(b.shift)).map(entry);
 const heads = [ '0'.repeat(64) ]; for (const e of log) heads.push(sha(heads.at(-1) + JSON.stringify(e))); // heads[n] = hash of the first n entries
 const ckb = async (method, params) => (await (await fetch('https://testnet.ckb.dev/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 1, jsonrpc: '2.0', method, params }) })).json()).result;
@@ -46,6 +55,7 @@ console.log(`receipts signed by our pinned key: ${sig} of ${ev.receipts.length}`
 console.log(`payments (shift blocks and trip pay) with a secret matching their hash: ${paid}, worth $${(cents / 100).toFixed(2)}`);
 console.log(`firm record on CKB: ${cellLine}`);
 console.log(`record history on CKB: ${matched} of ${versions} versions are a prefix of today's log`);
+if (later.length) console.log(`settled by the operator after the shift closed (its record line keeps the state at closing): ${later.join('; ')}`);
 note.forEach(n => console.log('NOTE: ' + n));
 if (bad.length) { console.log('PROBLEMS:'); bad.forEach(b => console.log('  ' + b)); process.exit(1); }
 console.log('ALL CHECKS PASSED');

@@ -47,3 +47,11 @@ test('receipts are signed so anyone can check them with our public key', async (
   assert.ok(!await ok({ ...body, paidCents: body.paidCents + 100, items: JSON.stringify(items) }), 'an edited amount must fail');
   assert.equal(body.paidCents, 200);
 });
+
+test('a receipt carries the signed line from closing time, and a later operator fix shows only in its items', () => {
+  const s = shift(); freeze(s); const line = JSON.parse(receipt(s).record);
+  s.trip.state = 'CLAIMED'; s.trip.preimage = '0x' + '3'.repeat(64); const r = receipt(s);
+  assert.deepEqual(JSON.parse(r.record), line); assert.equal(line.tripPaid, false);
+  assert.equal(r.items.find(x => x.kind === 'trip').state, 'CLAIMED');
+  assert.equal(receipt({ ...shift(), closedAt: undefined }).record, null);
+});
