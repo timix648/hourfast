@@ -50,11 +50,11 @@ We interviewed **12 people in Nigeria, the UK and the US** ([docs/INTERVIEWS.md]
 
 1. Open **https://hourfast.tech/break** in a desktop browser and press **Start a test shift**.
 2. Press **Use our test phone**. One of our two always-on test phones (a real Fiber wallet that we run) accepts the shift. Its screen shows live in a phone beside the firm's controls.
-3. Press **Be the firm: lock in the pay**. The pay is held on Fiber in about 2 seconds, against a secret only that phone knows.
-4. Press **The worker arrives and enters the code** and watch each part reach the phone a minute apart (in a quick test, each hour of the shift lasts one minute). Or try to break it: **Cancel late** (trip pay arrives by itself), **Keep them out**, or **Crash our payment server** / **Crash our website server**, which really stop them.
+3. Under **Be the firm: lock in the pay**, press **Lock in pay for Test phone**. The pay is held on Fiber in about 2 seconds, against a secret only that phone knows.
+4. Press **The worker arrives and enters the code** and watch each part reach the phone a minute apart (in a quick test, each hour of the shift lasts one minute). Or try to break it: **Cancel late** (trip pay arrives by itself), **Keep them out**, or open **More ways to break it** before the worker arrives and press **Crash our payment server** / **Crash our website server**, which really stop them.
 5. When the shift ends, press **Check the receipt yourself**. Your browser checks our signature and the secret the phone revealed for each payment.
 
-To be the worker yourself instead, open the worker link in a second browser window or on a phone and accept. That also lets you **switch the phone off** mid-shift and watch the pay wait for it. A new wallet takes about two minutes to open the first time, then everything takes seconds.
+To be the worker yourself instead, open **Use a real phone as the worker** after step 1 and scan its QR code with a phone, or open the worker link in a second browser window, and accept. That also lets you **switch the phone off** mid-shift and watch the pay wait for it. A new wallet takes about two minutes to open the first time, then everything takes seconds.
 
 Other pages: `/firm/new` posts a real shift, `/firm` lists a firm's shifts, `/my-wallet` is the worker's wallet and cash out, `/proof` lists every shift ever run, failures included.
 
@@ -110,8 +110,8 @@ All on CKB testnet with Fiber v0.11.0-rc2. Every test and its result: [docs/PAYM
 
 | | |
 |---|---|
-| Shifts on the live site | **237** with signed receipts on 18 Dec, failures included |
-| Payments proven by the worker's own secret | **213**, worth $332.80 |
+| Shifts on the live site | **Over 240** with signed receipts by 18 Dec, failures included (the live count is on /proof) |
+| Payments proven by the worker's own secret | **Over 215**, worth over $340 |
 | Real outside users | A US warehouse hirer from our interviews ran a shift with his worker on their own phones: all 3 parts ($24.00) paid. "Knowing the pay is locked in upfront cuts out no-shows and gives both sides peace of mind." (Marcus, USA). Workers in Nigeria were paid in full on 6 more shifts ([details](docs/PAYMENT-TEST.md#outside-users-17-december-morning)) |
 
 Check our numbers without trusting us, from a fresh clone (Node 20 or newer, no install):
